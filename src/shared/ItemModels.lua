@@ -33,7 +33,9 @@ local ITEM_MESHES: { [string]: { mesh: string, tool: boolean?, scale: number? } 
 -- These meshes have a Bounds box centred on the grip.
 local function tierTool(itemId: string): Model?
 	local tier, kind = Tiers.split(itemId)
-	if not tier or (kind ~= "sword" and kind ~= "harvester") then
+	-- Swords are built from blocks instead (see sword() below): slim Island Tribes
+	-- blades read better in the hand than the old meshes.
+	if not tier or kind ~= "harvester" then
 		return nil
 	end
 	local mesh = Meshes.build(kind .. "_" .. tier.style, { centre = true, collide = false })
@@ -138,8 +140,7 @@ function builders.wood_club(m)
 	return club(m, false)
 end
 
--- Swords share one shape; only the colour changes by tier.
--- Faceted tapered blade, short crossguard, leather grip, tier-coloured pommel.
+-- Swords share one shape; only the blade colour changes by tier.
 local SWORD_TIERS: { [string]: Color3 } = {
 	wood = Color3.fromRGB(156, 118, 84),
 	stone = Color3.fromRGB(122, 122, 130),
@@ -150,6 +151,8 @@ local SWORD_TIERS: { [string]: Color3 } = {
 	amethyst = Color3.fromRGB(124, 52, 222),
 	obsidian = Color3.fromRGB(32, 30, 38),
 	lunar = Color3.fromRGB(214, 222, 255),
+	tidecaller = Color3.fromRGB(50, 110, 220),
+	slime = Color3.fromRGB(122, 214, 84),
 }
 local GRIP = Color3.fromRGB(112, 72, 46)
 
