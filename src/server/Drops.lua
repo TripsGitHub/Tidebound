@@ -237,6 +237,9 @@ function Drops.dropFromBag(player: Player, itemId: unknown)
 	end
 	-- Everything drops one at a time (click again for the next), each landing a
 	-- little apart so they don't pile into one spot.
+	if Inventory.gearLocked(player, itemId, 1) then
+		return
+	end
 	if Inventory.take(player, itemId, 1) then
 		local side = root.CFrame.RightVector * (math.random() - 0.5) * 2.4
 		local model = Drops.spawn(itemId, 1, root.Position + root.CFrame.LookVector * 3 + side, root.CFrame.LookVector)

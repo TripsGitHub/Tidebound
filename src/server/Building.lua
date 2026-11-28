@@ -809,7 +809,7 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		return
 	end
 
-	if not Inventory.take(player, itemId, cost) then
+	if Inventory.gearLocked(player, itemId, cost) or not Inventory.take(player, itemId, cost) then
 		return
 	end
 	if isBase then

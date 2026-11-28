@@ -172,9 +172,36 @@ function Inventory.getEquipped(player: Player): string?
 	return d and d.equipped
 end
 
+-- In combat (the InCombat attribute, see Combat.lua) your gear is locked: you can't
+-- switch or put away what you hold, take armour on or off, or get rid of the last of
+-- an item you're holding or wearing. Logging out to dodge a fight drops it all.
+local LOCK_TEXT = "You can't change your gear while in combat!"
+function Inventory.inCombat(player: Player): boolean
+	return player:GetAttribute("InCombat") == true
+end
+-- Would taking `amount` of itemId take away gear the player has on, mid-combat?
+function Inventory.gearLocked(player: Player, itemId: string, amount: number): boolean
+	local d = data[player]
+	if not d or not Inventory.inCombat(player) then
+		return false
+	end
+	local item = Items[itemId]
+	local worn = item and item.kind == "armour" and d.armour[item.slot] == itemId
+	if (d.equipped == itemId or worn) and (d.items[itemId] or 0) - amount <= 0 then
+		Remotes.Notify:FireClient(player, LOCK_TEXT, "warn")
+		return true
+	end
+	return false
+end
+
 function Inventory.setEquipped(player: Player, itemId: string?)
 	local d = data[player]
 	if not d then
+		return
+	end
+	if Inventory.inCombat(player) and itemId ~= d.equipped then
+		Remotes.Notify:FireClient(player, LOCK_TEXT, "warn")
+		Inventory.sync(player) -- puts the client's hotbar back on what you hold
 		return
 	end
 	if itemId ~= nil then
@@ -193,6 +220,11 @@ function Inventory.toggleWear(player: Player, itemId: string)
 	local d = data[player]
 	local item = Items[itemId]
 	if not d or not item or item.kind ~= "armour" or (d.items[itemId] or 0) <= 0 then
+		return
+	end
+	if Inventory.inCombat(player) then
+		Remotes.Notify:FireClient(player, LOCK_TEXT, "warn")
+		Inventory.sync(player)
 		return
 	end
 	if d.armour[item.slot] == itemId then

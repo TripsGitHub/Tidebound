@@ -127,6 +127,8 @@ function Chests.onMove(player: Player, model: unknown, itemId: unknown, dir: unk
 		local n = math.min(have, (model:GetAttribute("Capacity") or Config.ChestCapacity) - total(box))
 		if n <= 0 then
 			Remotes.Notify:FireClient(player, if have > 0 then "The chest is full" else "You don't have that", "warn")
+		elseif Inventory.gearLocked(player, itemId, n) then
+			return
 		elseif Inventory.take(player, itemId, n) then
 			box[itemId] = (box[itemId] or 0) + n
 		end

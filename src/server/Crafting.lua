@@ -33,6 +33,11 @@ function Crafting.onCraft(player: Player, recipeId: unknown)
 				Remotes.Notify:FireClient(player, "Reach level " .. recipe.level .. " first", "warn")
 				return
 			end
+			for id, n in recipe.cost do
+				if Inventory.gearLocked(player, id, n) then
+					return
+				end
+			end
 			if not Inventory.takeAll(player, recipe.cost) then
 				Remotes.Notify:FireClient(player, "Not enough materials", "warn")
 				return
