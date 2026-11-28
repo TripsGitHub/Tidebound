@@ -117,7 +117,7 @@ function Combat.init(root: ScreenGui)
 	end)
 
 	-- Kill feed, left side, just right of the quest card (newest on top).
-	feed = new("Frame", { Parent = root, Name = "KillFeed", Position = UDim2.fromOffset(272, 164), Size = UDim2.fromOffset(360, 160), BackgroundTransparency = 1 }, {
+	feed = new("Frame", { Parent = root, Name = "KillFeed", Position = UDim2.fromOffset(360, 164), Size = UDim2.fromOffset(360, 160), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	Remotes.KillFeed.OnClientEvent:Connect(addFeedLine)
