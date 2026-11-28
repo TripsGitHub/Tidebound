@@ -141,7 +141,7 @@ UserInputService.InputChanged:Connect(function(input)
 		local vf = Icons.make(d.id, g, UDim2.fromScale(0.82, 0.82), UDim2.fromScale(0.5, 0.5))
 		vf.AnchorPoint = Vector2.new(0.5, 0.5)
 		vf.ZIndex = 51
-		Icons.wobble(vf)
+		Icons.spin(vf, 1.6)
 		d.ghost = g
 	end
 	if d.ghost then
@@ -168,70 +168,237 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- The selected slot's background shows what the item is made of, always inside the
--- round slot: wood smoulders with a slow ember swirl, stone turns a cool grey swirl,
--- metal has a turning sheen with a bright glint sweeping across, crystal a turning
--- prism of its colours with stars twinkling over it, and the glowing tiers pulse in
--- their own light on top.
+-- The selected slot's background shows what the held item is made of, kept soft so
+-- it sits behind the item instead of shouting over it. Every tier has its own look:
+--   wood      warm grain with embers drifting up
+--   stone     speckled granite with a slow cool sheen
+--   silver    brushed metal, bands turning, a crisp glint
+--   gold      polished and shiny: a bright hotspot circling, a glint and sparkles
+--   sunsteel  molten red-gold that churns, with sparks rising
+--   diamond   pale glass cut into facets that turn slowly, hairline cracks, glints
+--   amethyst  violet crystal spikes growing from the bottom, shimmering
+--   obsidian  black volcanic glass with glowing magma cracks and a glassy sheen
+--   lunar     a night sky in glass: facets, a crescent moon orbiting, stars
+--   tidecaller deep sea: rising waves and bubbles under a turning gold ring
+--   slime     green goo with blobs bubbling up
+--   anything else (boss gear, the Rock...) a soft gold glow
 local Tiers = require(Shared.Tiers)
+local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new(0, 0, 0)
+local function loop(obj: Instance, info: TweenInfo, goal)
+	TweenService:Create(obj, info, goal):Play()
+end
+local function spinForever(obj: GuiObject, period: number, dir: number?)
+	obj.Rotation = 0
+	loop(obj, TweenInfo.new(period, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 * (dir or 1) })
+end
 local function spinGradient(g: UIGradient, period: number)
 	g.Rotation = 0
-	TweenService:Create(g, TweenInfo.new(period, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
+	loop(g, TweenInfo.new(period, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 })
 end
-local function disc(parent: Instance, colour: Color3, alpha: number, z: number?): Frame
-	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = z or 0 }, { UIKit.round() })
+local function pulse(obj: GuiObject, prop: string, to: number, period: number, delay: number?)
+	loop(obj, TweenInfo.new(period, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, delay or 0), { [prop] = to })
 end
+local function disc(parent: Instance, colour: Color3, alpha: number, z: number?, scale: number?): Frame
+	local s = scale or 1
+	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(s, s), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = z or 0 }, { UIKit.round() })
+end
+local function dot(parent: Instance, x: number, y: number, px: number, colour: Color3, alpha: number): Frame
+	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(px, px), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = 0 }, { UIKit.round() })
+end
+-- A thin straight line through (x, y) (slot scale), `len` of the slot long.
+local function line(parent: Instance, x: number, y: number, len: number, thick: number, rot: number, colour: Color3, alpha: number): Frame
+	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(len, 0, 0, thick), Rotation = rot, BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = 0 })
+end
+local function gradient(parent: Instance, keys: { { number } | any }, rotation: number?): UIGradient
+	local seq = {}
+	for _, k in keys do
+		table.insert(seq, ColorSequenceKeypoint.new(k[1], k[2]))
+	end
+	return new("UIGradient", { Parent = parent, Color = ColorSequence.new(seq), Rotation = rotation or 0 })
+end
+-- A bright streak that sweeps across every so often.
+local function glint(fx: Instance, colour: Color3, every: number, rot: number?)
+	local g = disc(fx, colour, 0)
+	local gg = new("UIGradient", {
+		Parent = g,
+		Rotation = rot or 30,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0.15), NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1) }),
+		Offset = Vector2.new(-1, 0),
+	})
+	loop(gg, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, false, every), { Offset = Vector2.new(1, 0) })
+end
+-- A four-point star that flashes on and off.
+local function twinkle(fx: Instance, x: number, y: number, px: number, colour: Color3, period: number, delay: number)
+	local s = label({ Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(px, px), Text = "✦", TextColor3 = colour, TextScaled = true, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 0 })
+	local sc = new("UIScale", { Parent = s, Scale = 0.3 })
+	local info = TweenInfo.new(period, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, delay)
+	loop(s, info, { TextTransparency = 0.05, Rotation = 45 })
+	loop(sc, info, { Scale = 1 })
+end
+-- Little motes that drift up from the bottom and fade, one after another.
+local function rising(fx: Frame, colour: Color3, count: number, px: number, period: number)
+	for k = 1, count do
+		local x = 0.3 + ((k * 0.37) % 0.4)
+		local m = dot(fx, x, 0.85, px, colour, 0.1)
+		local info = TweenInfo.new(period, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1, false, (k - 1) * period / count)
+		loop(m, info, { Position = UDim2.fromScale(x + ((k % 2) * 2 - 1) * 0.08, 0.15), BackgroundTransparency = 1 })
+	end
+end
+-- A layer that turns slowly; anything put in it circles the slot's centre.
+local function turning(fx: Instance, period: number, dir: number?): Frame
+	local f = new("Frame", { Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
+	spinForever(f, period, dir)
+	return f
+end
+-- Cut-glass facets: spokes from the middle plus a ring of short edges, in a layer
+-- that turns slowly.
+local function facets(fx: Instance, colour: Color3, period: number)
+	local layer = turning(fx, period)
+	for k = 0, 5 do
+		line(layer, 0.5, 0.5, 0.78, 1, k * 30, colour, 0.55)
+	end
+	for k = 0, 5 do
+		local a = math.rad(k * 60 + 30)
+		line(layer, 0.5 + math.cos(a) * 0.27, 0.5 + math.sin(a) * 0.27, 0.27, 1, k * 60 + 120, colour, 0.35)
+	end
+	return layer
+end
+-- Hairline cracks, for things that look like they'd shatter.
+local function cracks(fx: Instance, colour: Color3)
+	for _, c in { { 0.3, 0.36, 0.22, 35 }, { 0.38, 0.28, 0.14, -50 }, { 0.68, 0.66, 0.24, -30 }, { 0.62, 0.76, 0.12, 60 } } do
+		line(fx, c[1], c[2], c[3], 1, c[4], colour, 0.25)
+	end
+end
+
 local function tierFx(slot: GuiObject, id: string)
 	local tier = Tiers.split(id)
-	local fx = new("Frame", { Parent = slot, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), BackgroundTransparency = 1, ZIndex = 0 })
+	local fx = new("Frame", { Parent = slot, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), BackgroundTransparency = 1, ZIndex = 0 })
 	if not tier then
-		local glow = disc(fx, C.star, 0.75)
-		TweenService:Create(glow, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.92 }):Play()
+		local glow = disc(fx, C.star, 0.8)
+		pulse(glow, "BackgroundTransparency", 0.93, 1.2)
 		return
 	end
-	local white = Color3.new(1, 1, 1)
-	local light = tier.plate:Lerp(white, 0.45)
-	local dark = tier.plate:Lerp(Color3.new(0, 0, 0), 0.35)
-	-- A turning two-colour swirl filling the slot.
-	local swirl = disc(fx, white, 0.15)
-	local sg = new("UIGradient", { Parent = swirl })
-	if tier.style == "wood" then
-		sg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, dark), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 150, 60)), ColorSequenceKeypoint.new(1, dark) })
-		spinGradient(sg, 4)
-		local ember = disc(fx, Color3.fromRGB(255, 120, 40), 0.6)
-		TweenService:Create(ember, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.95 }):Play()
-	elseif tier.style == "stone" then
-		sg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, dark), ColorSequenceKeypoint.new(0.5, light), ColorSequenceKeypoint.new(1, dark) })
-		spinGradient(sg, 6)
-	elseif tier.style == "metal" then
-		sg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, dark), ColorSequenceKeypoint.new(0.3, tier.plate), ColorSequenceKeypoint.new(0.5, white), ColorSequenceKeypoint.new(0.7, tier.plate), ColorSequenceKeypoint.new(1, dark) })
-		spinGradient(sg, 3)
-		-- A sharp glint sweeping across every second or so.
-		local glint = disc(fx, white, 0, 0)
-		local gg = new("UIGradient", {
-			Parent = glint,
-			Rotation = 30,
-			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }),
-			Offset = Vector2.new(-1, 0),
-		})
-		TweenService:Create(gg, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, false, 0.6), { Offset = Vector2.new(1, 0) }):Play()
+	local style = tier.id
+	local plate, accent = tier.plate, tier.accent
+	local light = plate:Lerp(WHITE, 0.45)
+	local dark = plate:Lerp(BLACK, 0.35)
+	local base = disc(fx, WHITE, 0.5)
+	if style == "wood" then
+		gradient(base, { { 0, dark }, { 0.5, plate }, { 1, dark } }, 90)
+		for k = 1, 3 do -- grain
+			line(fx, 0.5, 0.25 + k * 0.13, 0.6 - math.abs(k - 2) * 0.15, 1, -6 + k * 4, dark, 0.45)
+		end
+		rising(fx, Color3.fromRGB(255, 150, 60), 4, 4, 1.8)
+	elseif style == "stone" then
+		gradient(base, { { 0, dark }, { 1, light } }, 45)
+		for k = 1, 14 do -- speckles
+			dot(fx, 0.22 + ((k * 0.41) % 0.56), 0.22 + ((k * 0.67) % 0.56), 2 + (k % 3), if k % 2 == 0 then light else dark, 0.35)
+		end
+		local sheen = disc(fx, WHITE, 0.7)
+		spinGradient(gradient(sheen, { { 0, dark }, { 0.5, light }, { 1, dark } }), 7)
+	elseif style == "silver" then
+		base.BackgroundTransparency = 0.35
+		local g = gradient(base, { { 0, dark }, { 0.2, light }, { 0.35, plate }, { 0.5, WHITE }, { 0.65, plate }, { 0.8, light }, { 1, dark } })
+		spinGradient(g, 5)
+		for k = 1, 4 do -- brushed lines
+			line(fx, 0.5, 0.2 + k * 0.12, 0.7, 1, 0, WHITE, 0.75)
+		end
+		glint(fx, WHITE, 1.6)
+	elseif style == "gold" then
+		-- Polished: deep and bright bands, a hot white highlight circling the rim,
+		-- a glint and a few sparkles.
+		base.BackgroundTransparency = 0.25
+		spinGradient(gradient(base, { { 0, Color3.fromRGB(150, 96, 30) }, { 0.25, Color3.fromRGB(255, 226, 120) }, { 0.45, Color3.fromRGB(200, 140, 40) }, { 0.6, Color3.fromRGB(255, 244, 190) }, { 0.8, Color3.fromRGB(190, 128, 36) }, { 1, Color3.fromRGB(150, 96, 30) } }), 6)
+		local orbit = turning(fx, 3.2)
+		local hot = dot(orbit, 0.5, 0.2, 14, WHITE, 0.35)
+		new("UIGradient", { Parent = hot, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) })
+		glint(fx, WHITE, 1.2, 40)
+		twinkle(fx, 0.28, 0.3, 12, WHITE, 0.6, 0.1)
+		twinkle(fx, 0.74, 0.68, 10, Color3.fromRGB(255, 240, 180), 0.7, 0.6)
+	elseif style == "sunsteel" then
+		base.BackgroundTransparency = 0.3
+		spinGradient(gradient(base, { { 0, Color3.fromRGB(110, 16, 12) }, { 0.3, plate }, { 0.5, Color3.fromRGB(255, 170, 60) }, { 0.7, plate }, { 1, Color3.fromRGB(110, 16, 12) } }), 3.5)
+		local heat = disc(fx, accent, 0.7, 0, 0.75)
+		pulse(heat, "BackgroundTransparency", 0.95, 0.5)
+		rising(fx, Color3.fromRGB(255, 210, 90), 5, 3, 1.1)
+		glint(fx, Color3.fromRGB(255, 230, 160), 1.4)
+	elseif style == "diamond" then
+		-- Pale glass cut into facets, turning slowly; hairline cracks make it look
+		-- like it could shatter, and sharp white glints flash at the points.
+		base.BackgroundTransparency = 0.62
+		gradient(base, { { 0, Color3.fromRGB(200, 250, 255) }, { 0.5, Color3.fromRGB(120, 210, 230) }, { 1, Color3.fromRGB(230, 255, 255) } }, 60)
+		facets(fx, WHITE, 14)
+		cracks(fx, WHITE)
+		local core = disc(fx, WHITE, 0.85, 0, 0.35)
+		pulse(core, "BackgroundTransparency", 0.97, 1.4)
+		twinkle(fx, 0.3, 0.26, 14, WHITE, 0.35, 0)
+		twinkle(fx, 0.75, 0.4, 11, Color3.fromRGB(210, 255, 255), 0.4, 0.5)
+		twinkle(fx, 0.45, 0.78, 12, WHITE, 0.3, 0.9)
+		glint(fx, WHITE, 2.2, 60)
+	elseif style == "amethyst" then
+		base.BackgroundTransparency = 0.45
+		gradient(base, { { 0, Color3.fromRGB(60, 20, 100) }, { 1, plate } }, 90)
+		-- Crystal spikes fanning up from the bottom.
+		for k = -2, 2 do
+			local spike = line(fx, 0.5 + k * 0.1, 0.62 - (2 - math.abs(k)) * 0.04, 0.42 - math.abs(k) * 0.06, 6, 90 + k * 14, accent, 0.45)
+			pulse(spike, "BackgroundTransparency", 0.75, 0.9, (k + 2) * 0.15)
+		end
+		local glow = disc(fx, accent, 0.75, 0, 0.8)
+		pulse(glow, "BackgroundTransparency", 0.95, 0.8)
+		twinkle(fx, 0.7, 0.3, 11, accent, 0.5, 0.2)
+	elseif style == "obsidian" then
+		base.BackgroundTransparency = 0.2
+		gradient(base, { { 0, Color3.fromRGB(10, 10, 16) }, { 0.5, plate }, { 1, Color3.fromRGB(10, 10, 16) } }, 120)
+		-- Magma cracks that glow and fade.
+		for _, c in { { 0.4, 0.45, 0.4, 30 }, { 0.6, 0.6, 0.34, -40 }, { 0.5, 0.3, 0.2, 80 }, { 0.36, 0.7, 0.18, -10 } } do
+			local crack = line(fx, c[1], c[2], c[3], 2, c[4], accent, 0.15)
+			pulse(crack, "BackgroundTransparency", 0.7, 0.8, c[1])
+		end
+		glint(fx, Color3.fromRGB(170, 170, 200), 1.8, 45)
+	elseif style == "lunar" then
+		-- A night sky in glass: deep teal, slow facets, a crescent moon circling,
+		-- stars, and fine cracks.
+		base.BackgroundTransparency = 0.35
+		gradient(base, { { 0, Color3.fromRGB(8, 40, 52) }, { 0.6, plate }, { 1, Color3.fromRGB(120, 220, 210) } }, 90)
+		facets(fx, Color3.fromRGB(220, 255, 240), 20)
+		cracks(fx, accent)
+		local orbit = turning(fx, 9)
+		local moon = dot(orbit, 0.5, 0.2, 14, accent, 0.05)
+		dot(moon, 0.72, 0.38, 12, plate:Lerp(BLACK, 0.2), 0)
+		for k = 1, 4 do
+			twinkle(fx, 0.2 + ((k * 0.43) % 0.6), 0.25 + ((k * 0.29) % 0.5), 9, accent, 0.5 + k * 0.1, k * 0.3)
+		end
+		local glow = disc(fx, accent, 0.82, 0, 0.6)
+		pulse(glow, "BackgroundTransparency", 0.96, 1.6)
+	elseif style == "tidecaller" then
+		base.BackgroundTransparency = 0.3
+		local waves = gradient(base, { { 0, Color3.fromRGB(8, 24, 70) }, { 0.3, plate }, { 0.5, accent }, { 0.7, plate }, { 1, Color3.fromRGB(8, 24, 70) } }, 90)
+		waves.Offset = Vector2.new(0, 0.6)
+		loop(waves, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Offset = Vector2.new(0, -0.6) })
+		rising(fx, Color3.fromRGB(200, 255, 240), 5, 4, 1.6)
+		local ring = turning(fx, 6)
+		local r = disc(ring, WHITE, 1, 0, 0.92)
+		local st = new("UIStroke", { Parent = r, Color = tier.trim, Thickness = 2, Transparency = 0.1 })
+		new("UIGradient", { Parent = st, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 0) }) })
+	elseif style == "slime" then
+		base.BackgroundTransparency = 0.4
+		gradient(base, { { 0, Color3.fromRGB(40, 110, 40) }, { 1, light } }, 90)
+		for k = 1, 4 do
+			local x = 0.28 + k * 0.11
+			local blob = dot(fx, x, 0.75, 8 + (k % 2) * 4, accent, 0.3)
+			local info = TweenInfo.new(1.4 + k * 0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1, false, k * 0.3)
+			loop(blob, info, { Position = UDim2.fromScale(x, 0.25), BackgroundTransparency = 1, Size = UDim2.fromOffset(16, 16) })
+		end
 	else
-		sg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, tier.plate), ColorSequenceKeypoint.new(0.33, tier.accent), ColorSequenceKeypoint.new(0.66, light), ColorSequenceKeypoint.new(1, tier.plate) })
-		spinGradient(sg, 2.5)
-		for k = 1, 6 do
-			local star = label({ Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.2 + ((k * 0.37) % 0.6), 0.2 + ((k * 0.61) % 0.6)), Size = UDim2.fromOffset(18, 18), Text = "✦", TextColor3 = white, TextScaled = true, TextTransparency = 1, TextStrokeColor3 = tier.accent, TextStrokeTransparency = 1, ZIndex = 0 })
-			local s0 = new("UIScale", { Parent = star, Scale = 0.4 })
-			local info = TweenInfo.new(0.45 + (k % 3) * 0.15, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, k * 0.13)
-			TweenService:Create(star, info, { TextTransparency = 0, TextStrokeTransparency = 0.3, Rotation = 90 }):Play()
-			TweenService:Create(s0, info, { Scale = 1.2 }):Play()
+		gradient(base, { { 0, dark }, { 0.5, light }, { 1, dark } })
+		if tier.glow then
+			local halo = disc(fx, accent, 0.75)
+			pulse(halo, "BackgroundTransparency", 0.95, 0.8)
 		end
 	end
-	if tier.glow then
-		local halo = disc(fx, tier.accent, 0.55)
-		TweenService:Create(halo, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.95 }):Play()
-	end
-	-- A dark ring inside the rim so the colour reads as a gem set in the slot.
-	new("UIStroke", { Parent = swirl, Color = dark, Thickness = 2, Transparency = 0.2 })
+	-- A thin dark ring inside the rim so the colour sits in the slot like a setting.
+	new("UIStroke", { Parent = base, Color = dark, Thickness = 1.5, Transparency = 0.35 })
 end
 
 local lastSelected: { [string]: boolean } = {}
@@ -270,10 +437,9 @@ local function rebuildHotbar()
 		if id then
 			local icon = Icons.make(id, slot, UDim2.fromScale(0.82, 0.82), UDim2.fromScale(0.09, 0.05))
 			if selected then
-				-- The held item turns slowly in its slot, rocking as it goes, over a soft
-				-- warm glow that breathes in and out.
+				-- The held item turns slowly round in its slot, over its tier's effect.
 				spinSince[id] = spinSince[id] or os.clock()
-				Icons.wobble(icon, spinSince[id])
+				Icons.spin(icon, 1.1, spinSince[id])
 				tierFx(slot, id)
 			end
 			-- Long names shrink to fit the slot so neighbours never overlap.
