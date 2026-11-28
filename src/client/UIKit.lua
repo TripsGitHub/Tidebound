@@ -316,7 +316,9 @@ function UIKit.fitScreen(gui: ScreenGui)
 			return
 		end
 		local v = cam.ViewportSize
-		screenScale = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.75, 1.3) * userScale
+		-- Phones go smaller than desktops so the HUD fits round the touch controls.
+		local touch = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled
+		screenScale = math.clamp(math.min(v.X / 1280, v.Y / 720), if touch then 0.5 else 0.75, 1.3) * userScale
 		scale.Scale = screenScale
 	end
 	table.insert(fitters, fit)

@@ -1664,7 +1664,7 @@ function UI.init(cb)
 	})
 
 	-- Stats (bottom right)
-	local statsPanel = UIKit.panel({ Parent = gui, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(268, 112) })
+	local statsPanel = UIKit.panel({ Parent = gui, Name = "Stats", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(268, 112) })
 	local stats = new("Frame", { Parent = statsPanel, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	new("UIPadding", { Parent = stats, PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) })
 	new("UIListLayout", { Parent = stats, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center })

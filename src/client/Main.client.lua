@@ -118,6 +118,7 @@ require(script.Parent.Combat).init(UI.root :: ScreenGui)
 require(script.Parent.AdminMenu).init(UI.root :: ScreenGui)
 require(script.Parent.CrateOpen).init()
 require(script.Parent.Settings).start()
+require(script.Parent.Mobile).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 
 -- Swinging -----------------------------------------------------------------------
