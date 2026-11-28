@@ -109,12 +109,12 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 		emitter({
 			Texture = "rbxasset://textures/particles/smoke_main.dds",
 			Color = ColorSequence.new(Color3.fromRGB(190, 245, 255), Color3.fromRGB(120, 210, 255)),
-			Rate = 18,
+			Rate = 14,
 			Lifetime = NumberRange.new(0.6, 0.9),
 			Speed = NumberRange.new(0, 0.15),
 			RotSpeed = NumberRange.new(-40, 40),
-			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(0.5, 1.6), NumberSequenceKeypoint.new(1, 1.3) }),
-			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.45), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.5, 1.2), NumberSequenceKeypoint.new(1, 1) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.68), NumberSequenceKeypoint.new(0.7, 0.75), NumberSequenceKeypoint.new(1, 1) }),
 			LightInfluence = 0,
 		})
 		-- A bright little heart in the very centre.
@@ -124,8 +124,8 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 			Rate = 10,
 			Lifetime = NumberRange.new(0.4, 0.6),
 			Speed = NumberRange.new(0, 0),
-			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.7) }),
-			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+			Size = NumberSequence.new(0.35),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 1) }),
 			LightInfluence = 0,
 		})
 		-- Wisps trailing off the top.
