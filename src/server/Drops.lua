@@ -160,7 +160,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 		drag.RelativeTo = Enum.ActuatorRelativeTo.World
 		drag.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
 		drag.VectorVelocity = Vector3.new(0, -1.2, 0)
-		drag.MaxForce = mass * workspace.Gravity * 0.5
+		drag.MaxForce = mass * workspace.Gravity * 1.5
 		drag.Parent = primary
 		primary.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 1, 1)
 		-- Bob gently once it's settled.
@@ -180,7 +180,18 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 					break
 				end
 				local t = os.clock() - t0
-				drag.VectorVelocity = Vector3.new(0, -1.2 + math.sin(t * 2.2) * 1.4, 0)
+				-- Hover about 2.5 studs off whatever is below it and bob there,
+				-- drifting down slowly when it's higher up.
+				local params = RaycastParams.new()
+				params.FilterDescendantsInstances = { model }
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				local hit = workspace:Raycast(primary.Position, Vector3.new(0, -12, 0), params)
+				local vy = -1.2
+				if hit then
+					local gap = primary.Position.Y - hit.Position.Y
+					vy = math.clamp((2.5 - gap) * 2, -1.2, 2)
+				end
+				drag.VectorVelocity = Vector3.new(0, vy + math.sin(t * 2.2) * 0.6, 0)
 			end
 		end)
 	end
@@ -198,7 +209,8 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 
 	-- Settle: once it lands, anchor it so hundreds of drops don't cost physics.
 	task.delay(2.5, function()
-		if model.Parent then
+		-- Souls stay unanchored: they keep floating and bobbing.
+		if model.Parent and itemId ~= "soul" then
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") then
 					p.Anchored = true
