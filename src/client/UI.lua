@@ -13,6 +13,8 @@ local Items = require(Shared.Items)
 local QuestList = require(Shared.Quests)
 local Recipes = require(Shared.Recipes)
 local ShopList = require(Shared.Shop)
+local StoreList = require(Shared.Store)
+local Remotes = require(Shared.Remotes)
 local UIKit = require(script.Parent.UIKit)
 local Icons = require(script.Parent.Icons)
 local Favourites = require(script.Parent.Favourites)
@@ -1207,7 +1209,78 @@ local function rebuildSettings()
 	end
 end
 
-local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant, settings = rebuildSettings }
+-- The Shop: three tabs. Crates and cosmetics cost Shells; world events cost Robux.
+local storeTab = "Crates"
+local function rebuildStore()
+	local list = panelLists.store
+	clear(list)
+	local shells = player:GetAttribute("Shells") or 0
+	local tabs = new("Frame", { Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1 }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for i, name in { "Crates", "Cosmetics", "World Events" } do
+		button({ Parent = tabs, LayoutOrder = i, Size = UDim2.fromOffset(if name == "World Events" then 140 else 112, 30), BackgroundColor3 = if storeTab == name then C.good else C.cardDark, Text = name, TextScaled = false, TextSize = 17 }, function()
+			storeTab = name
+			rebuildStore()
+		end)
+	end
+	local function row(order: number, icon: string?, title: string, sub: string, buttonText: string, buttonColor: Color3, onClick: () -> ())
+		local r = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 66) })
+		local x = 10
+		if icon then
+			local box = UIKit.block({ Parent = r, Position = UDim2.fromOffset(6, 7), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.cardDark })
+			Icons.make(icon, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
+			x = 66
+		end
+		label({ Parent = r, Position = UDim2.fromOffset(x, 6), Size = UDim2.new(1, -x - 110, 0, 22), Text = title, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 19 })
+		label({ Parent = r, Position = UDim2.fromOffset(x, 30), Size = UDim2.new(1, -x - 110, 0, 32), Text = sub, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.textLight, TextScaled = false, TextSize = 13 })
+		button({ Parent = r, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 30), BackgroundColor3 = buttonColor, Text = buttonText, TextScaled = false, TextSize = 17 }, onClick)
+		return r
+	end
+	if storeTab == "Crates" then
+		for i, e in StoreList.CRATES do
+			row(i, e.item, Items[e.item].name, "Opens for a random haul. Rarer crates hold better loot.", e.price .. " Shells", if shells >= e.price then C.good else C.cardDark, function()
+				Remotes.StoreBuy:FireServer(e.id)
+			end)
+		end
+	elseif storeTab == "Cosmetics" then
+		local have = {}
+		for id in string.gmatch(player:GetAttribute("Cosmetics") or "", "[^,]+") do
+			have[id] = true
+		end
+		for i, e in StoreList.COSMETICS do
+			local wearing = (e.kind == "trail" and player:GetAttribute("Trail") == e.id) or (e.kind == "nameplate" and player:GetAttribute("Nameplate") == e.style)
+			local r = row(i, nil, e.name, if e.kind == "trail" then "Colours the streak your swing leaves." else "A new look for the plank over your head.", if wearing then "Take off" elseif have[e.id] then "Wear" else e.price .. " Shells", if wearing then C.cardDark elseif have[e.id] or shells >= e.price then C.good else C.cardDark, function()
+				if have[e.id] then
+					Remotes.StoreWear:FireServer(e.id)
+				else
+					Remotes.StoreBuy:FireServer(e.id)
+				end
+			end)
+			-- A swatch of the colour.
+			local sw = new("Frame", { Parent = r, Position = UDim2.fromOffset(10, 12), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = e.color or Color3.fromRGB(150, 104, 64) }, { corner(8), stroke(C.edge, 2) })
+			if e.kind == "nameplate" then
+				local looks = { driftwood = Color3.fromRGB(170, 160, 146), frost = Color3.fromRGB(120, 160, 190), ember = Color3.fromRGB(46, 40, 44) }
+				sw.BackgroundColor3 = looks[e.style] or sw.BackgroundColor3
+			end
+			for _, c in r:GetChildren() do
+				if c:IsA("GuiObject") and c ~= sw and c.Position.X.Offset == 10 then
+					c.Position = UDim2.fromOffset(62, c.Position.Y.Offset)
+				end
+			end
+		end
+	else
+		label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 34), Text = "Set off an event for the whole server.", TextWrapped = true, TextScaled = false, TextSize = 15 })
+		for i, e in StoreList.EVENTS do
+			local ready = e.product and e.product > 0
+			row(i + 1, nil, e.name, e.text, if ready then "R$ " .. e.robux else "Soon", if ready then C.good else C.cardDark, function()
+				Remotes.StoreBuy:FireServer(e.id)
+			end)
+		end
+	end
+end
+
+local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant, settings = rebuildSettings, store = rebuildStore }
 for kind in TRADERS do
 	rebuilders[kind] = traderRebuilder(kind)
 end
@@ -1374,13 +1447,16 @@ function UI.init(cb)
 	targetName = UIKit.hudText({ Parent = targetFrame, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18), Text = "", TextScaled = false, TextSize = 16 })
 
 	-- Menu (top left): icon buttons in a row, then the Shells counter
-	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(300, 80), BackgroundTransparency = 1 }, {
+	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(380, 80), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	menuButton(menu, 1, "Inventory", "C", "leather_bag", function()
 		callbacks.onInventory()
 	end)
-	menuButton(menu, 2, "Settings", "P", "icon_settings", function()
+	menuButton(menu, 2, "Shop", "B", "icon_shop", function()
+		UI.togglePanel("store")
+	end)
+	menuButton(menu, 3, "Settings", "P", "icon_settings", function()
 		UI.togglePanel("settings")
 	end)
 	-- Shells: a turning scallop shell over the count. Gaining some pops the shell,
@@ -1563,6 +1639,15 @@ function UI.init(cb)
 			end
 		end
 	end)
+	makePanel("store", "Shop")
+	panels.store.Size = UDim2.fromOffset(480, 480)
+	for _, attr in { "Cosmetics", "Trail", "Nameplate" } do
+		player:GetAttributeChangedSignal(attr):Connect(function()
+			if openPanel == "store" then
+				rebuildStore()
+			end
+		end)
+	end
 	makePanel("settings", "Settings")
 	panels.settings.Size = UDim2.fromOffset(460, 500)
 	makePanel("chest", "Storage Chest")

@@ -24,7 +24,8 @@ function Progression.addXp(player: Player, amount: number)
 	if level >= Config.MaxLevel then
 		return
 	end
-	amount = math.floor(amount * Config.XpBonus(level) + 0.5)
+	local double = if (workspace:GetAttribute("DoubleXpUntil") or 0) > workspace:GetServerTimeNow() then 2 else 1
+	amount = math.floor(amount * Config.XpBonus(level) * double + 0.5)
 	local xp = (player:GetAttribute("XP") or 0) + amount
 	while level < Config.MaxLevel and xp >= Config.XpForLevel(level) do
 		xp -= Config.XpForLevel(level)

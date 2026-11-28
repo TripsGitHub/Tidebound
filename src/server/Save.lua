@@ -96,6 +96,9 @@ local function snapshot(player: Player): { [string]: any }?
 		base = Building.export(player),
 		hotbar = player:GetAttribute("HotbarLayout"),
 		settings = player:GetAttribute("Settings"),
+		cosmetics = player:GetAttribute("Cosmetics"),
+		trail = player:GetAttribute("Trail"),
+		nameplate = player:GetAttribute("Nameplate"),
 	}
 end
 
@@ -162,6 +165,11 @@ function Save.load(player: Player): boolean
 		end
 		if type(data.settings) == "string" and #data.settings < 1500 then
 			player:SetAttribute("Settings", data.settings)
+		end
+		for key, attr in { cosmetics = "Cosmetics", trail = "Trail", nameplate = "Nameplate" } do
+			if type(data[key]) == "string" and #data[key] < 1000 then
+				player:SetAttribute(attr, data[key])
+			end
 		end
 		if data.base then
 			Building.load(player, data.base)

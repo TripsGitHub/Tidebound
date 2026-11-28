@@ -83,8 +83,14 @@ trail = function(character: Model, held: Model, style: string)
 			t:Destroy()
 		end)
 	end
-	t.Color = ColorSequence.new(spec.color)
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, spec.alpha), NumberSequenceKeypoint.new(1, 1) })
+	-- A Shop trail colours the streak, a little stronger so the colour shows.
+	local owner = game:GetService("Players"):GetPlayerFromCharacter(character)
+	local cosmetic = owner and owner:GetAttribute("Trail") and require(ReplicatedStorage:WaitForChild("Shared").Store).find(owner:GetAttribute("Trail"))
+	local color = if cosmetic and cosmetic.color then cosmetic.color else spec.color
+	local alpha = if cosmetic then spec.alpha * 0.6 else spec.alpha
+	t.LightEmission = if cosmetic then 0.8 else 0.3
+	t.Color = ColorSequence.new(color)
+	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, alpha), NumberSequenceKeypoint.new(1, 1) })
 	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
 	task.delay(spec.from, function()
 		t.Enabled = true

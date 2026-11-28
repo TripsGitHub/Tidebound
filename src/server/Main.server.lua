@@ -172,6 +172,12 @@ Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
 		player:SetAttribute("HotbarLayout", text)
 	end
 end)
+do
+	local Store = require(script.Parent.Store)
+	Remotes.StoreBuy.OnServerEvent:Connect(Store.onBuy)
+	Remotes.StoreWear.OnServerEvent:Connect(Store.onWear)
+	Store.start()
+end
 Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 1500 then
 		player:SetAttribute("Settings", text)

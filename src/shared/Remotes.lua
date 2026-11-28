@@ -39,6 +39,8 @@ local NAMES = {
 	"ToggleLock", -- (structureModel) the owner locks / unlocks their build
 	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
 	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
+	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)
+	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
 }
 
 local folder: Folder
