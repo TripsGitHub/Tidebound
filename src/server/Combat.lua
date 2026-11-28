@@ -5,21 +5,19 @@
 --  * Leaving while tagged drops your held tool and armour where you stood (Main
 --    calls Death.dropGear when Combat.inCombat says so).
 --  * Tribe mates can't hurt each other.
---  * Passive Mode (the Passive attribute): no PvP either way, and passive players
---    only see other passive players (client side, see client/Combat.lua). It can't
---    be switched while in combat, and only once every Config.PassiveCooldown s.
 --  * Every death goes in the kill feed: "Killer(lvl) [weapon] Victim(lvl)". A
---    player killed by another player drops their Soul.
+--    player killed by another player with a soul-fed weapon (item.soulFed) drops
+--    their Soul. No weapon is soul-fed yet.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
+local Items = require(Shared.Items)
 
 local Combat = {}
 
 local tagUntil: { [Player]: number } = {}
-local passiveAt: { [Player]: number } = {}
 -- Who last hurt a player, and with what: { by = Player | string (mob name), item, at }.
 local lastHit: { [Player]: { by: any, item: string?, at: number } } = {}
 
@@ -45,12 +43,6 @@ end
 function Combat.canHurt(attacker: Player, victim: Player): (boolean, string?)
 	if attacker == victim then
 		return false
-	end
-	if attacker:GetAttribute("Passive") then
-		return false, "You're in Passive Mode: you can't fight players"
-	end
-	if victim:GetAttribute("Passive") then
-		return false, "That player is in Passive Mode"
 	end
 	local tribe = attacker:GetAttribute("Tribe")
 	if tribe ~= nil and tribe == victim:GetAttribute("Tribe") then
@@ -89,7 +81,8 @@ function Combat.onDied(victim: Player, at: Vector3?, spawnDrop: ((string, number
 		if typeof(last.by) == "Instance" and (last.by :: Player).Parent then
 			local killer = last.by :: Player
 			Remotes.KillFeed:FireAllClients(killer.DisplayName, killer:GetAttribute("Level") or 1, last.item, victim.DisplayName, vLevel)
-			if at and spawnDrop then
+			local weapon = last.item and Items[last.item]
+			if at and spawnDrop and weapon and weapon.soulFed then
 				spawnDrop("soul", 1, at, killer)
 			end
 			return killer
@@ -102,35 +95,11 @@ function Combat.onDied(victim: Player, at: Vector3?, spawnDrop: ((string, number
 	return nil
 end
 
-function Combat.setPassive(player: Player, on: unknown)
-	if type(on) ~= "boolean" then
-		return
-	end
-	if (player:GetAttribute("Passive") == true) == on then
-		return
-	end
-	if Combat.inCombat(player) then
-		Remotes.Notify:FireClient(player, "You can't change Passive Mode while in combat", "warn")
-		return
-	end
-	local wait = (passiveAt[player] or -math.huge) + Config.PassiveCooldown - os.clock()
-	if wait > 0 then
-		Remotes.Notify:FireClient(player, "You can change Passive Mode again in " .. math.ceil(wait) .. "s", "warn")
-		return
-	end
-	passiveAt[player] = os.clock()
-	player:SetAttribute("Passive", if on then true else nil)
-	Remotes.Notify:FireClient(player, if on then "Passive Mode on: no PvP, and you only see other passive players" else "Passive Mode off: you can fight other players", "good")
-end
-
 function Combat.removePlayer(player: Player)
 	tagUntil[player] = nil
-	passiveAt[player] = nil
 	lastHit[player] = nil
 end
 
-function Combat.start()
-	Remotes.SetPassive.OnServerEvent:Connect(Combat.setPassive)
-end
+function Combat.start() end
 
 return Combat

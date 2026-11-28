@@ -37,7 +37,6 @@ local NAMES = {
 	"Launch", -- (itemId) put a raft in the water in front of you
 	"AdminRun", -- (commandText) a command from the admin menu, e.g. "tp Tide Isle"
 	"ToggleLock", -- (structureModel) the owner locks / unlocks their build
-	"SetPassive", -- (on) Passive Mode: no PvP, and you only see other passive players
 	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
 }
 

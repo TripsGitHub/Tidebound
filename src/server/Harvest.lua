@@ -210,8 +210,7 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 		return
 	end
 	local defense = Inventory.defense(victim, "player")
-	local dealt = (item.damage or Config.UnarmedDamage) * (item.pvpBonus or 1) * (1 - defense)
-	dealt = math.floor(dealt * 10 + 0.5) / 10 -- one decimal, as the marker shows it
+	local dealt = (item.damage or Config.UnarmedDamage) * (1 - defense)
 	humanoid:TakeDamage(dealt)
 	Combat.playerHit(attacker, victim, Inventory.getEquipped(attacker))
 	-- Tally who hurt whom, for loot priority when they die (see Death.lua).

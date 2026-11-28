@@ -2,9 +2,6 @@
 --  * "You are in combat! If you log out you will lose your equipped items!" in red
 --    over the hotbar while you're tagged (the InCombat attribute, set by the server).
 --  * The kill feed, middle left: "Killer(lvl) [weapon] Victim(lvl)".
---  * Passive Mode: a toggle under the menu, a line over the hotbar while it's on, and
---    you only see players whose Passive Mode matches yours (they can't fight you,
---    and you can't fight them).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -91,50 +88,14 @@ local function addFeedLine(killer: string?, killerLevel: number?, weapon: string
 	end)
 end
 
--- Hide or show another player's character (and its nameplate) on this screen only.
-local hidden: { [Model]: boolean } = {}
-local function setShown(character: Model, shown: boolean)
-	if (hidden[character] == true) == not shown then
-		return
-	end
-	hidden[character] = if shown then nil else true
-	for _, d in character:GetDescendants() do
-		if d:IsA("BasePart") or d:IsA("Decal") then
-			d.LocalTransparencyModifier = if shown then 0 else 1
-		elseif d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
-			d.Enabled = shown
-		end
-	end
-end
-
--- Can I see this player? Only if we're both passive or both not.
-function Combat.canSee(other: Player): boolean
-	return (other:GetAttribute("Passive") == true) == (player:GetAttribute("Passive") == true)
-end
-
 function Combat.init(root: ScreenGui)
-	-- Warning over the hotbar while you're in combat, and the Passive line.
+	-- Warning over the hotbar while you're in combat.
 	local warning = UIKit.label({ Parent = root, Name = "CombatWarning", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(640, 24), Text = "You are in combat! If you log out you will lose your equipped items!", TextScaled = false, TextSize = 20, TextColor3 = RED, TextStrokeColor3 = Color3.fromRGB(40, 6, 4), Visible = false })
-	local passiveLine = UIKit.label({ Parent = root, Name = "PassiveLine", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(640, 22), Text = "Passive Mode is enabled - you can only see other Passive players", TextScaled = false, TextSize = 17, TextColor3 = Color3.fromRGB(150, 230, 255), Visible = false })
-
-	-- Passive Mode toggle, under the menu buttons (top left).
-	local toggle = UIKit.button({ Parent = root, Name = "PassiveToggle", Position = UDim2.fromOffset(14, 92), Size = UDim2.fromOffset(150, 28), Text = "Passive Mode: Off", TextScaled = false, TextSize = 15 }, function()
-		Remotes.SetPassive:FireServer(not player:GetAttribute("Passive"))
-	end)
-
 	local function refresh()
-		local inCombat = player:GetAttribute("InCombat") == true
-		local passive = player:GetAttribute("Passive") == true
-		warning.Visible = inCombat
-		passiveLine.Visible = passive and not inCombat
-		toggle.Text = "Passive Mode: " .. (if passive then "On" else "Off")
-		toggle.BackgroundColor3 = if passive then Color3.fromRGB(70, 150, 190) else C.button
-		toggle.AutoButtonColor = not inCombat
-		toggle.TextTransparency = if inCombat then 0.45 else 0
+		warning.Visible = player:GetAttribute("InCombat") == true
 	end
 	refresh()
 	player:GetAttributeChangedSignal("InCombat"):Connect(refresh)
-	player:GetAttributeChangedSignal("Passive"):Connect(refresh)
 	-- The warning pulses so it catches the eye.
 	RunService.Heartbeat:Connect(function()
 		if warning.Visible then
@@ -147,55 +108,6 @@ function Combat.init(root: ScreenGui)
 		new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	Remotes.KillFeed.OnClientEvent:Connect(addFeedLine)
-
-	-- Passive players only see each other: check every half second (and whenever
-	-- anyone's Passive Mode changes).
-	local function sweep()
-		for _, other in Players:GetPlayers() do
-			if other ~= player and other.Character then
-				setShown(other.Character, Combat.canSee(other))
-			end
-		end
-		for character in hidden do
-			if not character.Parent then
-				hidden[character] = nil
-			end
-		end
-	end
-	local function watch(other: Player)
-		other:GetAttributeChangedSignal("Passive"):Connect(sweep)
-		local function hook(character: Model)
-			hidden[character] = nil
-			task.defer(sweep)
-			-- Parts added later (tools, armour) follow the character's state.
-			character.DescendantAdded:Connect(function(d)
-				if hidden[character] then
-					if d:IsA("BasePart") or d:IsA("Decal") then
-						d.LocalTransparencyModifier = 1
-					elseif d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
-						d.Enabled = false
-					end
-				end
-			end)
-		end
-		other.CharacterAdded:Connect(hook)
-		if other.Character then
-			hook(other.Character)
-		end
-	end
-	for _, other in Players:GetPlayers() do
-		if other ~= player then
-			watch(other)
-		end
-	end
-	Players.PlayerAdded:Connect(watch)
-	player:GetAttributeChangedSignal("Passive"):Connect(sweep)
-	task.spawn(function()
-		while true do
-			sweep()
-			task.wait(0.5)
-		end
-	end)
 end
 
 return Combat

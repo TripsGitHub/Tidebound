@@ -67,13 +67,9 @@ local EDGE = Color3.fromRGB(120, 14, 10)
 local HEAL_TEXT = Color3.fromRGB(40, 150, 46)
 local HEAL_EDGE = Color3.fromRGB(22, 84, 24)
 
--- 12 -> "12", 12.46 -> "12.5": decimals only when there are any, like Island Tribes.
+-- Whole numbers, at least 1.
 local function fmt(n: number): string
-	local r = math.floor(n * 10 + 0.5) / 10
-	if r == math.floor(r) then
-		return tostring(math.floor(r))
-	end
-	return string.format("%.1f", r)
+	return tostring(math.max(1, math.floor(n + 0.5)))
 end
 
 -- Island Tribes' damage marker, in one colour: a flat red icon (crossed swords when
