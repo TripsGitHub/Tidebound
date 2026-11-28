@@ -442,7 +442,15 @@ function DETAIL.ember(m, c)
 	Props.emitter(m, c + Vector3.new(0, 3, 0), Vector3.new(10, 2, 10), "embers")
 	for i = 0, 5 do
 		local p = ring(c, rng:NextNumber(18, 24), i * 1.05)
-		local crack = Props.part(m, { Name = "LavaCrack", Size = Vector3.new(0.8, 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.new(p + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(255, 110, 40), Material = Enum.Material.Neon, CanCollide = false })
+		-- Lie flat on the ground there (the vent can sit on the volcano's slope).
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { workspace.Terrain }
+		local hit = workspace:Raycast(p + Vector3.new(0, 40, 0), Vector3.new(0, -80, 0), params)
+		local up = if hit then hit.Normal else Vector3.yAxis
+		local at = if hit then hit.Position else p
+		local fwd = up:Cross(Vector3.new(math.cos(i), 0, math.sin(i))).Unit
+		local crack = Props.part(m, { Name = "LavaCrack", Size = Vector3.new(0.8, 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.lookAt(at, at + fwd, up) * CFrame.new(0, -0.05, 0), Color = Color3.fromRGB(255, 110, 40), Material = Enum.Material.Neon, CanCollide = false })
 		crack.CastShadow = false
 	end
 end
