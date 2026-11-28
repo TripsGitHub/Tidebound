@@ -648,11 +648,11 @@ local function eruption(crater: Vector3, seconds: number)
 	local column = emitter(vent, {
 		Texture = smoke,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(140, 86, 60)),
-			ColorSequenceKeypoint.new(0.12, Color3.fromRGB(96, 86, 84)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 66, 68)),
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 90, 60)),
+			ColorSequenceKeypoint.new(0.1, Color3.fromRGB(84, 80, 82)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(62, 60, 64)),
 		}),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 24), NumberSequenceKeypoint.new(0.3, 60), NumberSequenceKeypoint.new(1, 140) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 20), NumberSequenceKeypoint.new(0.3, 50), NumberSequenceKeypoint.new(1, 110) }),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.08, 0.25), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) }),
 		Lifetime = NumberRange.new(14, 20),
 		-- A wide spread of speeds against the drag: each puff stops at its own height, so
@@ -666,6 +666,30 @@ local function eruption(crater: Vector3, seconds: number)
 		RotSpeed = NumberRange.new(-12, 12),
 		Rate = 60,
 	})
+	-- High up, the column spreads into a billowing cloud that drifts with the wind.
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, 300, 0)
+	top.Parent = vent
+	local cloud = emitter(top, {
+		Texture = smoke,
+		Color = ColorSequence.new(Color3.fromRGB(82, 78, 82), Color3.fromRGB(62, 60, 64)),
+		Size = NumberSequence.new(90, 260),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.18), NumberSequenceKeypoint.new(0.8, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(16, 24),
+		Speed = NumberRange.new(15, 45),
+		Drag = 0.05,
+		SpreadAngle = Vector2.new(85, 85),
+		Acceleration = Vector3.new(6, 0, 3),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-8, 8),
+		Rate = 0,
+	})
+	-- It builds up as the column reaches it.
+	task.delay(5, function()
+		if cloud.Parent then
+			cloud.Rate = 16
+		end
+	end)
 	-- The glow at the bottom of the column, where the lava lights the smoke up.
 	local glow = emitter(vent, {
 		Texture = smoke,
@@ -723,9 +747,9 @@ local function eruption(crater: Vector3, seconds: number)
 			end
 			task.wait(0.12 + math.random() * 0.22)
 		end
-		column.Enabled, glow.Enabled, fountain.Enabled = false, false, false
+		column.Enabled, glow.Enabled, fountain.Enabled, cloud.Enabled = false, false, false, false
 		TweenService:Create(light, TweenInfo.new(6), { Brightness = 0 }):Play()
-		Debris:AddItem(vent, 22)
+		Debris:AddItem(vent, 30)
 	end)
 end
 
