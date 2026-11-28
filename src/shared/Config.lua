@@ -35,9 +35,9 @@ Config.CombatTagSeconds = 15
 -- Flat icons drawn for the damage markers and the in-combat badge (assets/icons,
 -- uploaded to Roblox). 0 = not uploaded yet: a drawn stand-in is used instead.
 Config.Icons = {
-	hitSwords = 0,
-	hurtHeart = 0,
-	healHeart = 0,
+	hitSwords = 120427740248404,
+	hurtHeart = 71170189163229,
+	healHeart = 120268828857820,
 }
 Config.BaseAir = 15 -- seconds of air under water with no diving gear
 Config.AirRefillRate = 6 -- air comes back this many times faster than it runs out
