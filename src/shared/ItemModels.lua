@@ -777,6 +777,74 @@ function builders.fang_blade(m)
 	blade.Reflectance = 0.15
 	return grip
 end
+-- Soul weapons: the same slim two-tone sword, a ghostly dark blade with a glowing
+-- edge that grows with each upgrade.
+local function soulBlade(m: Model, level: number): BasePart
+	local dark = Color3.fromRGB(40, 44, 70)
+	local glow = Color3.fromRGB(130, 235, 255)
+	local grip = part(m, Vector3.new(0.22, 0.85, 0.22), CFrame.new(0, 0.3, 0), Color3.fromRGB(30, 30, 40), Enum.Material.Fabric)
+	part(m, Vector3.new(0.3, 0.26, 0.3), CFrame.new(0, -0.22, 0), glow, Enum.Material.Neon)
+	part(m, Vector3.new(0.95 + level * 0.15, 0.18, 0.28), CFrame.new(0, 0.8, 0), Color3.fromRGB(70, 74, 96), Enum.Material.Metal)
+	local len = 2.3 + level * 0.25
+	part(m, Vector3.new(0.19, len, 0.1), CFrame.new(-0.09, 0.89 + len / 2, 0), dark, Enum.Material.SmoothPlastic)
+	local edge = part(m, Vector3.new(0.17, len, 0.1), CFrame.new(0.09, 0.89 + len / 2, 0), glow, Enum.Material.Neon)
+	edge.Transparency = 0.35 - level * 0.1
+	part(m, Vector3.new(0.255, 0.255, 0.1), CFrame.new(0, 0.89 + len + 0.04, 0) * CFrame.Angles(0, 0, math.rad(45)), dark, Enum.Material.SmoothPlastic)
+	if level >= 2 then
+		-- Little wisp-horns off the guard.
+		for sx = -1, 1, 2 do
+			part(m, Vector3.new(0.12, 0.4, 0.12), CFrame.new(sx * 0.55, 1.0, 0) * CFrame.Angles(0, 0, math.rad(-sx * 30)), glow, Enum.Material.Neon)
+		end
+	end
+	return grip
+end
+function builders.soul_sword(m)
+	return soulBlade(m, 0)
+end
+function builders.soul_sword_2(m)
+	return soulBlade(m, 1)
+end
+function builders.soul_reaver(m)
+	return soulBlade(m, 2)
+end
+-- The Reaper's Scythe: a long dark shaft and a curved ghost-lit blade.
+function builders.reaper_scythe(m)
+	local shaft = Color3.fromRGB(34, 30, 36)
+	local glow = Color3.fromRGB(130, 235, 255)
+	local grip = part(m, Vector3.new(0.22, 4.2, 0.22), CFrame.new(0, 1.4, 0), shaft, Enum.Material.Wood)
+	part(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, -0.75, 0), glow, Enum.Material.Neon)
+	part(m, Vector3.new(0.32, 0.3, 0.32), CFrame.new(0, 3.4, 0), Color3.fromRGB(70, 74, 96), Enum.Material.Metal)
+	-- The blade: four short slabs curving down and back from the top.
+	local at = CFrame.new(0, 3.45, 0)
+	for i = 0, 3 do
+		local a = math.rad(-8 - i * 16)
+		local seg = at * CFrame.Angles(a, 0, 0) * CFrame.new(0, 0, -0.45)
+		part(m, Vector3.new(0.08, 0.42 - i * 0.06, 0.95), seg, Color3.fromRGB(40, 44, 70), Enum.Material.SmoothPlastic)
+		part(m, Vector3.new(0.09, 0.1, 0.95), seg * CFrame.new(0, -(0.42 - i * 0.06) / 2, 0), glow, Enum.Material.Neon)
+		at = seg * CFrame.new(0, 0, -0.45)
+	end
+	return grip
+end
+-- The Ember Cleaver: a broad black blade with a glowing sunstone core.
+function builders.ember_cleaver(m)
+	local grip = part(m, Vector3.new(0.24, 0.95, 0.24), CFrame.new(0, 0.3, 0), Color3.fromRGB(70, 46, 30), Enum.Material.Fabric)
+	part(m, Vector3.new(0.32, 0.28, 0.32), CFrame.new(0, -0.25, 0), Color3.fromRGB(128, 128, 136), Enum.Material.Metal)
+	part(m, Vector3.new(1.05, 0.2, 0.3), CFrame.new(0, 0.86, 0), Color3.fromRGB(128, 128, 136), Enum.Material.Metal)
+	part(m, Vector3.new(0.6, 2.2, 0.12), CFrame.new(0.08, 2.05, 0), Color3.fromRGB(30, 30, 38), Enum.Material.Slate)
+	part(m, Vector3.new(0.14, 1.7, 0.13), CFrame.new(0.02, 1.95, 0), Color3.fromRGB(255, 120, 30), Enum.Material.Neon)
+	part(m, Vector3.new(0.42, 0.42, 0.12), CFrame.new(0.17, 3.05, 0) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(30, 30, 38), Enum.Material.Slate)
+	return grip
+end
+-- The Titan Harvester: a heavy two-headed tool with diamond edges.
+function builders.titan_harvester(m)
+	local grip = part(m, Vector3.new(0.35, 3, 0.35), CFrame.new(0, 1, 0), C.woodDark, Enum.Material.Wood)
+	part(m, Vector3.new(2.2, 0.6, 0.5), CFrame.new(0, 2.6, 0), Color3.fromRGB(60, 64, 74), Enum.Material.Metal)
+	for sx = -1, 1, 2 do
+		part(m, Vector3.new(0.35, 0.9, 0.55), CFrame.new(sx * 1.2, 2.6, 0), Color3.fromRGB(170, 236, 240), Enum.Material.Glass)
+	end
+	return grip
+end
+
 -- A Soul: a pale cyan wisp, a glowing orb in a faint glass shell.
 function builders.soul(m)
 	local core = part(m, Vector3.new(0.9, 0.9, 0.9), CFrame.new(), Color3.fromRGB(150, 240, 255), Enum.Material.Neon)

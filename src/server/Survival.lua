@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 local Drops = require(script.Parent.Drops)
 
@@ -14,6 +15,11 @@ local lastEat: { [Player]: number } = {}
 function Survival.reset(player: Player)
 	player:SetAttribute("Hunger", Config.MaxHunger)
 	player:SetAttribute("HealPool", 0)
+	player:SetAttribute("SoulBoostUntil", nil)
+end
+
+function Survival.soulBoosted(player: Player): boolean
+	return (player:GetAttribute("SoulBoostUntil") or 0) > workspace:GetServerTimeNow()
 end
 
 -- Applies a food's effect. Returns true if the player could eat.
@@ -33,10 +39,16 @@ function Survival.consume(player: Player, itemId: string): boolean
 	lastEat[player] = now
 	local hunger = player:GetAttribute("Hunger") or 0
 	player:SetAttribute("Hunger", math.min(Config.MaxHunger, hunger + (item.hunger or 0)))
+	if item.soulBoost then
+		-- A Soul: for a while, food heals twice as much and pays out twice as fast.
+		player:SetAttribute("SoulBoostUntil", workspace:GetServerTimeNow() + item.soulBoost)
+		Remotes.Notify:FireClient(player, "Soul consumed: food heals twice as much, twice as fast for " .. item.soulBoost .. "s", "good")
+	end
 	if item.heal then
 		-- Food heals in fast chunks rather than all at once: it goes into a pool that
 		-- pays out HEAL_CHUNK every HEAL_TICK seconds (see Survival.start).
-		player:SetAttribute("HealPool", math.min(humanoid.MaxHealth, (player:GetAttribute("HealPool") or 0) + item.heal * Config.FoodHealScale))
+		local boost = if Survival.soulBoosted(player) then 2 else 1
+		player:SetAttribute("HealPool", math.min(humanoid.MaxHealth, (player:GetAttribute("HealPool") or 0) + item.heal * Config.FoodHealScale * boost))
 	end
 	if item.hurt then
 		humanoid:TakeDamage(item.hurt)
@@ -47,7 +59,6 @@ end
 -- Opens a crate of any rarity: a few random stacks from its own loot table (see
 -- Items.CRATES), weighted towards the common lines. The client plays the opening
 -- screen with what came out. Anything that doesn't fit in the bag lands on the ground.
-local Remotes = require(Shared.Remotes)
 local function openCrate(player: Player, crateId: string)
 	local crate = Items.CRATES[crateId]
 	local now = os.clock()
@@ -166,7 +177,7 @@ function Survival.start()
 						player:SetAttribute("HealPool", 0)
 					else
 						local room = humanoid.MaxHealth - humanoid.Health
-						local step = math.min(pool, HEAL_CHUNK, room)
+						local step = math.min(pool, HEAL_CHUNK * (if Survival.soulBoosted(player) then 2 else 1), room)
 						humanoid.Health += step
 						-- A full bar stops the trickle: the rest of the food is wasted.
 						local left = if room - step <= 0.01 then 0 else pool - step

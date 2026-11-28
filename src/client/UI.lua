@@ -1007,6 +1007,32 @@ local function rebuildShop()
 	end
 end
 
+-- One row of a trader's list: the item, what it costs (have/need), and Make.
+local function recipeRow(list: Instance, i: number, recipe)
+	local id = recipe.id
+	local level = player:GetAttribute("Level") or 1
+	local row = UIKit.block({ Parent = list, LayoutOrder = i, Size = UDim2.new(1, -8, 0, 92) })
+	local box = UIKit.block({ Parent = row, Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.cardDark })
+	Icons.make(id, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
+	label({ Parent = row, Position = UDim2.fromOffset(64, 4), Size = UDim2.new(1, -150, 0, 22), Text = Items[id].name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 19 })
+	local costs = new("Frame", { Parent = row, Position = UDim2.fromOffset(64, 28), Size = UDim2.new(1, -150, 0, 60), BackgroundTransparency = 1 }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local can = level >= recipe.level
+	for cid, amount in recipe.cost do
+		local have = state.items[cid] or 0
+		if have < amount then
+			can = false
+		end
+		local cell = new("Frame", { Parent = costs, Size = UDim2.fromOffset(40, 58), BackgroundTransparency = 1 })
+		Icons.make(cid, cell, UDim2.fromOffset(34, 34), UDim2.fromOffset(3, 2))
+		label({ Parent = cell, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 16), Text = have .. "/" .. amount, TextScaled = false, TextSize = 13, TextColor3 = if have >= amount then C.good else C.bad })
+	end
+	button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(74, 30), BackgroundColor3 = if can then C.good else C.cardDark, Text = if level < recipe.level then "Lv " .. recipe.level else "Make", TextScaled = false, TextSize = 18 }, function()
+		callbacks.onCraft(id)
+	end)
+end
+
 -- The wandering merchant: what they'll make this stop. You bring the materials.
 local function rebuildMerchant()
 	local list = panelLists.merchant
@@ -1014,38 +1040,35 @@ local function rebuildMerchant()
 	local place = workspace:GetAttribute("MerchantPlace") or "?"
 	local untilPhase = workspace:GetAttribute("MerchantUntil") or "later"
 	label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 36), Text = "On " .. place .. " until " .. untilPhase .. ". Bring the materials and I'll make it.", TextWrapped = true, TextScaled = false, TextSize = 15 })
-	local level = player:GetAttribute("Level") or 1
 	local i = 0
 	for id in string.gmatch(workspace:GetAttribute("MerchantStock") or "", "[^,]+") do
-		local recipe
 		for _, rc in Recipes do
-			if rc.id == id then
-				recipe = rc
+			if rc.id == id and Items[id] then
+				i += 1
+				recipeRow(list, i, rc)
 				break
 			end
 		end
-		if recipe and Items[id] then
-			i += 1
-			local row = UIKit.block({ Parent = list, LayoutOrder = i, Size = UDim2.new(1, -8, 0, 92) })
-			local box = UIKit.block({ Parent = row, Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.cardDark })
-			Icons.make(id, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
-			label({ Parent = row, Position = UDim2.fromOffset(64, 4), Size = UDim2.new(1, -150, 0, 22), Text = Items[id].name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 19 })
-			local costs = new("Frame", { Parent = row, Position = UDim2.fromOffset(64, 28), Size = UDim2.new(1, -150, 0, 60), BackgroundTransparency = 1 }, {
-				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			local can = level >= recipe.level
-			for cid, amount in recipe.cost do
-				local have = state.items[cid] or 0
-				if have < amount then
-					can = false
-				end
-				local cell = new("Frame", { Parent = costs, Size = UDim2.fromOffset(40, 58), BackgroundTransparency = 1 })
-				Icons.make(cid, cell, UDim2.fromOffset(34, 34), UDim2.fromOffset(3, 2))
-				label({ Parent = cell, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 16), Text = have .. "/" .. amount, TextScaled = false, TextSize = 13, TextColor3 = if have >= amount then C.good else C.bad })
+	end
+end
+
+-- The traders who stay put: everything they make, all the time.
+local TRADERS = {
+	reaper = { title = "The Reaper", line = "Souls for steel. Bring me what the dead leave behind." },
+	blacksmith = { title = "Blacksmith", line = "Bring the materials and I'll forge what no crafting table can." },
+	fish = { title = "The Fish", line = "Blub. Moonstone and treasures from the deep for Aqua gear." },
+}
+local function traderRebuilder(kind: string)
+	return function()
+		local list = panelLists[kind]
+		clear(list)
+		label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 36), Text = TRADERS[kind].line, TextWrapped = true, TextScaled = false, TextSize = 15 })
+		local i = 0
+		for _, rc in Recipes do
+			if rc.trader == kind and Items[rc.id] then
+				i += 1
+				recipeRow(list, i, rc)
 			end
-			button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(74, 30), BackgroundColor3 = if can then C.good else C.cardDark, Text = if level < recipe.level then "Lv " .. recipe.level else "Make", TextScaled = false, TextSize = 18 }, function()
-				callbacks.onCraft(id)
-			end)
 		end
 	end
 end
@@ -1111,6 +1134,9 @@ local function rebuildChest()
 end
 
 local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant }
+for kind in TRADERS do
+	rebuilders[kind] = traderRebuilder(kind)
+end
 
 -- Opens or refreshes the chest panel; contents == nil closes it (the chest broke).
 function UI.showChest(model: Model?, contents: { [string]: number }?, cap: number?)
@@ -1373,6 +1399,20 @@ function UI.init(cb)
 		if openPanel == "merchant" then
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local at = workspace:GetAttribute("MerchantAt")
+			if not root or typeof(at) ~= "Vector3" or (at - root.Position).Magnitude > 22 then
+				UI.closePanels()
+			end
+		end
+	end)
+	for kind, t in TRADERS do
+		makePanel(kind, t.title)
+		panels[kind].Size = UDim2.fromOffset(440, 460)
+	end
+	-- Walk away from a trader and their panel closes.
+	RunService.Heartbeat:Connect(function()
+		if openPanel and TRADERS[openPanel] then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local at = workspace:GetAttribute("TraderAt_" .. openPanel)
 			if not root or typeof(at) ~= "Vector3" or (at - root.Position).Magnitude > 22 then
 				UI.closePanels()
 			end

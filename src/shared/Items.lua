@@ -78,9 +78,21 @@ Items.warden_core = { name = "Warden Core", kind = "resource", order = 134 }
 Items.golem_heart = { name = "Golem Heart", kind = "resource", order = 135 }
 Items.fang_blade = { name = "Fang Blade", kind = "tool", swing = "slash", order = 4.9, gather = { wood = 2, plant = 2 }, cooldown = 0.55, damage = 110 }
 Items.golem_harvester = { name = "Golem Harvester", kind = "tool", order = 4.95, gather = { wood = 12, stone = 12, plant = 10, slime = 10 }, cooldown = 0.5, damage = 40 }
--- PvP: a player killed with a soul-fed weapon (soulFed = true) drops their Soul.
--- No weapon is soul-fed yet.
-Items.soul = { name = "Soul", kind = "resource", order = 137, description = "Dropped by a player killed with a soul-fed weapon." }
+-- PvP: a player killed with a soul-fed weapon (soulFed = true) drops their Soul, a
+-- ghostly wisp. Eat it: a quick heal, and for a minute food heals twice as much, twice
+-- as fast (soulBoost seconds, see Survival.consume). The Reaper trades souls for gear.
+Items.soul = { name = "Soul", kind = "food", order = 137, hunger = 0, heal = 16, soulBoost = 60, description = "Dropped by a player killed with a Soul weapon. Eat it to heal, and for a minute food heals twice as much, twice as fast. The Reaper trades for them." }
+
+-- The Reaper's gear (Traders.lua, in a secret room deep in the caves). Soul weapons
+-- are soul-fed: a player they kill drops a Soul. Each upgrade takes the last blade.
+Items.soul_sword = { name = "Soul Sword", kind = "tool", swing = "slash", order = 4.6, gather = { wood = 1, plant = 1 }, cooldown = 0.6, damage = 62, soulFed = true, description = "Soul-fed: players it kills drop their Soul. Upgrade it at the Reaper." }
+Items.soul_sword_2 = { name = "Soul Sword II", kind = "tool", swing = "slash", order = 4.61, gather = { wood = 1, plant = 1 }, cooldown = 0.58, damage = 80, soulFed = true, description = "Soul-fed. The Reaper can sharpen it once more." }
+Items.soul_reaver = { name = "Soul Reaver", kind = "tool", swing = "slash", order = 4.62, gather = { wood = 1, plant = 1 }, cooldown = 0.55, damage = 98, soulFed = true, description = "The last Soul Sword upgrade. Soul-fed." }
+Items.reaper_scythe = { name = "Reaper's Scythe", kind = "tool", swing = "slash", order = 4.63, gather = { wood = 2, plant = 3 }, cooldown = 0.55, damage = 98, soulFed = true, description = "The Soul Reaver reforged as the Reaper's own scythe: same blade, new look. Soul-fed." }
+
+-- The Blacksmith's own tools, made from nothing you can craft yourself.
+Items.ember_cleaver = { name = "Ember Cleaver", kind = "tool", swing = "slash", order = 4.7, gather = { wood = 2, plant = 2 }, cooldown = 0.62, damage = 92, description = "A heavy obsidian cleaver with a sunstone core. Only the Blacksmith can forge it." }
+Items.titan_harvester = { name = "Titan Harvester", kind = "tool", order = 4.75, gather = { wood = 10, stone = 10, plant = 9, slime = 9 }, cooldown = 0.5, damage = 34, description = "A diamond-edged harvester. Only the Blacksmith can forge it." }
 Items.warden_pack = { name = "Warden Pack", kind = "armour", slot = "bag", order = 45.9, bagSize = 1000 }
 
 -- Crates come in four rarities. Each holds its own loot table: { item, min, max, weight }.
@@ -91,9 +103,9 @@ Items.warden_pack = { name = "Warden Pack", kind = "armour", slot = "bag", order
 Items.rare_crate = { name = "Rare Crate", kind = "crate", order = 132.1 }
 Items.epic_crate = { name = "Epic Crate", kind = "crate", order = 132.2 }
 Items.mythic_crate = { name = "Mythic Crate", kind = "crate", order = 132.3 }
-Items.star_shard = { name = "Star Shard", kind = "resource", order = 136, description = "A shard of a fallen star. Only found in Epic and Mythic Crates. Used for Tidecaller gear." }
-Items.abyss_pearl = { name = "Abyss Pearl", kind = "resource", order = 136.1, description = "A black pearl from the deepest sea. Only found in Mythic Crates. Used for Tidecaller gear." }
-Items.ancient_rune = { name = "Ancient Rune", kind = "resource", order = 136.2, description = "A carved stone from the first tribe. Only found in Mythic Crates. Used for Tidecaller gear." }
+Items.star_shard = { name = "Star Shard", kind = "resource", order = 136, description = "A shard of a fallen star. Only found in Epic and Mythic Crates. Also sold by the wandering merchant. Used for Aqua gear." }
+Items.abyss_pearl = { name = "Abyss Pearl", kind = "resource", order = 136.1, description = "A black pearl from the deepest sea. Only found in Mythic Crates. Also sold by the wandering merchant. Used for Aqua gear." }
+Items.ancient_rune = { name = "Ancient Rune", kind = "resource", order = 136.2, description = "A carved stone from the first tribe. Only found in Mythic Crates. Also sold by the wandering merchant. Used for Aqua gear." }
 -- rarity: colour and label used by the crate-opening screen.
 Items.CRATES = {
 	supply_crate = {

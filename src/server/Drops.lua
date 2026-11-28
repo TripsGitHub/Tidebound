@@ -65,6 +65,41 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	primary.CanCollide = true
 	primary.Massless = false
 	primary.CustomPhysicalProperties = PhysicalProperties.new(1, 0.6, 0.1)
+	if itemId == "soul" then
+		-- A Soul is a ghost: pale light, wisps rising off it, and it drifts down slowly.
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p ~= primary then
+				p.Transparency = math.max(p.Transparency, 0.35)
+			end
+		end
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 12, 1.6
+		light.Parent = primary
+		local wisps = Instance.new("ParticleEmitter")
+		wisps.Color = ColorSequence.new(Color3.fromRGB(170, 245, 255))
+		wisps.LightEmission = 1
+		wisps.Rate = 10
+		wisps.Lifetime = NumberRange.new(0.8, 1.4)
+		wisps.Speed = NumberRange.new(1.5, 3)
+		wisps.SpreadAngle = Vector2.new(25, 25)
+		wisps.EmissionDirection = Enum.NormalId.Top
+		wisps.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+		wisps.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		wisps.Parent = primary
+		local att = Instance.new("Attachment")
+		att.Parent = primary
+		local float = Instance.new("VectorForce")
+		float.Attachment0 = att
+		float.RelativeTo = Enum.ActuatorRelativeTo.World
+		local mass = 0
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and not p.Massless then
+				mass += p:GetMass()
+			end
+		end
+		float.Force = Vector3.new(0, mass * workspace.Gravity * 0.85, 0)
+		float.Parent = primary
+	end
 
 	model.Parent = dropFolder()
 	primary:SetNetworkOwner(nil)

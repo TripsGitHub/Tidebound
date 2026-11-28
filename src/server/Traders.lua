@@ -1,6 +1,5 @@
--- The wandering merchant: the only place to make Tidecaller gear and the boss gear
--- (Fang Blade, Golem Harvester, Warden Pack). You still bring every material; the
--- merchant does the work. They move through the day: dawn, day, dusk and night each
+-- The traders. You bring every material; they do the work.
+-- The wandering merchant sells crates and the rare crate-only materials. They move through the day: dawn, day, dusk and night each
 -- find them on a different island, with a different few things on offer.
 --   workspace attributes (for the client): MerchantPlace (island), MerchantStock
 --   ("id,id,id,id"), MerchantUntil (the phase that ends their stay, e.g. "dusk").
@@ -26,10 +25,24 @@ local STOCK_SIZE = 4
 local REACH = 18
 
 local list: { string } = {}
+local traderOf: { [string]: any } = {}
 for _, r in Recipes do
-	if r.trader then
+	if r.trader == true then
 		table.insert(list, r.id)
 	end
+	if r.trader then
+		traderOf[r.id] = r.trader
+	end
+end
+
+-- The traders who stay put: the Reaper, the Blacksmith and the Fish. Each makes only
+-- the recipes whose trader is their kind, all the time.
+Traders.NAMES = { reaper = "the Reaper", blacksmith = "the Blacksmith", fish = "the Fish" }
+local stations: { [string]: { BasePart } } = {}
+function Traders.addStation(kind: string, at: BasePart)
+	stations[kind] = stations[kind] or {}
+	table.insert(stations[kind], at)
+	workspace:SetAttribute("TraderAt_" .. kind, at.Position)
 end
 
 local merchant: Model? = nil
@@ -101,6 +114,16 @@ end
 
 -- May this player make this recipe here, right now?
 function Traders.canCraft(player: Player, recipeId: string): (boolean, string?)
+	local kind = traderOf[recipeId]
+	if type(kind) == "string" then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		for _, at in stations[kind] or {} do
+			if root and (at.Position - root.Position).Magnitude <= REACH then
+				return true, nil
+			end
+		end
+		return false, "Bring the materials to " .. (Traders.NAMES[kind] or "the trader")
+	end
 	if not stock[recipeId] then
 		return false, "The merchant isn't offering that right now. Check back at " .. (workspace:GetAttribute("MerchantUntil") or "the next stop")
 	end
