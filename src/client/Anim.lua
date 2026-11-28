@@ -88,6 +88,11 @@ local ANIMS: { [string]: { Key } } = {
 		{ t = 0.22, pose = { RightShoulder = V(-8, 5, 90), RightElbow = V(8, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(-6, -28, 0), Neck = V(-2, 10, 0), RootPos = V(0, -0.06, -0.1) } },
 		{ t = 0.38 },
 	},
+	-- TEMP wrist tests
+	wt1 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, 75, 0) } }, { t = 1 } },
+	wt2 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, -75, 0) } }, { t = 1 } },
+	wt3 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, 0, 75) } }, { t = 1 } },
+	wt4 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, 0, -75) } }, { t = 1 } },
 	-- Bow: raise it level, draw the string back to the cheek, loose.
 	shoot = {
 		{ t = 0 },
