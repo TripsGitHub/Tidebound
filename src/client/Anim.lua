@@ -611,6 +611,18 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 		end
 	end
 
+	-- Studio only: hold an action at one moment to look at it, e.g. set the
+	-- character's PosePreview attribute to "slash@0.15".
+	if RunService:IsStudio() then
+		local preview = character:GetAttribute("PosePreview")
+		if type(preview) == "string" then
+			local name, t = string.match(preview, "^(%w+)@([%d%.]+)$")
+			if name and ANIMS[name] then
+				pose = (sample(ANIMS[name], pose, tonumber(t) :: number))
+			end
+		end
+	end
+
 	apply(character, pose)
 end
 
