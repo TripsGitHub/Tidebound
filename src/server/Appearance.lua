@@ -94,7 +94,7 @@ function Appearance.setTool(player: Player, itemId: string?)
 	-- Grip at the bottom of the fist. Axes and harvesters stand up out of the fist;
 	-- swords and clubs lean forward, blade out in front at about 40 degrees.
 	local slash = Items[itemId].swing == "slash"
-	local tilt = if slash then -55 elseif Items[itemId].swing == "shoot" then 0 else -90
+	local tilt = if slash then -70 elseif Items[itemId].swing == "shoot" then 0 else -90
 	-- Blades are modelled with their edges left and right; the strike comes down from
 	-- overhead, so turn the blade a quarter round its length to lead with the edge.
 	local edge = if slash then CFrame.Angles(0, math.rad(90), 0) else CFrame.identity

@@ -153,19 +153,21 @@ local SWORD_TIERS: { [string]: Color3 } = {
 }
 local GRIP = Color3.fromRGB(112, 72, 46)
 
+-- Island Tribes style: a long, slim, flat blade in the tier's colour with a lighter
+-- edge down one side, a short grey crossguard, a dark wrapped grip and a small grey
+-- pommel. Plain blocks, no frills, so it reads cleanly in the hand and on icons.
+local GUARD = Color3.fromRGB(128, 128, 136)
 local function sword(m: Model, tier: string): BasePart
 	local blade = SWORD_TIERS[tier]
-	local dark = blade:Lerp(Color3.new(0, 0, 0), 0.3)
-	local light = blade:Lerp(Color3.new(1, 1, 1), 0.18)
-	local grip = part(m, Vector3.new(0.26, 1, 0.26), CFrame.new(0, 0.35, 0), GRIP, Enum.Material.Fabric)
-	part(m, Vector3.new(0.34, 0.22, 0.34), CFrame.new(0, -0.25, 0), dark)
-	part(m, Vector3.new(1, 0.2, 0.3), CFrame.new(0, 0.95, 0), dark)
-	-- Flat blade plus a diamond-section ridge down the middle gives the faceted look.
-	part(m, Vector3.new(0.5, 2.6, 0.1), CFrame.new(0, 2.35, 0), blade)
-	part(m, Vector3.new(0.2, 2.6, 0.2), CFrame.new(0, 2.35, 0) * CFrame.Angles(0, math.rad(45), 0), light)
-	-- Pointed tip: blocks turned 45 degrees so half of each sticks out past the blade.
-	part(m, Vector3.new(0.354, 0.354, 0.1), CFrame.new(0, 3.65, 0) * CFrame.Angles(0, 0, math.rad(45)), blade)
-	part(m, Vector3.new(0.141, 0.141, 0.141), CFrame.new(0, 3.65, 0) * CFrame.Angles(0, math.rad(45), 0) * CFrame.Angles(math.rad(45), 0, 0), light)
+	local light = blade:Lerp(Color3.new(1, 1, 1), 0.35)
+	local grip = part(m, Vector3.new(0.22, 0.85, 0.22), CFrame.new(0, 0.3, 0), Color3.fromRGB(70, 46, 30), Enum.Material.Fabric)
+	part(m, Vector3.new(0.3, 0.26, 0.3), CFrame.new(0, -0.22, 0), GUARD, Enum.Material.Metal)
+	part(m, Vector3.new(0.95, 0.18, 0.28), CFrame.new(0, 0.8, 0), GUARD, Enum.Material.Metal)
+	-- The blade: two halves, the edge side lighter, like Island Tribes' two-tone blades.
+	part(m, Vector3.new(0.19, 2.3, 0.1), CFrame.new(-0.09, 2.04, 0), blade)
+	part(m, Vector3.new(0.17, 2.3, 0.1), CFrame.new(0.09, 2.04, 0), light)
+	-- Pointed tip: a block turned 45 degrees, half of it past the blade's end.
+	part(m, Vector3.new(0.255, 0.255, 0.1), CFrame.new(0, 3.19, 0) * CFrame.Angles(0, 0, math.rad(45)), blade)
 	return grip
 end
 

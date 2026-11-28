@@ -35,11 +35,11 @@ end
 
 -- Swing --------------------------------------------------------------------------
 
--- A crescent trail behind the tip of the held item, only while the arm is moving
--- fast. Weapons get a bright cyan arc; tools a faint white one.
+-- A short, faint white streak behind the tip of the held item, only during the
+-- strike itself, gone almost at once.
 local TRAIL = {
-	slash = { color = Color3.fromRGB(110, 236, 255), from = 0.11, to = 0.25, alpha = 0.15 },
-	swing = { color = Color3.fromRGB(255, 255, 255), from = 0.08, to = 0.2, alpha = 0.55 },
+	slash = { color = Color3.fromRGB(255, 255, 255), from = 0.07, to = 0.14, alpha = 0.45 },
+	swing = { color = Color3.fromRGB(255, 255, 255), from = 0.1, to = 0.17, alpha = 0.6 },
 }
 local trails: { [Model]: Trail } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -71,8 +71,8 @@ trail = function(character: Model, held: Model, style: string)
 		t.Attachment0 = a0
 		t.Attachment1 = a1
 		t.FaceCamera = false
-		t.LightEmission = 0.8
-		t.Lifetime = 0.16
+		t.LightEmission = 0.3
+		t.Lifetime = 0.08
 		t.MinLength = 0.05
 		t.Enabled = false
 		t.Parent = hand

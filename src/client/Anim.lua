@@ -69,15 +69,13 @@ local ANIMS: { [string]: { Key } } = {
 		{ t = 0.24, pose = { RightShoulder = V(22, 0, 6), RightElbow = V(12, 0, 0), Waist = V(-6, 5, 0), Neck = V(-3, 0, 0) } },
 		{ t = 0.4 },
 	},
-	-- Weapon strike (clubs and swords): raise the blade up over the shoulder, then
-	-- bring it down forward in front of you with a small lunge, and recover. The
-	-- swing trail is drawn during the strike (see Effects.swing). About 0.45s.
+	-- Weapon strike (clubs and swords): a quick hitch back and a snap forward and
+	-- down, with a little twist of the body. Short and punchy, about 0.3s.
 	slash = {
 		{ t = 0 },
-		{ t = 0.12, pose = { RightShoulder = V(172, 0, -10), RightElbow = V(34, 0, 0), Waist = V(8, -10, 0), Neck = V(5, 0, 0), RootPos = V(0, 0.05, 0) } },
-		{ t = 0.2, pose = { RightShoulder = V(62, 0, 2), RightElbow = V(0, 0, 0), Waist = V(-16, 6, 0), Neck = V(-8, 0, 0), Root = V(-4, 0, 0), RootPos = V(0, -0.12, -0.25) } },
-		{ t = 0.28, pose = { RightShoulder = V(44, 0, 4), RightElbow = V(8, 0, 0), Waist = V(-11, 4, 0), Neck = V(-5, 0, 0), RootPos = V(0, -0.08, -0.15) } },
-		{ t = 0.45 },
+		{ t = 0.07, pose = { RightShoulder = V(118, 0, -12), RightElbow = V(22, 0, 0), Waist = V(2, -12, 0) } },
+		{ t = 0.14, pose = { RightShoulder = V(38, 0, 8), RightElbow = V(0, 0, 0), Waist = V(-6, 12, 0), RootPos = V(0, -0.05, -0.12) } },
+		{ t = 0.3 },
 	},
 	-- Bow: raise it level, draw the string back to the cheek, loose.
 	shoot = {
