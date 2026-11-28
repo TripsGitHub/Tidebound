@@ -6,11 +6,22 @@ local NAMES = {
 	-- server -> client
 	"Inventory", -- (items, equippedTool, armour, bagSize)
 	"Notify", -- (text, style?) style: "warn" | "good" | nil
+	"WorldEvent", -- (text) posted in everyone's chat as a server message
 	"PickedUp", -- (itemId, amount) shows in the pickup feed
 	"QuestState", -- (progress, claimed)
 	"OpenPanel", -- (panelName) "quests" | "shop"
 	"Swing", -- (character)
 	"HitFeedback", -- (target)
+	"Marker", -- (position, amount, kind, itemId?) kind: "hit" | "harvest" damage you dealt
+	"WorldFx", -- (kind, ...) big event effects: "quake", "sky", "bomb", "meteor", "impact"
+	"ChestState", -- (chestModel, contents | nil) open/refresh the chest panel; nil closes it
+	"Arrow", -- (character, from, to, hit) an arrow flying from a bow
+	"RaftState", -- (raftModel | nil) you're sitting on a raft (for the steer hint)
+	"AdminState", -- (state) admin menu: islands, players, mobs (admins only)
+	"CrateOpened", -- (crateId, { {itemId, amount} }) plays the crate-opening screen
+	"KillFeed", -- (killer, killerLevel?, weaponId?, victim, victimLevel) a line in the kill feed
+	"TribeState", -- ({ {name, color, members = { {id, name, level, chief} } } }) every tribe on the server
+	"TribeInvite", -- (kind "invite" | "request", tribeName, color, fromName, fromId?) a popup to answer
 	-- client -> server
 	"Hit", -- (target)
 	"Equip", -- (itemId or nil) hold a tool/food/placeable
@@ -21,12 +32,22 @@ local NAMES = {
 	"PickUp", -- (dropModel)
 	"EatDrop", -- (dropModel)
 	"Place", -- (itemId, position, rotation)
+	"CancelBuild", -- () put the buildable away; refunds it if it was just crafted
 	"ClaimQuest", -- (questId)
 	"Buy", -- (shopEntryId)
+	"ChestMove", -- (chestModel, itemId, "put" | "take") move a whole stack
+	"Launch", -- (itemId) put a raft in the water in front of you
+	"AdminRun", -- (commandText) a command from the admin menu, e.g. "tp Tide Isle"
+	"ToggleLock", -- (structureModel) the owner locks / unlocks their build
+	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
+	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
+	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)
+	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
+	"TribeAction", -- (action, a?, b?) create/invite/accept/decline/request/admit/leave/kick/chief (Tribes.lua)
 }
 
 local folder: Folder
-if RunService:IsServer() then
+if RunService:IsServer() or not RunService:IsRunning() then -- (edit mode: the map bake)
 	local existing = ReplicatedStorage:FindFirstChild("Remotes")
 	if existing then
 		folder = existing :: Folder

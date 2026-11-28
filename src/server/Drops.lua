@@ -10,6 +10,9 @@ local ItemModels = require(Shared.ItemModels)
 local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 
+local Ores = require(Shared.Ores)
+local Tiers = require(Shared.Tiers)
+
 local Drops = {}
 local onPickedUp: ((Player, string, number) -> ())? = nil
 
@@ -31,7 +34,22 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	model:PivotTo(CFrame.new(position) * spin)
 
 	-- Physics: the main part collides so it lands on the ground; the rest is welded on.
+	-- Small items get an invisible box round them to land on instead, so they never
+	-- slip through the terrain.
 	local primary = model.PrimaryPart :: BasePart
+	local boxCf, boxSize = model:GetBoundingBox()
+	if math.min(primary.Size.X, primary.Size.Y, primary.Size.Z) < 1.6 then
+		local box = Instance.new("Part")
+		box.Name = "Collider"
+		box.Transparency = 1
+		box.Size = Vector3.new(math.max(boxSize.X, 1.8), math.max(boxSize.Y, 1.8), math.max(boxSize.Z, 1.8))
+		box.CFrame = boxCf
+		box.CanTouch = false
+		box.Parent = model
+		primary.CanCollide = false
+		model.PrimaryPart = box
+		primary = box
+	end
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = false
@@ -47,6 +65,136 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	primary.CanCollide = true
 	primary.Massless = false
 	primary.CustomPhysicalProperties = PhysicalProperties.new(1, 0.6, 0.1)
+	if itemId == "soul" then
+		-- A Soul is a ghost: no solid model, just a ball of pale glowing particles
+		-- swirling round a faint core, drifting down slowly and bobbing as it floats.
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Transparency = 1
+				p.CastShadow = false
+			end
+		end
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 12, 1.4
+		light.Parent = primary
+		local function emitter(props)
+			local e = Instance.new("ParticleEmitter")
+			e.LightEmission = 1
+			e.LockedToPart = true
+			e.Shape = Enum.ParticleEmitterShape.Sphere
+			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			e.EmissionDirection = Enum.NormalId.Top
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Rotation = NumberRange.new(0, 360)
+			for k, v in props do
+				(e :: any)[k] = v
+			end
+			e.Parent = primary
+			return e
+		end
+		-- The swirl: lots of small motes.
+		emitter({
+			Color = ColorSequence.new(Color3.fromRGB(200, 250, 255), Color3.fromRGB(120, 220, 255)),
+			Rate = 30,
+			Lifetime = NumberRange.new(0.6, 1),
+			Speed = NumberRange.new(0.3, 0.8),
+			RotSpeed = NumberRange.new(-90, 90),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.08), NumberSequenceKeypoint.new(0.4, 0.18), NumberSequenceKeypoint.new(1, 0) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+			Acceleration = Vector3.new(0, 0.4, 0),
+			Drag = 4,
+		})
+		-- The glowing ball itself: soft round puffs stacked in the middle so it
+		-- reads as one floating orb from a distance.
+		emitter({
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(190, 245, 255), Color3.fromRGB(120, 210, 255)),
+			Rate = 14,
+			Lifetime = NumberRange.new(0.6, 0.9),
+			Speed = NumberRange.new(0, 0.15),
+			RotSpeed = NumberRange.new(-40, 40),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.5, 1.2), NumberSequenceKeypoint.new(1, 1) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.68), NumberSequenceKeypoint.new(0.7, 0.75), NumberSequenceKeypoint.new(1, 1) }),
+			LightInfluence = 0,
+		})
+		-- A bright little heart in the very centre.
+		emitter({
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(240, 255, 255)),
+			Rate = 10,
+			Lifetime = NumberRange.new(0.4, 0.6),
+			Speed = NumberRange.new(0, 0),
+			Size = NumberSequence.new(0.35),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+			LightInfluence = 0,
+		})
+		-- Wisps trailing off the top.
+		emitter({
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(190, 250, 255)),
+			Rate = 5,
+			Lifetime = NumberRange.new(1, 1.6),
+			Speed = NumberRange.new(0.6, 1.2),
+			SpreadAngle = Vector2.new(20, 20),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0.1) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }),
+			LockedToPart = false,
+		})
+		-- Low gravity: almost all of its weight held up, and air drag so it floats
+		-- down gently instead of dropping.
+		local mass = 0
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and not p.Massless then
+				mass += p:GetMass()
+			end
+		end
+		local att = Instance.new("Attachment")
+		att.Parent = primary
+		local float = Instance.new("VectorForce")
+		float.Attachment0 = att
+		float.RelativeTo = Enum.ActuatorRelativeTo.World
+		float.Force = Vector3.new(0, mass * workspace.Gravity * 0.94, 0)
+		float.Parent = primary
+		local drag = Instance.new("LinearVelocity")
+		drag.Attachment0 = att
+		drag.RelativeTo = Enum.ActuatorRelativeTo.World
+		drag.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+		drag.VectorVelocity = Vector3.new(0, -1.2, 0)
+		drag.MaxForce = mass * workspace.Gravity * 1.5
+		drag.Parent = primary
+		primary.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 1, 1)
+		-- Bob gently once it's settled.
+		local bob = Instance.new("AlignOrientation")
+		bob.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		bob.Attachment0 = att
+		bob.RigidityEnabled = false
+		bob.MaxTorque = mass * 200
+		bob.Responsiveness = 10
+		bob.CFrame = CFrame.new()
+		bob.Parent = primary
+		task.spawn(function()
+			local t0 = os.clock()
+			while model.Parent or os.clock() - t0 < 1 do
+				task.wait(0.1)
+				if not model.Parent and os.clock() - t0 > 1 then
+					break
+				end
+				local t = os.clock() - t0
+				-- Hover about 2.5 studs off whatever is below it and bob there,
+				-- drifting down slowly when it's higher up.
+				local params = RaycastParams.new()
+				params.FilterDescendantsInstances = { model }
+				params.FilterType = Enum.RaycastFilterType.Exclude
+				local hit = workspace:Raycast(primary.Position, Vector3.new(0, -12, 0), params)
+				local vy = -1.2
+				if hit then
+					local gap = primary.Position.Y - hit.Position.Y
+					vy = math.clamp((2.5 - gap) * 2, -1.2, 2)
+				end
+				drag.VectorVelocity = Vector3.new(0, vy + math.sin(t * 2.2) * 0.6, 0)
+			end
+		end)
+	end
 
 	model.Parent = dropFolder()
 	primary:SetNetworkOwner(nil)
@@ -61,7 +209,8 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 
 	-- Settle: once it lands, anchor it so hundreds of drops don't cost physics.
 	task.delay(2.5, function()
-		if model.Parent then
+		-- Souls stay unanchored: they keep floating and bobbing.
+		if model.Parent and itemId ~= "soul" then
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") then
 					p.Anchored = true
@@ -72,6 +221,68 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	end)
 	Debris:AddItem(model, Config.DropLifetime)
 	return model
+end
+
+-- Loot priority: when something dies, whoever did the most damage to it gets first
+-- pick of what it dropped for 5-10 seconds (longer the rarer the item); after that
+-- anyone can take it.
+local oreRank = {}
+for i, ore in Ores do
+	oreRank[ore.item] = i
+end
+local tierRank = {}
+for i, tier in Tiers.list do
+	tierRank[tier.id] = i
+end
+local RARE = { key_fragment = 4, maw_key = 5, queen_fang = 5, warden_core = 5, golem_heart = 5, supply_crate = 2, rare_crate = 3, epic_crate = 4, mythic_crate = 5, star_shard = 5, abyss_pearl = 5, ancient_rune = 5 }
+
+function Drops.prioritySeconds(itemId: string): number
+	local item = Items[itemId]
+	local bonus = RARE[itemId] or 0
+	if oreRank[itemId] then
+		bonus = math.max(bonus, math.ceil(oreRank[itemId] * 5 / #Ores))
+	end
+	if item and (item.kind == "tool" or item.kind == "armour") then
+		local tier = string.match(itemId, "^(%a+)_")
+		bonus = math.max(bonus, 1 + math.ceil((tierRank[tier or ""] or 1) * 4 / #Tiers.list))
+	end
+	return 5 + math.clamp(bonus, 0, 5)
+end
+
+-- Reserves a drop for `player` (no-op when player is nil).
+function Drops.reserve(model: Model?, player: Player?)
+	if not model or not player then
+		return
+	end
+	local itemId = model:GetAttribute("ItemId") :: string
+	model:SetAttribute("OwnerId", player.UserId)
+	model:SetAttribute("OwnerName", player.DisplayName)
+	model:SetAttribute("OwnerUntil", workspace:GetServerTimeNow() + Drops.prioritySeconds(itemId))
+end
+
+-- Who did the most damage, from a { [Player]: number } tally.
+function Drops.topDamager(tally: { [Player]: number }?): Player?
+	local best, most = nil, 0
+	for p, d in tally or {} do
+		if p.Parent and d > most then
+			best, most = p, d
+		end
+	end
+	return best
+end
+
+local function reservedFor(player: Player, model: Model): boolean
+	local owner = model:GetAttribute("OwnerId")
+	local untilT = model:GetAttribute("OwnerUntil")
+	if not owner or owner == player.UserId or not untilT then
+		return false
+	end
+	local left = untilT - workspace:GetServerTimeNow()
+	if left <= 0 then
+		return false
+	end
+	Remotes.Notify:FireClient(player, string.format("%s has first pick for %ds", model:GetAttribute("OwnerName") or "Someone", math.ceil(left)), "warn")
+	return true
 end
 
 local function validDrop(player: Player, drop: unknown): Model?
@@ -86,6 +297,12 @@ local function validDrop(player: Player, drop: unknown): Model?
 	if not root then
 		return nil
 	end
+	-- Dead players can't grab anything (not even what they just dropped): only once
+	-- they've respawned, like everyone else.
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then
+		return nil
+	end
 	if (model:GetPivot().Position - root.Position).Magnitude > Config.PickupRange then
 		return nil
 	end
@@ -94,7 +311,7 @@ end
 
 function Drops.pickUp(player: Player, drop: unknown)
 	local model = validDrop(player, drop)
-	if not model then
+	if not model or reservedFor(player, model) then
 		return
 	end
 	local itemId = model:GetAttribute("ItemId") :: string
@@ -119,7 +336,7 @@ end
 -- Eat food straight off the ground.
 function Drops.eat(player: Player, drop: unknown, eatFn: (Player, string) -> boolean)
 	local model = validDrop(player, drop)
-	if not model then
+	if not model or reservedFor(player, model) then
 		return
 	end
 	local itemId = model:GetAttribute("ItemId") :: string
@@ -149,11 +366,17 @@ function Drops.dropFromBag(player: Player, itemId: unknown)
 	if count <= 0 then
 		return
 	end
-	-- Tools/armour drop one at a time; resources drop the whole stack.
-	local kind = Items[itemId].kind
-	local amount = if kind == "resource" or kind == "food" then count else 1
-	if Inventory.take(player, itemId, amount) then
-		Drops.spawn(itemId, amount, root.Position + root.CFrame.LookVector * 3, root.CFrame.LookVector)
+	-- Everything drops one at a time (click again for the next), each landing a
+	-- little apart so they don't pile into one spot.
+	if Inventory.gearLocked(player, itemId, 1) then
+		return
+	end
+	if Inventory.take(player, itemId, 1) then
+		local side = root.CFrame.RightVector * (math.random() - 0.5) * 2.4
+		local model = Drops.spawn(itemId, 1, root.Position + root.CFrame.LookVector * 3 + side, root.CFrame.LookVector)
+		if model then
+			model:SetAttribute("DroppedBy", player.UserId) -- smelting XP goes to whoever dropped it in
+		end
 	end
 end
 
