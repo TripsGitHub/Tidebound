@@ -75,7 +75,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 			end
 		end
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 10, 0.8
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 12, 1.4
 		light.Parent = primary
 		local function emitter(props)
 			local e = Instance.new("ParticleEmitter")
@@ -95,33 +95,49 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 		-- The swirl: lots of small motes.
 		emitter({
 			Color = ColorSequence.new(Color3.fromRGB(200, 250, 255), Color3.fromRGB(120, 220, 255)),
-			Rate = 40,
-			Lifetime = NumberRange.new(0.7, 1.3),
-			Speed = NumberRange.new(0.4, 1.2),
+			Rate = 30,
+			Lifetime = NumberRange.new(0.6, 1),
+			Speed = NumberRange.new(0.3, 0.8),
 			RotSpeed = NumberRange.new(-90, 90),
-			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(0.4, 0.28), NumberSequenceKeypoint.new(1, 0) }),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.08), NumberSequenceKeypoint.new(0.4, 0.18), NumberSequenceKeypoint.new(1, 0) }),
 			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) }),
-			Acceleration = Vector3.new(0, 0.6, 0),
-			Drag = 2,
+			Acceleration = Vector3.new(0, 0.4, 0),
+			Drag = 4,
 		})
-		-- The soft core.
+		-- The glowing ball itself: soft round puffs stacked in the middle so it
+		-- reads as one floating orb from a distance.
 		emitter({
-			Color = ColorSequence.new(Color3.fromRGB(170, 240, 255)),
-			Rate = 6,
-			Lifetime = NumberRange.new(0.8, 1.2),
-			Speed = NumberRange.new(0, 0.1),
-			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 1.3) }),
-			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(0.5, 0.7), NumberSequenceKeypoint.new(1, 1) }),
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(190, 245, 255), Color3.fromRGB(120, 210, 255)),
+			Rate = 18,
+			Lifetime = NumberRange.new(0.6, 0.9),
+			Speed = NumberRange.new(0, 0.15),
+			RotSpeed = NumberRange.new(-40, 40),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(0.5, 1.6), NumberSequenceKeypoint.new(1, 1.3) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.45), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+			LightInfluence = 0,
+		})
+		-- A bright little heart in the very centre.
+		emitter({
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(240, 255, 255)),
+			Rate = 10,
+			Lifetime = NumberRange.new(0.4, 0.6),
+			Speed = NumberRange.new(0, 0),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.7) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+			LightInfluence = 0,
 		})
 		-- Wisps trailing off the top.
 		emitter({
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
 			Color = ColorSequence.new(Color3.fromRGB(190, 250, 255)),
 			Rate = 5,
 			Lifetime = NumberRange.new(1, 1.6),
 			Speed = NumberRange.new(0.6, 1.2),
 			SpreadAngle = Vector2.new(20, 20),
-			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) }),
-			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0.1) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }),
 			LockedToPart = false,
 		})
 		-- Low gravity: almost all of its weight held up, and air drag so it floats
