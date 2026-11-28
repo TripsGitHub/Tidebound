@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -29,18 +30,25 @@ local function nameText(name: string, level: number?): string
 end
 
 local function addFeedLine(killer: string?, killerLevel: number?, weapon: string?, victim: string, victimLevel: number?)
-	local row = new("Frame", { Parent = feed, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = Color3.fromRGB(20, 14, 10), BackgroundTransparency = 0.45, LayoutOrder = -os.clock() * 100 }, {
+	local row = new("Frame", { Parent = feed, Size = UDim2.fromOffset(16, 26), BackgroundColor3 = Color3.fromRGB(20, 14, 10), BackgroundTransparency = 0.45, LayoutOrder = -os.clock() * 100 }, {
 		UIKit.corner(6),
 		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	-- Explicit widths: AutomaticSize doesn't see the label's text (shadowText keeps
+	-- the label's own text transparent and draws copies inside it).
+	local width = 16
 	local function word(text: string, order: number, colour: Color3?)
-		UIKit.label({ Parent = row, LayoutOrder = order, Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, Text = text, TextScaled = false, TextSize = 16, TextColor3 = colour or C.text })
+		local w = TextService:GetTextSize(text, 16, UIKit.Font, Vector2.new(1000, 40)).X + 4
+		width += w + 6
+		row.Size = UDim2.fromOffset(width, 26)
+		UIKit.label({ Parent = row, LayoutOrder = order, Size = UDim2.fromOffset(w, 22), Text = text, TextScaled = false, TextSize = 16, TextColor3 = colour or C.text })
 	end
 	local mine = player.DisplayName
 	if killer then
 		word(nameText(killer, killerLevel), 1, if killer == mine then C.star else nil)
 		local icon = new("Frame", { Parent = row, LayoutOrder = 2, Size = UDim2.fromOffset(24, 24), BackgroundTransparency = 1 })
+		width += 30
 		if weapon then
 			Icons.make(weapon, icon, UDim2.fromScale(1, 1))
 		else
