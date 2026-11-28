@@ -17,6 +17,9 @@ local UIKit = require(script.Parent.UIKit)
 local Icons = require(script.Parent.Icons)
 local Favourites = require(script.Parent.Favourites)
 local Hover = require(script.Parent.Hover)
+local Settings = require(script.Parent.Settings)
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local C = UIKit.Colors
 local new, label, button, corner, stroke = UIKit.new, UIKit.label, UIKit.button, UIKit.corner, UIKit.stroke
@@ -1133,7 +1136,78 @@ local function rebuildChest()
 	end)
 end
 
-local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant }
+-- Settings: sliders and switches, saved as you change them (Settings.lua).
+local function settingSlider(list: Instance, order: number, def)
+	local row = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 54) })
+	label({ Parent = row, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -90, 0, 22), Text = def.label, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18 })
+	local valueText = label({ Parent = row, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 4), Size = UDim2.fromOffset(70, 22), Text = "", TextXAlignment = Enum.TextXAlignment.Right, TextScaled = false, TextSize = 18 })
+	local bar = new("TextButton", { Parent = row, Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 10), BackgroundColor3 = C.cardDark, Text = "", AutoButtonColor = false }, { corner(5), stroke(C.rim, 1.5) })
+	local fill = new("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.good, BorderSizePixel = 0 }, { corner(5) })
+	local knob = new("Frame", { Parent = bar, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = C.panel, ZIndex = 3 }, { UIKit.round(), stroke(C.edge, 2) })
+	local function show(v: number)
+		local r = (v - def.min) / (def.max - def.min)
+		fill.Size = UDim2.fromScale(r, 1)
+		knob.Position = UDim2.fromScale(r, 0.5)
+		valueText.Text = tostring(v) .. def.suffix
+	end
+	show(Settings.get(def.key))
+	local function setFrom(x: number)
+		local r = math.clamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
+		local v = def.min + r * (def.max - def.min)
+		v = math.floor(v / def.step + 0.5) * def.step
+		show(v)
+		Settings.set(def.key, v)
+	end
+	local dragging: InputObject? = nil
+	bar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = input
+			setFrom(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input == dragging or input.UserInputType == Enum.UserInputType.Touch) then
+			setFrom(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if dragging and (input == dragging or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			dragging = nil
+		end
+	end)
+end
+
+local function settingToggle(list: Instance, order: number, def)
+	local row = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, if def.hint then 52 else 40) })
+	label({ Parent = row, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -110, 0, 22), Text = def.label, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18 })
+	if def.hint then
+		label({ Parent = row, Position = UDim2.fromOffset(12, 29), Size = UDim2.new(1, -110, 0, 16), Text = def.hint, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.textLight, TextScaled = false, TextSize = 13 })
+	end
+	local on = Settings.get(def.key)
+	local pill
+	pill = button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(74, 28), BackgroundColor3 = if on then C.good else C.cardDark, Text = if on then "On" else "Off", TextScaled = false, TextSize = 18 }, function()
+		on = not on
+		Settings.set(def.key, on)
+		pill.BackgroundColor3 = if on then C.good else C.cardDark
+		pill.Text = if on then "On" else "Off"
+	end)
+end
+
+local function rebuildSettings()
+	local list = panelLists.settings
+	clear(list)
+	for i, def in Settings.LIST do
+		if def.section then
+			label({ Parent = list, LayoutOrder = i, Size = UDim2.new(1, -8, 0, 26), Text = def.section, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 21 })
+		elseif def.kind == "slider" then
+			settingSlider(list, i, def)
+		else
+			settingToggle(list, i, def)
+		end
+	end
+end
+
+local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant, settings = rebuildSettings }
 for kind in TRADERS do
 	rebuilders[kind] = traderRebuilder(kind)
 end
@@ -1259,6 +1333,12 @@ function UI.init(cb)
 	gui = new("ScreenGui", { Name = "TideboundHUD", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 	UI.root = gui
 	UIKit.fitScreen(gui)
+	UIKit.setUserScale(Settings.get("uiScale") / 100)
+	Settings.Changed:Connect(function(key, value)
+		if key == "uiScale" then
+			UIKit.setUserScale(value / 100)
+		end
+	end)
 
 	-- XP bar (top centre): "Lv. 2 [ 21 / 44 XP ] Lv. 3"
 	local xpRow = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(420, 26), BackgroundTransparency = 1 })
@@ -1286,17 +1366,78 @@ function UI.init(cb)
 	targetName = UIKit.hudText({ Parent = targetFrame, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18), Text = "", TextScaled = false, TextSize = 16 })
 
 	-- Menu (top left): icon buttons in a row, then the Shells counter
-	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(240, 80), BackgroundTransparency = 1 }, {
+	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(300, 80), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	menuButton(menu, 1, "Inventory", "C", "leather_bag", function()
 		callbacks.onInventory()
 	end)
-	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 2, Size = UDim2.fromOffset(66, 74), BackgroundTransparency = 1 })
+	menuButton(menu, 2, "Settings", "P", "icon_settings", function()
+		if openPanel == "settings" then
+			UI.closePanels()
+		else
+			UI.openPanel("settings")
+		end
+	end)
+	-- Shells: a turning scallop shell over the count. Gaining some pops the shell,
+	-- counts the number up and floats a "+N" off it.
+	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 9, Size = UDim2.fromOffset(78, 74), BackgroundTransparency = 1 })
 	label({ Parent = shellsHolder, Size = UDim2.new(1, 0, 0, 16), Text = "Shells", TextScaled = false, TextSize = 16 })
-	local coin = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20), Size = UDim2.fromOffset(32, 32), BackgroundColor3 = C.gold }, { UIKit.round(), stroke(C.edge, 2) })
-	label({ Parent = coin, Size = UDim2.fromScale(1, 1), Text = "S", TextScaled = false, TextSize = 22 })
-	local shellsLabel = label({ Parent = shellsHolder, Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 18), Text = "0", TextScaled = false, TextSize = 20 })
+	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1 })
+	local shellPop = new("UIScale", { Parent = shellBox })
+	local shellIcon = Icons.make("icon_shells", shellBox, UDim2.fromScale(1, 1))
+	Icons.spin(shellIcon, 0.35)
+	local shellsLabel = label({ Parent = shellsHolder, Position = UDim2.fromOffset(0, 55), Size = UDim2.new(1, 0, 0, 18), Text = "0", TextScaled = false, TextSize = 20 })
+	local shownShells = player:GetAttribute("Shells") or 0
+	local countTween = 0
+	local function gainShells(to: number)
+		local from = shownShells
+		shownShells = to
+		if to <= from or not player:GetAttribute("DataLoaded") then
+			shellsLabel.Text = tostring(to)
+			return
+		end
+		countTween += 1
+		local mine = countTween
+		-- Count up.
+		task.spawn(function()
+			local t0 = os.clock()
+			while mine == countTween do
+				local k = math.min(1, (os.clock() - t0) / 0.6)
+				shellsLabel.Text = tostring(math.floor(from + (to - from) * (1 - (1 - k) ^ 3) + 0.5))
+				if k >= 1 then
+					break
+				end
+				RunService.RenderStepped:Wait()
+			end
+		end)
+		-- Pop.
+		shellPop.Scale = 1.45
+		TweenService:Create(shellPop, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		-- "+N" floating up and away.
+		local plus = UIKit.hudText({ Parent = shellsHolder, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, -6, 0, 34), Size = UDim2.fromOffset(80, 22), Text = "+" .. (to - from), TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 22, ZIndex = 5 })
+		TweenService:Create(plus, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(1, -6, 0, 4) }):Play()
+		for _, d in plus:GetDescendants() do
+			if d:IsA("TextLabel") then
+				TweenService:Create(d, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.6), { TextTransparency = 1 }):Play()
+			end
+		end
+		if plus:IsA("TextLabel") then
+			TweenService:Create(plus, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+		task.delay(1.2, function()
+			plus:Destroy()
+		end)
+		-- A ring of little glints round the shell.
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			local spark = new("Frame", { Parent = shellBox, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = C.gold, BorderSizePixel = 0, ZIndex = 4, Rotation = 45 })
+			TweenService:Create(spark, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, math.cos(a) * 30, 0.5, math.sin(a) * 30), BackgroundTransparency = 1, Size = UDim2.fromOffset(2, 2) }):Play()
+			task.delay(0.55, function()
+				spark:Destroy()
+			end)
+		end
+	end
 
 	-- Hotbar (bottom centre)
 	hotbar = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(8 * (SLOT + 12), SLOT + 22), BackgroundTransparency = 1 }, {
@@ -1418,6 +1559,8 @@ function UI.init(cb)
 			end
 		end
 	end)
+	makePanel("settings", "Settings")
+	panels.settings.Size = UDim2.fromOffset(460, 500)
 	makePanel("chest", "Storage Chest")
 	-- Walk away from an open chest and it closes.
 	RunService.Heartbeat:Connect(function()
@@ -1440,9 +1583,10 @@ function UI.init(cb)
 	player:GetAttributeChangedSignal("Level"):Connect(rebuildHotbar)
 	player:GetAttributeChangedSignal("HealPool"):Connect(healthPending)
 	player:GetAttributeChangedSignal("Shells"):Connect(function()
-		shellsLabel.Text = tostring(player:GetAttribute("Shells") or 0)
+		gainShells(player:GetAttribute("Shells") or 0)
 		refreshOpen()
 	end)
+	shellsLabel.Text = tostring(shownShells)
 	updateStats()
 	if player.Character then
 		task.spawn(hookCharacter, player.Character)

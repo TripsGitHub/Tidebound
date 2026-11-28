@@ -95,6 +95,7 @@ local function snapshot(player: Player): { [string]: any }?
 		quests = Quests.export(player),
 		base = Building.export(player),
 		hotbar = player:GetAttribute("HotbarLayout"),
+		settings = player:GetAttribute("Settings"),
 	}
 end
 
@@ -158,6 +159,9 @@ function Save.load(player: Player): boolean
 		Quests.load(player, data.quests)
 		if type(data.hotbar) == "string" and #data.hotbar < 800 then
 			player:SetAttribute("HotbarLayout", data.hotbar)
+		end
+		if type(data.settings) == "string" and #data.settings < 1500 then
+			player:SetAttribute("Settings", data.settings)
 		end
 		if data.base then
 			Building.load(player, data.base)

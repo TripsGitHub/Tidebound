@@ -172,6 +172,11 @@ Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
 		player:SetAttribute("HotbarLayout", text)
 	end
 end)
+Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
+	if type(text) == "string" and #text < 1500 then
+		player:SetAttribute("Settings", text)
+	end
+end)
 Remotes.CancelBuild.OnServerEvent:Connect(Crafting.cancelBuild)
 Remotes.ClaimQuest.OnServerEvent:Connect(Quests.claim)
 Remotes.Buy.OnServerEvent:Connect(Shop.onBuy)

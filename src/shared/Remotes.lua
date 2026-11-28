@@ -38,6 +38,7 @@ local NAMES = {
 	"AdminRun", -- (commandText) a command from the admin menu, e.g. "tp Tide Isle"
 	"ToggleLock", -- (structureModel) the owner locks / unlocks their build
 	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
+	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
 }
 
 local folder: Folder

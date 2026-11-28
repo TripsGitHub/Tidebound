@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
+local Settings = require(script.Parent.Settings)
 
 local Markers = {}
 
@@ -236,6 +237,9 @@ end
 
 function Markers.start()
 	Remotes.Marker.OnClientEvent:Connect(function(at: Vector3, amount: number, kind: string, itemId: string?)
+		if not Settings.get("damageNumbers") then
+			return
+		end
 		show(at, amount, RED, itemId or "rock", false)
 	end)
 	-- Your own health: red heart when you're hurt, green heart when you heal (ignoring
@@ -247,7 +251,7 @@ function Markers.start()
 			local d = hp - last
 			last = hp
 			local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if not root then
+			if not root or not Settings.get("healthMarkers") then
 				return
 			end
 			if d <= -0.5 then

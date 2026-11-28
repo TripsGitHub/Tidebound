@@ -370,6 +370,8 @@ function Ambience.start()
 		local grassy = ground == Enum.Material.Grass or ground == Enum.Material.LeafyGrass or ground == Enum.Material.Ground
 		local snowy = ground == Enum.Material.Snow or ground == Enum.Material.Glacier or ground == Enum.Material.Ice
 		local outside = focus.Y > -4
+		local low = require(script.Parent.Settings).get("lowDetail")
+		outside = outside and not low
 		fx.pollen.Enabled = outside and not underwater and not night and grassy
 		fx.leaves.Enabled = outside and not underwater and not night and grassy
 		-- Autumn ground (golden LeafyGrass): lots of orange leaves blowing past.
@@ -382,9 +384,9 @@ function Ambience.start()
 		end
 		fx.fireflies.Enabled = outside and not underwater and night and (grassy or ground == Enum.Material.Mud)
 		fx.snow.Enabled = outside and not underwater and snowy
-		fx.embers.Enabled = not underwater and nearLava
-		fx.bubbles.Enabled = underwater
-		fx.motes.Enabled = underwater
+		fx.embers.Enabled = not low and not underwater and nearLava
+		fx.bubbles.Enabled = not low and underwater
+		fx.motes.Enabled = not low and underwater
 
 		local shaftsOn = underwater and not night
 		if shaftsOn and (shaftCentre == nil or (Vector3.new(focus.X, 0, focus.Z) - Vector3.new((shaftCentre :: Vector3).X, 0, (shaftCentre :: Vector3).Z)).Magnitude > 30) then

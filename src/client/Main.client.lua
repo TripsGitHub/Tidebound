@@ -117,6 +117,7 @@ require(script.Parent.Markers).start()
 require(script.Parent.Combat).init(UI.root :: ScreenGui)
 require(script.Parent.AdminMenu).init(UI.root :: ScreenGui)
 require(script.Parent.CrateOpen).init()
+require(script.Parent.Settings).start()
 Effects.startAmbient()
 
 -- Swinging -----------------------------------------------------------------------
@@ -318,7 +319,11 @@ Remotes.PickedUp.OnClientEvent:Connect(function(itemId, amount)
 		Anim.play(player.Character, "pickup")
 	end
 end)
-Remotes.HitFeedback.OnClientEvent:Connect(Effects.hit)
+Remotes.HitFeedback.OnClientEvent:Connect(function(...)
+	if require(Client.Settings).get("hitFlash") then
+		Effects.hit(...)
+	end
+end)
 Remotes.WorldFx.OnClientEvent:Connect(Effects.worldFx)
 Remotes.QuestState.OnClientEvent:Connect(UI.setQuests)
 Remotes.ChestState.OnClientEvent:Connect(function(model, contents, cap)

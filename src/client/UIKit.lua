@@ -294,8 +294,17 @@ end
 -- one UIScale on the ScreenGui shrinks it on small windows and phones and grows
 -- it a little on big monitors.
 local screenScale = 1
+local userScale = 1
+local fitters: { () -> () } = {}
 function UIKit.screenScale(): number
 	return screenScale
+end
+-- The "Interface size" setting: a multiplier on top of the fit to the screen.
+function UIKit.setUserScale(k: number)
+	userScale = k
+	for _, f in fitters do
+		f()
+	end
 end
 function UIKit.fitScreen(gui: ScreenGui)
 	local scale = Instance.new("UIScale")
@@ -307,9 +316,10 @@ function UIKit.fitScreen(gui: ScreenGui)
 			return
 		end
 		local v = cam.ViewportSize
-		screenScale = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.75, 1.3)
+		screenScale = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.75, 1.3) * userScale
 		scale.Scale = screenScale
 	end
+	table.insert(fitters, fit)
 	fit()
 	local function hook()
 		if workspace.CurrentCamera then
