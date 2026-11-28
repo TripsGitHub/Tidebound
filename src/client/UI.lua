@@ -201,14 +201,14 @@ local function pulse(obj: GuiObject, prop: string, to: number, period: number, d
 end
 local function disc(parent: Instance, colour: Color3, alpha: number, z: number?, scale: number?): Frame
 	local s = scale or 1
-	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(s, s), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = z or 0 }, { UIKit.round() })
+	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(s, s), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = z or 2 }, { UIKit.round() })
 end
 local function dot(parent: Instance, x: number, y: number, px: number, colour: Color3, alpha: number): Frame
-	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(px, px), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = 0 }, { UIKit.round() })
+	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(px, px), BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = 3 }, { UIKit.round() })
 end
 -- A thin straight line through (x, y) (slot scale), `len` of the slot long.
 local function line(parent: Instance, x: number, y: number, len: number, thick: number, rot: number, colour: Color3, alpha: number): Frame
-	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(len, 0, 0, thick), Rotation = rot, BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = 0 })
+	return new("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.new(len, 0, 0, thick), Rotation = rot, BackgroundColor3 = colour, BackgroundTransparency = alpha, BorderSizePixel = 0, ZIndex = 3 })
 end
 local function gradient(parent: Instance, keys: { { number } | any }, rotation: number?): UIGradient
 	local seq = {}
@@ -219,7 +219,7 @@ local function gradient(parent: Instance, keys: { { number } | any }, rotation: 
 end
 -- A bright streak that sweeps across every so often.
 local function glint(fx: Instance, colour: Color3, every: number, rot: number?)
-	local g = disc(fx, colour, 0)
+	local g = disc(fx, colour, 0, 4)
 	local gg = new("UIGradient", {
 		Parent = g,
 		Rotation = rot or 30,
@@ -230,7 +230,7 @@ local function glint(fx: Instance, colour: Color3, every: number, rot: number?)
 end
 -- A four-point star that flashes on and off.
 local function twinkle(fx: Instance, x: number, y: number, px: number, colour: Color3, period: number, delay: number)
-	local s = label({ Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(px, px), Text = "✦", TextColor3 = colour, TextScaled = true, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 0 })
+	local s = label({ Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(px, px), Text = "✦", TextColor3 = colour, TextScaled = true, TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 4 })
 	local sc = new("UIScale", { Parent = s, Scale = 0.3 })
 	local info = TweenInfo.new(period, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, delay)
 	loop(s, info, { TextTransparency = 0.05, Rotation = 45 })
@@ -247,7 +247,7 @@ local function rising(fx: Frame, colour: Color3, count: number, px: number, peri
 end
 -- A layer that turns slowly; anything put in it circles the slot's centre.
 local function turning(fx: Instance, period: number, dir: number?): Frame
-	local f = new("Frame", { Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
+	local f = new("Frame", { Parent = fx, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 })
 	spinForever(f, period, dir)
 	return f
 end
@@ -256,11 +256,11 @@ end
 local function facets(fx: Instance, colour: Color3, period: number)
 	local layer = turning(fx, period)
 	for k = 0, 5 do
-		line(layer, 0.5, 0.5, 0.78, 1, k * 30, colour, 0.55)
+		line(layer, 0.5, 0.5, 0.78, 1, k * 30, colour, 0.3)
 	end
 	for k = 0, 5 do
 		local a = math.rad(k * 60 + 30)
-		line(layer, 0.5 + math.cos(a) * 0.27, 0.5 + math.sin(a) * 0.27, 0.27, 1, k * 60 + 120, colour, 0.35)
+		line(layer, 0.5 + math.cos(a) * 0.27, 0.5 + math.sin(a) * 0.27, 0.27, 2, k * 60 + 120, colour, 0.15)
 	end
 	return layer
 end
@@ -283,7 +283,7 @@ local function tierFx(slot: GuiObject, id: string)
 	local plate, accent = tier.plate, tier.accent
 	local light = plate:Lerp(WHITE, 0.45)
 	local dark = plate:Lerp(BLACK, 0.35)
-	local base = disc(fx, WHITE, 0.5)
+	local base = disc(fx, WHITE, 0.5, 1)
 	if style == "wood" then
 		gradient(base, { { 0, dark }, { 0.5, plate }, { 1, dark } }, 90)
 		for k = 1, 3 do -- grain
@@ -326,8 +326,8 @@ local function tierFx(slot: GuiObject, id: string)
 	elseif style == "diamond" then
 		-- Pale glass cut into facets, turning slowly; hairline cracks make it look
 		-- like it could shatter, and sharp white glints flash at the points.
-		base.BackgroundTransparency = 0.62
-		gradient(base, { { 0, Color3.fromRGB(200, 250, 255) }, { 0.5, Color3.fromRGB(120, 210, 230) }, { 1, Color3.fromRGB(230, 255, 255) } }, 60)
+		base.BackgroundTransparency = 0.3
+		gradient(base, { { 0, Color3.fromRGB(150, 225, 240) }, { 0.5, Color3.fromRGB(60, 160, 200) }, { 1, Color3.fromRGB(190, 245, 255) } }, 60)
 		facets(fx, WHITE, 14)
 		cracks(fx, WHITE)
 		local core = disc(fx, WHITE, 0.85, 0, 0.35)
@@ -359,8 +359,8 @@ local function tierFx(slot: GuiObject, id: string)
 	elseif style == "lunar" then
 		-- A night sky in glass: deep teal, slow facets, a crescent moon circling,
 		-- stars, and fine cracks.
-		base.BackgroundTransparency = 0.35
-		gradient(base, { { 0, Color3.fromRGB(8, 40, 52) }, { 0.6, plate }, { 1, Color3.fromRGB(120, 220, 210) } }, 90)
+		base.BackgroundTransparency = 0.15
+		gradient(base, { { 0, Color3.fromRGB(8, 30, 48) }, { 0.65, Color3.fromRGB(16, 90, 96) }, { 1, plate } }, 90)
 		facets(fx, Color3.fromRGB(220, 255, 240), 20)
 		cracks(fx, accent)
 		local orbit = turning(fx, 9)
