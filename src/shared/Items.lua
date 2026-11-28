@@ -85,13 +85,13 @@ Items.soul = { name = "Soul", kind = "food", order = 137, hunger = 0, heal = 16,
 
 -- The Reaper's gear (Traders.lua, in a secret room deep in the caves). Soul weapons
 -- are soul-fed: a player they kill drops a Soul. Each upgrade takes the last blade.
-Items.soul_sword = { name = "Soul Sword", kind = "tool", swing = "slash", order = 4.6, gather = { wood = 1, plant = 1 }, cooldown = 0.6, damage = 62, soulFed = true, description = "Soul-fed: players it kills drop their Soul. Upgrade it at the Reaper." }
-Items.soul_sword_2 = { name = "Soul Sword II", kind = "tool", swing = "slash", order = 4.61, gather = { wood = 1, plant = 1 }, cooldown = 0.58, damage = 80, soulFed = true, description = "Soul-fed. The Reaper can sharpen it once more." }
-Items.soul_reaver = { name = "Soul Reaver", kind = "tool", swing = "slash", order = 4.62, gather = { wood = 1, plant = 1 }, cooldown = 0.55, damage = 98, soulFed = true, description = "The last Soul Sword upgrade. Soul-fed." }
-Items.reaper_scythe = { name = "Reaper's Scythe", kind = "tool", swing = "slash", order = 4.63, gather = { wood = 2, plant = 3 }, cooldown = 0.55, damage = 98, soulFed = true, description = "The Soul Reaver reforged as the Reaper's own scythe: same blade, new look. Soul-fed." }
+Items.soul_sword = { name = "Soul Sword", kind = "tool", swing = "slash", order = 4.6, gather = { wood = 1, plant = 1 }, cooldown = 0.6, damage = 54, soulFed = true, description = "Soul-fed: players it kills drop their Soul. Upgrade it at the Reaper." }
+Items.soul_sword_2 = { name = "Soul Sword II", kind = "tool", swing = "slash", order = 4.61, gather = { wood = 1, plant = 1 }, cooldown = 0.58, damage = 68, soulFed = true, description = "Soul-fed. The Reaper can sharpen it once more." }
+Items.soul_reaver = { name = "Soul Reaver", kind = "tool", swing = "slash", order = 4.62, gather = { wood = 1, plant = 1 }, cooldown = 0.55, damage = 82, soulFed = true, description = "The last Soul Sword upgrade. Soul-fed." }
+Items.reaper_scythe = { name = "Reaper's Scythe", kind = "tool", swing = "slash", order = 4.63, gather = { wood = 2, plant = 3 }, cooldown = 0.55, damage = 90, soulFed = true, description = "The Soul Reaver reforged as the Reaper's own scythe, a little sharper. Soul-fed." }
 
 -- The Blacksmith's own tools, made from nothing you can craft yourself.
-Items.ember_cleaver = { name = "Ember Cleaver", kind = "tool", swing = "slash", order = 4.7, gather = { wood = 2, plant = 2 }, cooldown = 0.62, damage = 92, description = "A heavy obsidian cleaver with a sunstone core. Only the Blacksmith can forge it." }
+Items.ember_cleaver = { name = "Ember Cleaver", kind = "tool", swing = "slash", order = 4.7, gather = { wood = 2, plant = 2 }, cooldown = 0.62, damage = 72, description = "A heavy obsidian cleaver with a sunstone core. Only the Blacksmith can forge it." }
 Items.titan_harvester = { name = "Titan Harvester", kind = "tool", order = 4.75, gather = { wood = 10, stone = 10, plant = 9, slime = 9 }, cooldown = 0.5, damage = 34, description = "A diamond-edged harvester. Only the Blacksmith can forge it." }
 Items.warden_pack = { name = "Warden Pack", kind = "armour", slot = "bag", order = 45.9, bagSize = 1000 }
 

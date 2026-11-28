@@ -69,11 +69,11 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 		-- A Soul is a ghost: pale light, wisps rising off it, and it drifts down slowly.
 		for _, p in model:GetDescendants() do
 			if p:IsA("BasePart") and p ~= primary then
-				p.Transparency = math.max(p.Transparency, 0.35)
+				p.Transparency = math.max(p.Transparency, if p.Material == Enum.Material.Neon then 0.5 else 0.35)
 			end
 		end
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 12, 1.6
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 12, 0.9
 		light.Parent = primary
 		local wisps = Instance.new("ParticleEmitter")
 		wisps.Color = ColorSequence.new(Color3.fromRGB(170, 245, 255))

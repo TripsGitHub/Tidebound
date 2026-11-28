@@ -2773,7 +2773,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		end
 		if traderHit then
 			local tcf = CFrame.lookAt(traderHit.Position, Vector3.new(spawnPos.X, traderHit.Position.Y, spawnPos.Z))
-			for _, side in { { "blacksmith", 14 }, { "fish", -14 } } do
+			for _, side in { { "blacksmith", 18 }, { "fish", -16 } } do
 				local want = (tcf * CFrame.new(side[2], 0, 0)).Position
 				local hit = groundAt(want.X, want.Z)
 				if hit then
@@ -2847,7 +2847,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			-- Stands at the back of the room, facing the door.
 			local spot = floor + best.CFrame.LookVector * (best.Size.Z / 2 - 6)
 			local cf = CFrame.lookAt(spot, spot - best.CFrame.LookVector)
-			station("reaper", "Reaper", cf, { shirt = Color3.fromRGB(22, 20, 26), pants = Color3.fromRGB(22, 20, 26), skin = Color3.fromRGB(210, 214, 220) }, function(m, npc)
+			station("reaper", "Reaper", cf, { shirt = Color3.fromRGB(22, 20, 26), pants = Color3.fromRGB(22, 20, 26), skin = Color3.fromRGB(30, 28, 36) }, function(m, npc)
 				if npc then
 					local head = npc:FindFirstChild("Head") :: BasePart
 					local hcf = head.CFrame
