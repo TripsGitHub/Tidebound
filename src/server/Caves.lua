@@ -1099,6 +1099,63 @@ function Caves.fixWindows(result: Result)
 	print(string.format("[Caves] thin walls: %d opened into junctions, %d filled solid", #opens, #fills))
 end
 
+-- The squeezes (crawls into ore pockets and the doors into secret rooms) were bored as
+-- r4.5 balls, which on 4-stud voxels came out too tight to walk through, and the later
+-- wall fixes could close a door off. Runs on every server start, straight on the real
+-- terrain (the bake included): re-bores each squeeze as a flat-floored passage 8 wide
+-- and 9 tall, and clears each secret room again. Passes by any plug between zones, so
+-- it never opens a way round a seal.
+function Caves.openSqueezes(terrain: Terrain, network: any): number
+	local W, H = 8, 9
+	local plugs = network.plugs or {}
+	local function nearPlug(q: Vector3): boolean
+		for _, pt in plugs do
+			if (pt.pos - q).Magnitude < pt.r + 5 then
+				return true
+			end
+		end
+		return false
+	end
+	local count = 0
+	local function bore(a: Vector3, b: Vector3, r: number)
+		local d = b - a
+		local len = d.Magnitude
+		if len < 0.1 then
+			return
+		end
+		local steps = math.max(1, math.ceil(len / 2))
+		for k = 0, steps do
+			local q = a:Lerp(b, k / steps)
+			if not nearPlug(q) then
+				local mid = q + Vector3.new(0, H / 2 - r + 0.5, 0)
+				if math.abs(d.Unit.Y) > 0.8 then
+					terrain:FillBall(mid, W / 2 + 0.5, Enum.Material.Air)
+				else
+					local flat = Vector3.new(d.X, 0, d.Z).Unit
+					terrain:FillBlock(CFrame.lookAt(mid, mid + flat), Vector3.new(W, H, 3), Enum.Material.Air)
+				end
+			end
+		end
+		count += 1
+	end
+	for _, t in network.tunnels or {} do
+		if t.kind == "crawl" then
+			for i = 1, #t.points - 1 do
+				local a, b = t.points[i], t.points[i + 1]
+				if i == #t.points - 1 then
+					b += (b - a).Unit * 5 -- on into the pocket or room
+				end
+				bore(a, b, t.r)
+			end
+		end
+	end
+	for _, room in network.secretRooms or {} do
+		local cf = CFrame.lookAt(room.pos, room.pos + room.facing)
+		terrain:FillBlock(cf, Vector3.new(room.size.Z, room.size.Y, room.size.X), Enum.Material.Air)
+	end
+	return count
+end
+
 -- Carves everything at once, in an order where nothing undoes anything else:
 -- 1. rock shells round every deep tunnel, chamber, room and ravine, 2. hollow the
 -- chambers, 3. lay their flat floors, 4. bore every tunnel (through those floors

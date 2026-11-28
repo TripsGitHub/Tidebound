@@ -2144,6 +2144,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			return far and (field == nil or field.canGrow(rx, rz))
 		end)
 	print("[World] map " .. (if WorldBake.baked then "loaded from the bake" else "built from scratch"))
+	print(string.format("[World] opened %d cave squeezes", Caves.openSqueezes(workspace.Terrain, network)))
 	WorldBuilder.network = network -- the admin menu's teleports read it (Admin.lua)
 	-- Rocks round every cave mouth, except the Maw's: its stone doorway frames it.
 	local mawMouth
