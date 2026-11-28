@@ -66,39 +66,107 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	primary.Massless = false
 	primary.CustomPhysicalProperties = PhysicalProperties.new(1, 0.6, 0.1)
 	if itemId == "soul" then
-		-- A Soul is a ghost: pale light, wisps rising off it, and it drifts down slowly.
+		-- A Soul is a ghost: no solid model, just a ball of pale glowing particles
+		-- swirling round a faint core, drifting down slowly and bobbing as it floats.
 		for _, p in model:GetDescendants() do
-			if p:IsA("BasePart") and p ~= primary then
-				p.Transparency = math.max(p.Transparency, if p.Material == Enum.Material.Neon then 0.5 else 0.35)
+			if p:IsA("BasePart") then
+				p.Transparency = 1
+				p.CastShadow = false
 			end
 		end
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 12, 0.9
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(150, 240, 255), 10, 0.8
 		light.Parent = primary
-		local wisps = Instance.new("ParticleEmitter")
-		wisps.Color = ColorSequence.new(Color3.fromRGB(170, 245, 255))
-		wisps.LightEmission = 1
-		wisps.Rate = 10
-		wisps.Lifetime = NumberRange.new(0.8, 1.4)
-		wisps.Speed = NumberRange.new(1.5, 3)
-		wisps.SpreadAngle = Vector2.new(25, 25)
-		wisps.EmissionDirection = Enum.NormalId.Top
-		wisps.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
-		wisps.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
-		wisps.Parent = primary
-		local att = Instance.new("Attachment")
-		att.Parent = primary
-		local float = Instance.new("VectorForce")
-		float.Attachment0 = att
-		float.RelativeTo = Enum.ActuatorRelativeTo.World
+		local function emitter(props)
+			local e = Instance.new("ParticleEmitter")
+			e.LightEmission = 1
+			e.LockedToPart = true
+			e.Shape = Enum.ParticleEmitterShape.Sphere
+			e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			e.EmissionDirection = Enum.NormalId.Top
+			e.SpreadAngle = Vector2.new(180, 180)
+			e.Rotation = NumberRange.new(0, 360)
+			for k, v in props do
+				(e :: any)[k] = v
+			end
+			e.Parent = primary
+			return e
+		end
+		-- The swirl: lots of small motes.
+		emitter({
+			Color = ColorSequence.new(Color3.fromRGB(200, 250, 255), Color3.fromRGB(120, 220, 255)),
+			Rate = 40,
+			Lifetime = NumberRange.new(0.7, 1.3),
+			Speed = NumberRange.new(0.4, 1.2),
+			RotSpeed = NumberRange.new(-90, 90),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(0.4, 0.28), NumberSequenceKeypoint.new(1, 0) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+			Acceleration = Vector3.new(0, 0.6, 0),
+			Drag = 2,
+		})
+		-- The soft core.
+		emitter({
+			Color = ColorSequence.new(Color3.fromRGB(170, 240, 255)),
+			Rate = 6,
+			Lifetime = NumberRange.new(0.8, 1.2),
+			Speed = NumberRange.new(0, 0.1),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 1.3) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(0.5, 0.7), NumberSequenceKeypoint.new(1, 1) }),
+		})
+		-- Wisps trailing off the top.
+		emitter({
+			Color = ColorSequence.new(Color3.fromRGB(190, 250, 255)),
+			Rate = 5,
+			Lifetime = NumberRange.new(1, 1.6),
+			Speed = NumberRange.new(0.6, 1.2),
+			SpreadAngle = Vector2.new(20, 20),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) }),
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+			LockedToPart = false,
+		})
+		-- Low gravity: almost all of its weight held up, and air drag so it floats
+		-- down gently instead of dropping.
 		local mass = 0
 		for _, p in model:GetDescendants() do
 			if p:IsA("BasePart") and not p.Massless then
 				mass += p:GetMass()
 			end
 		end
-		float.Force = Vector3.new(0, mass * workspace.Gravity * 0.85, 0)
+		local att = Instance.new("Attachment")
+		att.Parent = primary
+		local float = Instance.new("VectorForce")
+		float.Attachment0 = att
+		float.RelativeTo = Enum.ActuatorRelativeTo.World
+		float.Force = Vector3.new(0, mass * workspace.Gravity * 0.94, 0)
 		float.Parent = primary
+		local drag = Instance.new("LinearVelocity")
+		drag.Attachment0 = att
+		drag.RelativeTo = Enum.ActuatorRelativeTo.World
+		drag.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+		drag.VectorVelocity = Vector3.new(0, -1.2, 0)
+		drag.MaxForce = mass * workspace.Gravity * 0.5
+		drag.Parent = primary
+		primary.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 1, 1)
+		-- Bob gently once it's settled.
+		local bob = Instance.new("AlignOrientation")
+		bob.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		bob.Attachment0 = att
+		bob.RigidityEnabled = false
+		bob.MaxTorque = mass * 200
+		bob.Responsiveness = 10
+		bob.CFrame = CFrame.new()
+		bob.Parent = primary
+		task.spawn(function()
+			local t0 = os.clock()
+			while model.Parent or os.clock() - t0 < 1 do
+				task.wait(0.1)
+				if not model.Parent and os.clock() - t0 > 1 then
+					break
+				end
+				local t = os.clock() - t0
+				drag.VectorVelocity = Vector3.new(0, -1.2 + math.sin(t * 2.2) * 1.4, 0)
+			end
+		end)
 	end
 
 	model.Parent = dropFolder()
