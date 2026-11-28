@@ -872,7 +872,7 @@ function builders.icon_shells(m)
 	local n = 7
 	for i = 0, n - 1 do
 		local a = math.rad(-66 + i * (132 / (n - 1)))
-		local col = if i % 2 == 0 then Color3.fromRGB(255, 226, 186) else Color3.fromRGB(248, 160, 120)
+		local col = if i % 2 == 0 then Color3.fromRGB(255, 196, 150) else Color3.fromRGB(236, 120, 92)
 		part(m, Vector3.new(0.36, 1.75, 0.2), CFrame.new(0, -0.9, 0) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.95, 0), col, Enum.Material.SmoothPlastic)
 	end
 	return hinge

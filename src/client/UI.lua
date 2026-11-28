@@ -1238,6 +1238,14 @@ function UI.openPanel(name: string)
 	end
 end
 
+function UI.togglePanel(name: string)
+	if openPanel == name then
+		UI.closePanels()
+	else
+		UI.openPanel(name)
+	end
+end
+
 function UI.closePanels()
 	for _, p in panels do
 		p.Visible = false
@@ -1373,21 +1381,17 @@ function UI.init(cb)
 		callbacks.onInventory()
 	end)
 	menuButton(menu, 2, "Settings", "P", "icon_settings", function()
-		if openPanel == "settings" then
-			UI.closePanels()
-		else
-			UI.openPanel("settings")
-		end
+		UI.togglePanel("settings")
 	end)
 	-- Shells: a turning scallop shell over the count. Gaining some pops the shell,
 	-- counts the number up and floats a "+N" off it.
 	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 9, Size = UDim2.fromOffset(78, 74), BackgroundTransparency = 1 })
 	label({ Parent = shellsHolder, Size = UDim2.new(1, 0, 0, 16), Text = "Shells", TextScaled = false, TextSize = 16 })
-	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.fromOffset(40, 40), BackgroundTransparency = 1 })
+	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = C.panel, BackgroundTransparency = UIKit.PANEL_ALPHA }, { UIKit.round(), stroke(C.rim, 2) })
 	local shellPop = new("UIScale", { Parent = shellBox })
-	local shellIcon = Icons.make("icon_shells", shellBox, UDim2.fromScale(1, 1))
+	local shellIcon = Icons.make("icon_shells", shellBox, UDim2.fromScale(1.15, 1.15), UDim2.fromScale(-0.075, -0.1))
 	Icons.spin(shellIcon, 0.35)
-	local shellsLabel = label({ Parent = shellsHolder, Position = UDim2.fromOffset(0, 55), Size = UDim2.new(1, 0, 0, 18), Text = "0", TextScaled = false, TextSize = 20 })
+	local shellsLabel = label({ Parent = shellsHolder, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 18), Text = "0", TextScaled = false, TextSize = 20 })
 	local shownShells = player:GetAttribute("Shells") or 0
 	local countTween = 0
 	local function gainShells(to: number)

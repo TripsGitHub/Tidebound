@@ -237,6 +237,9 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	elseif input.KeyCode == Enum.KeyCode.C then
 		InventoryScreen.toggle()
 		UI.closePanels()
+	elseif input.KeyCode == Enum.KeyCode.P then
+		InventoryScreen.close()
+		UI.togglePanel("settings")
 	elseif input.KeyCode == Enum.KeyCode.F then
 		holdingPickup = true
 		tryPickup()
