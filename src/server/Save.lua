@@ -166,9 +166,20 @@ function Save.load(player: Player): boolean
 		if type(data.settings) == "string" and #data.settings < 1500 then
 			player:SetAttribute("Settings", data.settings)
 		end
-		for key, attr in { cosmetics = "Cosmetics", trail = "Trail", nameplate = "Nameplate" } do
-			if type(data[key]) == "string" and #data[key] < 1000 then
-				player:SetAttribute(attr, data[key])
+		if type(data.cosmetics) == "string" and #data.cosmetics < 1000 then
+			player:SetAttribute("Cosmetics", data.cosmetics)
+		end
+		-- A worn trail or nameplate style only comes back if the Shop still sells it
+		-- (the test cosmetics were taken out, so old ones fall back to the plain plank).
+		local StoreDefs = require(game:GetService("ReplicatedStorage").Shared.Store)
+		if type(data.trail) == "string" and StoreDefs.find(data.trail) then
+			player:SetAttribute("Trail", data.trail)
+		end
+		if type(data.nameplate) == "string" then
+			for _, c in StoreDefs.COSMETICS do
+				if c.kind == "nameplate" and c.style == data.nameplate then
+					player:SetAttribute("Nameplate", data.nameplate)
+				end
 			end
 		end
 		if data.base then
