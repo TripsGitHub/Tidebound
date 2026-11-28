@@ -977,17 +977,7 @@ for _, t in Items.BUILD_TIERS do
 		end
 		return core
 	end
-	builders[t .. "_roof"] = function(m)
-		local plate, trim = tierColour(t)
-		local roof = if t == "wood" then Color3.fromRGB(196, 150, 80) else plate
-		local core = part(m, Vector3.new(2.4, 0.2, 2.2), CFrame.new(0, -0.5, 0), trim, tierMaterial(t))
-		for sz = -1, 1, 2 do
-			local w = part(m, Vector3.new(2.5, 1, 1.15), CFrame.new(0, 0.1, sz * 0.55) * CFrame.Angles(0, if sz > 0 then 0 else math.pi, 0), roof, if t == "wood" then Enum.Material.Grass else tierMaterial(t), Enum.PartType.Wedge)
-			_ = w
-		end
-		part(m, Vector3.new(2.6, 0.16, 0.2), CFrame.new(0, 0.62, 0), trim, Enum.Material.Metal)
-		return core
-	end
+	builders[t .. "_roof"] = builders[t .. "_floor"] -- flat roofs look like floors
 end
 
 for _, t in Items.CARTS do

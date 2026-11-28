@@ -451,41 +451,14 @@ local function tileBuilder(def)
 	end
 end
 
-local function roofBuilder(def)
-	return function(model: Model, cf: CFrame, size: Vector3)
-		local plate, trim, accent, mat, glow = tierLook(def.tier)
-		local roofColour = if def.tier == "wood" then Color3.fromRGB(196, 150, 80) elseif def.tier == "stone" then STONE_DARK else plate
-		local roofMat = if def.tier == "wood" then Enum.Material.Grass else mat
-		-- A ceiling you can stand on, then two slopes up to a ridge beam.
-		local core = part(model, true, { Name = "Core", Size = Vector3.new(size.X, 0.8, size.Z), CFrame = cf * CFrame.new(0, -size.Y / 2 + 0.4, 0), Color = if def.tier == "wood" then WOOD_DARK else trim, Material = if def.tier == "wood" then Enum.Material.WoodPlanks else mat })
-		local h = size.Y - 0.8
-		for sz = -1, 1, 2 do
-			local w = Instance.new("WedgePart")
-			w.Name = "Slope"
-			w.Anchored, w.CanCollide, w.CanQuery = true, true, false
-			w.TopSurface, w.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-			w.Size = Vector3.new(size.X + 0.6, h, size.Z / 2 + 0.3)
-			w.CFrame = cf * CFrame.new(0, -size.Y / 2 + 0.8 + h / 2, sz * (size.Z / 4 + 0.15)) * CFrame.Angles(0, if sz > 0 then 0 else math.pi, 0)
-			w.Color = roofColour
-			w.Material = roofMat
-			w.Parent = model
-		end
-		part(model, false, { Name = "Ridge", Size = Vector3.new(size.X + 0.9, 0.6, 0.7), CFrame = cf * CFrame.new(0, size.Y / 2 - 0.1, 0), Color = if def.tier == "wood" then WOOD_DARK else trim, Material = if def.tier == "wood" then Enum.Material.Wood else Enum.Material.Metal })
-		if glow then
-			part(model, false, { Name = "Glow", Size = Vector3.new(size.X + 0.95, 0.18, 0.3), CFrame = cf * CFrame.new(0, size.Y / 2 + 0.25, 0), Color = accent, Material = Enum.Material.Neon })
-		end
-		return core
-	end
-end
-
 for name, def in Structures do
 	if type(def) == "table" then
 		if def.gate then
 			builders[name] = gateBuilder(def)
-		elseif def.tile then
+		elseif def.tile or def.roof then
+			-- Roofs are flat, like Island Tribes: the same as a floor tile, laid on
+			-- top of your walls.
 			builders[name] = tileBuilder(def)
-		elseif def.roof then
-			builders[name] = roofBuilder(def)
 		end
 	end
 end

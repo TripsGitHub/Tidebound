@@ -43,7 +43,7 @@ do
 			local name = tier.name:gsub("%s", "")
 			local k = 1 + (tier.rank - 1) * 0.5
 			Structures[name .. "Floor"] = { size = Vector3.new(12, 1, 12), hp = math.floor(220 * k), tier = tier.id, tile = true }
-			Structures[name .. "Roof"] = { size = Vector3.new(12, 5, 12), hp = math.floor(200 * k), tier = tier.id, roof = true }
+			Structures[name .. "Roof"] = { size = Vector3.new(12, 1, 12), hp = math.floor(200 * k), tier = tier.id, roof = true }
 		end
 	end
 	for i, t in { "wood", "stone", "silver", "gold" } do

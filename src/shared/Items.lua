@@ -292,7 +292,7 @@ for _, tier in Tiers.list do
 	if not tier.mythic then
 		local n = tier.name:gsub("%s", "")
 		Items[tier.id .. "_floor"] = { name = tier.name .. " Floor", kind = "placeable", order = 34.7 + tier.rank * 0.01, structure = n .. "Floor", tier = tier.id, description = "A 12x12 floor tile. Put it on the ground, or on top of your walls for an upper floor." }
-		Items[tier.id .. "_roof"] = { name = tier.name .. " Roof", kind = "placeable", order = 34.8 + tier.rank * 0.01, structure = n .. "Roof", tier = tier.id, description = "A peaked roof. Put it on top of your walls to cover a room." }
+		Items[tier.id .. "_roof"] = { name = tier.name .. " Roof", kind = "placeable", order = 34.8 + tier.rank * 0.01, structure = n .. "Roof", tier = tier.id, description = "A flat roof, laid like a floor. Put it on top of your walls to cover a room." }
 		table.insert(Items.BUILD_TIERS, tier.id)
 	end
 end
