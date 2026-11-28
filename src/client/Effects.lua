@@ -652,16 +652,16 @@ local function eruption(crater: Vector3, seconds: number)
 			ColorSequenceKeypoint.new(0.12, Color3.fromRGB(96, 86, 84)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 66, 68)),
 		}),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 22), NumberSequenceKeypoint.new(0.4, 60), NumberSequenceKeypoint.new(1, 130) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 30), NumberSequenceKeypoint.new(0.35, 90), NumberSequenceKeypoint.new(1, 210) }),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.08, 0.25), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) }),
 		Lifetime = NumberRange.new(14, 20),
-		Speed = NumberRange.new(70, 95),
-		Drag = 0.22,
+		Speed = NumberRange.new(110, 140),
+		Drag = 0.2,
 		SpreadAngle = Vector2.new(9, 9),
 		Acceleration = Vector3.new(4, 0, 2),
 		Rotation = NumberRange.new(0, 360),
 		RotSpeed = NumberRange.new(-12, 12),
-		Rate = 30,
+		Rate = 40,
 	})
 	-- The glow at the bottom of the column, where the lava lights the smoke up.
 	local glow = emitter(vent, {
@@ -671,7 +671,7 @@ local function eruption(crater: Vector3, seconds: number)
 		Size = NumberSequence.new(26, 70),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) }),
 		Lifetime = NumberRange.new(2, 3.5),
-		Speed = NumberRange.new(30, 45),
+		Speed = NumberRange.new(60, 80),
 		SpreadAngle = Vector2.new(12, 12),
 		Rotation = NumberRange.new(0, 360),
 		Rate = 16,
@@ -681,10 +681,10 @@ local function eruption(crater: Vector3, seconds: number)
 		Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 70, 20)),
 		LightEmission = 1,
 		Size = NumberSequence.new(9, 2),
-		Lifetime = NumberRange.new(2.4, 3.6),
-		Speed = NumberRange.new(60, 105),
-		SpreadAngle = Vector2.new(22, 22),
-		Acceleration = Vector3.new(0, -55, 0),
+		Lifetime = NumberRange.new(3.5, 5),
+		Speed = NumberRange.new(120, 170),
+		SpreadAngle = Vector2.new(18, 18),
+		Acceleration = Vector3.new(0, -60, 0),
 		Rate = 140,
 	})
 	local light = Instance.new("PointLight")
@@ -692,7 +692,11 @@ local function eruption(crater: Vector3, seconds: number)
 	light.Range = 60
 	light.Brightness = 8
 	light.Shadows = true
-	light.Parent = vent
+	-- Up at the rim, so the glow spills over it onto the cloud and the slopes.
+	local lamp = Instance.new("Attachment")
+	lamp.Position = Vector3.new(0, 75, 0)
+	lamp.Parent = vent
+	light.Parent = lamp
 	local stop = os.clock() + seconds
 	task.spawn(function()
 		while os.clock() < stop do
