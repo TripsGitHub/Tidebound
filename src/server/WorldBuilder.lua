@@ -2747,24 +2747,16 @@ function WorldBuilder.build(bakeOnly: boolean?)
 				end
 			end
 		end
-		local function weldTo(npc: Model, partName: string, props): Part
-			local host = npc:FindFirstChild(partName) :: BasePart
-			local p = part(npc, props)
-			p.Anchored, p.CanCollide, p.Massless = false, false, true
-			local w = Instance.new("WeldConstraint")
-			w.Part0, w.Part1 = host, p
-			w.Parent = p
-			return p
-		end
-		local function station(kind: string, title: string, cf: CFrame, outfit, dress: (Model, Model?) -> ())
+		-- Plain placeholder avatars for now (the real looks come later).
+		local PLAIN = { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) }
+		local function station(kind: string, title: string, cf: CFrame)
 			local m = Instance.new("Model")
 			m.Name = title
 			m.Parent = workspace
-			local npc = npcAvatar(cf * CFrame.new(0, 0, -1.8), title, 100, outfit)
+			local npc = npcAvatar(cf * CFrame.new(0, 0, -1.8), title, 100, PLAIN)
 			if npc then
 				npc.Parent = m
 			end
-			dress(m, npc)
 			local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				prompt(root, "Trade", title, kind)
@@ -2773,60 +2765,12 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		end
 		if traderHit then
 			local tcf = CFrame.lookAt(traderHit.Position, Vector3.new(spawnPos.X, traderHit.Position.Y, spawnPos.Z))
-			for _, side in { { "blacksmith", 18 }, { "fish", -16 } } do
-				local want = (tcf * CFrame.new(side[2], 0, 0)).Position
+			for _, side in { { "blacksmith", "Blacksmith", 18 }, { "fish", "Fish", -16 } } do
+				local want = (tcf * CFrame.new(side[3], 0, 0)).Position
 				local hit = groundAt(want.X, want.Z)
 				if hit then
-					clearAround(hit.Position, 9)
-					local cf = CFrame.lookAt(hit.Position, Vector3.new(spawnPos.X, hit.Position.Y, spawnPos.Z))
-					if side[1] == "blacksmith" then
-						station("blacksmith", "Blacksmith", cf, { shirt = Color3.fromRGB(60, 52, 48), pants = Color3.fromRGB(44, 38, 34), skin = Color3.fromRGB(170, 120, 86) }, function(m, npc)
-							-- An anvil in front, a glowing forge behind.
-							part(m, { Size = Vector3.new(1.6, 1.2, 1.2), CFrame = cf * CFrame.new(0, 0.6, -4.2), Color = Color3.fromRGB(70, 60, 52), Material = Enum.Material.Wood })
-							part(m, { Size = Vector3.new(2.6, 0.7, 1.1), CFrame = cf * CFrame.new(0, 1.55, -4.2), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
-							part(m, { Size = Vector3.new(4.4, 3, 3), CFrame = cf * CFrame.new(0, 1.5, 1.4), Color = Color3.fromRGB(110, 104, 98), Material = Enum.Material.Cobblestone })
-							local coals = part(m, { Size = Vector3.new(3.2, 0.4, 2), CFrame = cf * CFrame.new(0, 3.1, 1.4), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon })
-							local fire = Instance.new("Fire")
-							fire.Size, fire.Heat = 4, 6
-							fire.Parent = coals
-							local light = Instance.new("PointLight")
-							light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 150, 80), 14, 1.5
-							light.Parent = coals
-							part(m, { Size = Vector3.new(1.4, 6, 1.4), CFrame = cf * CFrame.new(1.2, 6, 2.2), Color = Color3.fromRGB(90, 86, 82), Material = Enum.Material.Cobblestone })
-							if npc then
-								weldTo(npc, "UpperTorso", { Name = "Apron", Size = Vector3.new(1.9, 2.4, 0.15), CFrame = (npc:FindFirstChild("UpperTorso") :: BasePart).CFrame * CFrame.new(0, -0.6, -0.55), Color = Color3.fromRGB(96, 66, 44), Material = Enum.Material.Leather })
-							end
-						end)
-					else
-						station("fish", "Fish", cf, { shirt = Color3.fromRGB(40, 110, 170), pants = Color3.fromRGB(30, 70, 120), skin = Color3.fromRGB(90, 170, 200) }, function(m, npc)
-							-- A barrel of water and a net on poles; the trader is a fish.
-							local barrel = part(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 3, 3), CFrame = cf * CFrame.new(-2.8, 1.5, -3.6) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 86, 54), Material = Enum.Material.WoodPlanks })
-							part(m, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2.7, 2.7), CFrame = barrel.CFrame * CFrame.new(1.45, 0, 0), Color = Color3.fromRGB(60, 140, 200), Material = Enum.Material.Glass, Transparency = 0.3 })
-							for _, x in { -3.2, 3.2 } do
-								part(m, { Size = Vector3.new(0.35, 5.5, 0.35), CFrame = cf * CFrame.new(x, 2.75, 1.6), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
-							end
-							part(m, { Size = Vector3.new(6.4, 3.4, 0.08), CFrame = cf * CFrame.new(0, 3.6, 1.6), Color = Color3.fromRGB(200, 190, 160), Material = Enum.Material.Fabric, Transparency = 0.45 })
-							if npc then
-								local head = npc:FindFirstChild("Head") :: BasePart
-								head.Transparency = 1
-								for _, d in head:GetChildren() do
-									if d:IsA("Decal") then
-										d:Destroy()
-									end
-								end
-								local hcf = head.CFrame
-								local body = weldTo(npc, "Head", { Name = "FishHead", Shape = Enum.PartType.Ball, Size = Vector3.new(1.9, 1.7, 2.4), CFrame = hcf * CFrame.new(0, 0.15, 0), Color = Color3.fromRGB(70, 150, 210), Material = Enum.Material.SmoothPlastic })
-								weldTo(npc, "Head", { Name = "Belly", Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.2, 1.9), CFrame = hcf * CFrame.new(0, -0.15, -0.2), Color = Color3.fromRGB(220, 236, 240), Material = Enum.Material.SmoothPlastic })
-								weldTo(npc, "Head", { Name = "Fin", Size = Vector3.new(0.12, 0.8, 1.1), CFrame = hcf * CFrame.new(0, 1.05, 0.3) * CFrame.Angles(math.rad(-20), 0, 0), Color = Color3.fromRGB(240, 140, 60), Material = Enum.Material.SmoothPlastic })
-								weldTo(npc, "Head", { Name = "Lips", Size = Vector3.new(0.7, 0.25, 0.3), CFrame = hcf * CFrame.new(0, -0.05, -1.2), Color = Color3.fromRGB(240, 140, 60), Material = Enum.Material.SmoothPlastic })
-								for sx = -1, 1, 2 do
-									weldTo(npc, "Head", { Name = "Eye", Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = hcf * CFrame.new(sx * 0.8, 0.4, -0.7), Color = Color3.new(1, 1, 1), Material = Enum.Material.SmoothPlastic })
-									weldTo(npc, "Head", { Name = "Pupil", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = hcf * CFrame.new(sx * 0.98, 0.42, -0.86), Color = Color3.fromRGB(20, 20, 30), Material = Enum.Material.SmoothPlastic })
-								end
-								local _ = body
-							end
-						end)
-					end
+					clearAround(hit.Position, 6)
+					station(side[1], side[2], CFrame.lookAt(hit.Position, Vector3.new(spawnPos.X, hit.Position.Y, spawnPos.Z)))
 				end
 			end
 		end
@@ -2846,27 +2790,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			local floor = best.Position - Vector3.new(0, best.Size.Y / 2, 0)
 			-- Stands at the back of the room, facing the door.
 			local spot = floor + best.CFrame.LookVector * (best.Size.Z / 2 - 6)
-			local cf = CFrame.lookAt(spot, spot - best.CFrame.LookVector)
-			station("reaper", "Reaper", cf, { shirt = Color3.fromRGB(22, 20, 26), pants = Color3.fromRGB(22, 20, 26), skin = Color3.fromRGB(30, 28, 36) }, function(m, npc)
-				if npc then
-					local head = npc:FindFirstChild("Head") :: BasePart
-					local hcf = head.CFrame
-					weldTo(npc, "Head", { Name = "Hood", Size = Vector3.new(1.7, 1.8, 1.7), CFrame = hcf * CFrame.new(0, 0.2, 0.15), Color = Color3.fromRGB(18, 16, 22), Material = Enum.Material.Fabric })
-					weldTo(npc, "Head", { Name = "Shadow", Size = Vector3.new(1.3, 1.3, 0.1), CFrame = hcf * CFrame.new(0, 0, -0.72), Color = Color3.new(0, 0, 0), Material = Enum.Material.SmoothPlastic })
-					for sx = -1, 1, 2 do
-						weldTo(npc, "Head", { Name = "Eye", Size = Vector3.new(0.22, 0.12, 0.05), CFrame = hcf * CFrame.new(sx * 0.25, 0.1, -0.78), Color = Color3.fromRGB(130, 235, 255), Material = Enum.Material.Neon })
-					end
-					weldTo(npc, "UpperTorso", { Name = "Robe", Size = Vector3.new(2.3, 4.6, 1.4), CFrame = (npc:FindFirstChild("UpperTorso") :: BasePart).CFrame * CFrame.new(0, -1.6, 0), Color = Color3.fromRGB(22, 20, 26), Material = Enum.Material.Fabric })
-					-- The scythe, planted beside them.
-					local hand = (npc:FindFirstChild("HumanoidRootPart") :: BasePart).CFrame * CFrame.new(2.2, 0, -0.4)
-					part(m, { Size = Vector3.new(0.3, 8, 0.3), CFrame = hand * CFrame.new(0, 0.6, 0), Color = Color3.fromRGB(34, 30, 36), Material = Enum.Material.Wood })
-					part(m, { Size = Vector3.new(0.15, 0.7, 3.4), CFrame = hand * CFrame.new(0, 4.3, -1.5) * CFrame.Angles(math.rad(-14), 0, 0), Color = Color3.fromRGB(40, 44, 70), Material = Enum.Material.SmoothPlastic })
-					part(m, { Size = Vector3.new(0.17, 0.14, 3.4), CFrame = hand * CFrame.new(0, 3.95, -1.55) * CFrame.Angles(math.rad(-14), 0, 0), Color = Color3.fromRGB(130, 235, 255), Material = Enum.Material.Neon })
-					local glow = Instance.new("PointLight")
-					glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(130, 235, 255), 18, 1.2
-					glow.Parent = head
-				end
-			end)
+			station("reaper", "Reaper", CFrame.lookAt(spot, spot - best.CFrame.LookVector))
 			print(string.format("[World] the Reaper is in the secret room %d studs from the spawn", bestD))
 		end
 	end

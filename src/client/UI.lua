@@ -1218,7 +1218,7 @@ local function rebuildStore()
 	local tabs = new("Frame", { Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	for i, name in { "Crates", "Cosmetics", "World Events" } do
+	for i, name in { "Crates", "World Events" } do
 		button({ Parent = tabs, LayoutOrder = i, Size = UDim2.fromOffset(if name == "World Events" then 140 else 112, 30), BackgroundColor3 = if storeTab == name then C.good else C.cardDark, Text = name, TextScaled = false, TextSize = 17 }, function()
 			storeTab = name
 			rebuildStore()
