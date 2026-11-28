@@ -97,9 +97,14 @@ function Combat.init(root: ScreenGui)
 	refresh()
 	player:GetAttributeChangedSignal("InCombat"):Connect(refresh)
 	-- The warning pulses so it catches the eye.
+	-- (On the visible copy: the label's own TextTransparency is kept at 1 by shadowText.)
+	local face = warning:FindFirstChild("Face") :: TextLabel?
+	local shadow = warning:FindFirstChild("Shadow") :: TextLabel?
 	RunService.Heartbeat:Connect(function()
-		if warning.Visible then
-			warning.TextTransparency = 0.15 + 0.15 * math.sin(os.clock() * 6)
+		if warning.Visible and face and shadow then
+			local a = 0.15 + 0.15 * math.sin(os.clock() * 6)
+			face.TextTransparency = a
+			shadow.TextTransparency = 1 - (1 - a) * 0.6
 		end
 	end)
 
