@@ -76,23 +76,18 @@ local ANIMS: { [string]: { Key } } = {
 	-- right, 90 straight ahead, 150 across to the left. The body twists into it.
 	slash = {
 		{ t = 0 },
-		{ t = 0.08, pose = { RightShoulder = V(28, -15, 90), RightElbow = V(30, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(2, -28, 0), Neck = V(0, 10, 0) } },
-		{ t = 0.15, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(-6, 6, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
-		{ t = 0.22, pose = { RightShoulder = V(-8, 150, 90), RightElbow = V(10, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(-6, 30, 0), Neck = V(-2, -10, 0), RootPos = V(0, -0.06, -0.1) } },
+		{ t = 0.08, pose = { RightShoulder = V(28, -15, 90), RightElbow = V(30, 0, 0), Waist = V(2, -28, 0), Neck = V(0, 10, 0) } },
+		{ t = 0.15, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), Waist = V(-6, 6, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
+		{ t = 0.22, pose = { RightShoulder = V(-8, 150, 90), RightElbow = V(10, 0, 0), Waist = V(-6, 30, 0), Neck = V(-2, -10, 0), RootPos = V(0, -0.06, -0.1) } },
 		{ t = 0.38 },
 	},
 	slashBack = {
 		{ t = 0 },
-		{ t = 0.08, pose = { RightShoulder = V(32, 155, 90), RightElbow = V(40, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(2, 30, 0), Neck = V(0, -10, 0) } },
-		{ t = 0.15, pose = { RightShoulder = V(4, 80, 90), RightElbow = V(4, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(-6, -4, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
-		{ t = 0.22, pose = { RightShoulder = V(-8, 5, 90), RightElbow = V(8, 0, 0), RightWrist = V(-75, 0, 0), Waist = V(-6, -28, 0), Neck = V(-2, 10, 0), RootPos = V(0, -0.06, -0.1) } },
+		{ t = 0.08, pose = { RightShoulder = V(32, 155, 90), RightElbow = V(40, 0, 0), Waist = V(2, 30, 0), Neck = V(0, -10, 0) } },
+		{ t = 0.15, pose = { RightShoulder = V(4, 80, 90), RightElbow = V(4, 0, 0), Waist = V(-6, -4, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
+		{ t = 0.22, pose = { RightShoulder = V(-8, 5, 90), RightElbow = V(8, 0, 0), Waist = V(-6, -28, 0), Neck = V(-2, 10, 0), RootPos = V(0, -0.06, -0.1) } },
 		{ t = 0.38 },
 	},
-	-- TEMP wrist tests
-	wt1 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, 75, 0) } }, { t = 1 } },
-	wt2 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, -75, 0) } }, { t = 1 } },
-	wt3 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, 0, 75) } }, { t = 1 } },
-	wt4 = { { t = 0, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), RightWrist = V(0, 0, -75) } }, { t = 1 } },
 	-- Bow: raise it level, draw the string back to the cheek, loose.
 	shoot = {
 		{ t = 0 },
