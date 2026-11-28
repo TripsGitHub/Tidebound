@@ -186,6 +186,8 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		name.TextColor3 = s.name
 		local tribe, title = plr:GetAttribute("Tribe"), plr:GetAttribute("Title")
 		over.Text = if tribe and title then "[" .. tribe .. "] " .. title elseif tribe then "[" .. tribe .. "]" else (title or "")
+		local tc = plr:GetAttribute("TribeColor")
+		over.TextColor3 = if tribe and typeof(tc) == "Color3" then tc:Lerp(Color3.new(1, 1, 1), 0.25) else rgb(250, 214, 90)
 	end
 	local function refresh()
 		level.Text = tostring(plr:GetAttribute("Level") or 1)
@@ -325,6 +327,7 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		plr:GetAttributeChangedSignal("Nameplate"):Connect(restyle),
 		plr:GetAttributeChangedSignal("Title"):Connect(restyle),
 		plr:GetAttributeChangedSignal("Tribe"):Connect(restyle),
+		plr:GetAttributeChangedSignal("TribeColor"):Connect(restyle),
 		plank:GetPropertyChangedSignal("AbsoluteSize"):Connect(place),
 		humanoid.HealthChanged:Connect(showHealth),
 	}

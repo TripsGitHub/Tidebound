@@ -177,6 +177,7 @@ do
 	Remotes.StoreBuy.OnServerEvent:Connect(Store.onBuy)
 	Remotes.StoreWear.OnServerEvent:Connect(Store.onWear)
 	Store.start()
+	require(script.Parent.Tribes).start()
 end
 Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 1500 then

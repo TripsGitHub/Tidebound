@@ -12,7 +12,15 @@ function Access.canUse(player: Player, model: Instance): boolean
 		return false
 	end
 	local tribe = player:GetAttribute("Tribe")
-	return tribe ~= nil and tribe == model:GetAttribute("OwnerTribe")
+	if tribe == nil then
+		return false
+	end
+	-- The owner's tribe now, if they're on; else the tribe they were in when they built.
+	local ownerPlayer = game:GetService("Players"):GetPlayerByUserId(owner)
+	if ownerPlayer then
+		return tribe == ownerPlayer:GetAttribute("Tribe")
+	end
+	return tribe == model:GetAttribute("OwnerTribe")
 end
 
 -- Builds that can be locked.

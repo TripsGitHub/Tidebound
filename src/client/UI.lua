@@ -1280,7 +1280,143 @@ local function rebuildStore()
 	end
 end
 
-local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant, settings = rebuildSettings, store = rebuildStore }
+-- Tribes (T): start one, invite players, ask to join, leave; the chief can kick or
+-- hand over the chief's role. The server sends every tribe on each change.
+local tribeList: { any } = {}
+local TRIBE_COLORS = {
+	Color3.fromRGB(214, 64, 52), Color3.fromRGB(236, 150, 40), Color3.fromRGB(240, 210, 60), Color3.fromRGB(90, 180, 70),
+	Color3.fromRGB(60, 170, 200), Color3.fromRGB(70, 100, 220), Color3.fromRGB(160, 80, 210), Color3.fromRGB(236, 120, 180),
+}
+local newTribe = { name = "", color = 1 }
+local function rebuildTribe()
+	local list = panelLists.tribe
+	clear(list)
+	local mine = player:GetAttribute("Tribe")
+	local chief = player:GetAttribute("TribeChief") == true
+	local order = 0
+	local function nextOrder()
+		order += 1
+		return order
+	end
+	local function heading(text: string)
+		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 26), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 20 })
+	end
+	local function personRow(name: string, level: number, tag: string?, buttons: { { text: string, color: Color3, onClick: () -> () } })
+		local r = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 40) })
+		label({ Parent = r, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -200, 1, 0), Text = name .. "  (Lv " .. level .. ")" .. (if tag then "  " .. tag else ""), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 17 })
+		for i, b in buttons do
+			button({ Parent = r, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8 - (i - 1) * 90, 0.5, 0), Size = UDim2.fromOffset(84, 28), BackgroundColor3 = b.color, Text = b.text, TextScaled = false, TextSize = 16 }, b.onClick)
+		end
+	end
+	local myTribe
+	for _, t in tribeList do
+		if t.name == mine then
+			myTribe = t
+		end
+	end
+	if myTribe then
+		local head = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 46) })
+		new("Frame", { Parent = head, Position = UDim2.fromOffset(10, 9), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = myTribe.color }, { corner(6), stroke(C.edge, 2) })
+		label({ Parent = head, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -150, 1, 0), Text = myTribe.name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 22 })
+		button({ Parent = head, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(84, 30), BackgroundColor3 = C.bad, Text = "Leave", TextScaled = false, TextSize = 17 }, function()
+			Remotes.TribeAction:FireServer("leave")
+		end)
+		heading("Members (" .. #myTribe.members .. "/8)")
+		for _, m in myTribe.members do
+			local buttons = {}
+			if chief and m.id ~= player.UserId then
+				table.insert(buttons, { text = "Kick", color = C.bad, onClick = function()
+					Remotes.TribeAction:FireServer("kick", m.id)
+				end })
+				table.insert(buttons, { text = "Make chief", color = C.cardDark, onClick = function()
+					Remotes.TribeAction:FireServer("chief", m.id)
+				end })
+			end
+			personRow(m.name, m.level, if m.chief then "Chief" else nil, buttons)
+		end
+		heading("Invite")
+		local any = false
+		for _, p in Players:GetPlayers() do
+			if p ~= player and not p:GetAttribute("Tribe") then
+				any = true
+				personRow(p.DisplayName, p:GetAttribute("Level") or 1, nil, { { text = "Invite", color = C.good, onClick = function()
+					Remotes.TribeAction:FireServer("invite", p.UserId)
+				end } })
+			end
+		end
+		if not any then
+			label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 22), Text = "Everyone here is already in a tribe.", TextColor3 = C.textLight, TextScaled = false, TextSize = 15 })
+		end
+		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 40), Text = "Tribe mates can't hurt each other and can use each other's builds, unless they're locked.", TextWrapped = true, TextColor3 = C.textLight, TextScaled = false, TextSize = 14 })
+		return
+	end
+	-- Not in a tribe: start one, or ask to join one.
+	heading("Start a tribe")
+	local box = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 96) })
+	local input = new("TextBox", { Parent = box, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -120, 0, 32), BackgroundColor3 = C.cardDark, Text = newTribe.name, PlaceholderText = "Tribe name", PlaceholderColor3 = C.textLight, TextColor3 = C.text, FontFace = UIKit.FontFace, TextSize = 18, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left }, { corner(6), stroke(C.rim, 1.5), new("UIPadding", { PaddingLeft = UDim.new(0, 8) }) })
+	input:GetPropertyChangedSignal("Text"):Connect(function()
+		if #input.Text > 18 then
+			input.Text = string.sub(input.Text, 1, 18)
+		end
+		newTribe.name = input.Text
+	end)
+	button({ Parent = box, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(96, 32), BackgroundColor3 = C.good, Text = "Create", TextScaled = false, TextSize = 18 }, function()
+		Remotes.TribeAction:FireServer("create", newTribe.name, newTribe.color)
+	end)
+	local swatches = new("Frame", { Parent = box, Position = UDim2.fromOffset(10, 50), Size = UDim2.new(1, -20, 0, 38), BackgroundTransparency = 1 }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
+	})
+	for i, col in TRIBE_COLORS do
+		local sw = new("TextButton", { Parent = swatches, LayoutOrder = i, Size = UDim2.fromOffset(32, 32), BackgroundColor3 = col, Text = "", AutoButtonColor = true }, { corner(6), stroke(if newTribe.color == i then Color3.new(1, 1, 1) else C.edge, if newTribe.color == i then 3 else 1.5) })
+		sw.MouseButton1Click:Connect(function()
+			newTribe.color = i
+			rebuildTribe()
+		end)
+	end
+	heading("Tribes on this server")
+	if #tribeList == 0 then
+		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 22), Text = "No tribes yet. Start the first!", TextColor3 = C.textLight, TextScaled = false, TextSize = 15 })
+	end
+	for _, t in tribeList do
+		local r = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 42) })
+		new("Frame", { Parent = r, Position = UDim2.fromOffset(10, 9), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = t.color }, { corner(5), stroke(C.edge, 1.5) })
+		label({ Parent = r, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -150, 1, 0), Text = t.name .. "  (" .. #t.members .. "/8)", TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18 })
+		button({ Parent = r, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 28), BackgroundColor3 = if #t.members < 8 then C.good else C.cardDark, Text = "Ask to join", TextScaled = false, TextSize = 15 }, function()
+			Remotes.TribeAction:FireServer("request", t.name)
+		end)
+	end
+end
+
+-- An invite (or, for a chief, someone asking to join): Accept / Decline, top centre.
+local function tribePopup(kind: string, tribeName: string, color: Color3, fromName: string, fromId: number?)
+	local pop = UIKit.panel({ Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 110), Size = UDim2.fromOffset(380, 92), ZIndex = 20 })
+	new("Frame", { Parent = pop, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = color, ZIndex = 21 }, { corner(5), stroke(C.edge, 1.5) })
+	label({ Parent = pop, Position = UDim2.fromOffset(42, 8), Size = UDim2.new(1, -52, 0, 30), Text = if kind == "invite" then fromName .. " invited you to " .. tribeName else fromName .. " wants to join " .. tribeName, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 17, ZIndex = 21 })
+	local function close()
+		pop:Destroy()
+	end
+	button({ Parent = pop, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -6, 1, -10), Size = UDim2.fromOffset(110, 32), BackgroundColor3 = C.good, Text = "Accept", TextScaled = false, TextSize = 18, ZIndex = 21 }, function()
+		if kind == "invite" then
+			Remotes.TribeAction:FireServer("accept", tribeName)
+		else
+			Remotes.TribeAction:FireServer("admit", fromId)
+		end
+		close()
+	end)
+	button({ Parent = pop, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 6, 1, -10), Size = UDim2.fromOffset(110, 32), BackgroundColor3 = C.bad, Text = "Decline", TextScaled = false, TextSize = 18, ZIndex = 21 }, function()
+		if kind == "invite" then
+			Remotes.TribeAction:FireServer("decline", tribeName)
+		end
+		close()
+	end)
+	task.delay(30, function()
+		if pop.Parent then
+			close()
+		end
+	end)
+end
+
+local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant, settings = rebuildSettings, store = rebuildStore, tribe = rebuildTribe }
 for kind in TRADERS do
 	rebuilders[kind] = traderRebuilder(kind)
 end
@@ -1447,16 +1583,19 @@ function UI.init(cb)
 	targetName = UIKit.hudText({ Parent = targetFrame, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18), Text = "", TextScaled = false, TextSize = 16 })
 
 	-- Menu (top left): icon buttons in a row, then the Shells counter
-	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(380, 80), BackgroundTransparency = 1 }, {
+	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(460, 80), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	menuButton(menu, 1, "Inventory", "C", "leather_bag", function()
 		callbacks.onInventory()
 	end)
-	menuButton(menu, 2, "Shop", "B", "icon_shop", function()
+	menuButton(menu, 2, "Tribe", "T", "icon_tribe", function()
+		UI.togglePanel("tribe")
+	end)
+	menuButton(menu, 3, "Shop", "B", "icon_shop", function()
 		UI.togglePanel("store")
 	end)
-	menuButton(menu, 3, "Settings", "P", "icon_settings", function()
+	menuButton(menu, 4, "Settings", "P", "icon_settings", function()
 		UI.togglePanel("settings")
 	end)
 	-- Shells: a turning scallop shell over the count. Gaining some pops the shell,
@@ -1639,6 +1778,22 @@ function UI.init(cb)
 			end
 		end
 	end)
+	makePanel("tribe", "Tribe")
+	panels.tribe.Size = UDim2.fromOffset(460, 480)
+	Remotes.TribeState.OnClientEvent:Connect(function(list)
+		tribeList = list
+		if openPanel == "tribe" then
+			rebuildTribe()
+		end
+	end)
+	Remotes.TribeInvite.OnClientEvent:Connect(tribePopup)
+	for _, attr in { "Tribe", "TribeChief" } do
+		player:GetAttributeChangedSignal(attr):Connect(function()
+			if openPanel == "tribe" then
+				rebuildTribe()
+			end
+		end)
+	end
 	makePanel("store", "Shop")
 	panels.store.Size = UDim2.fromOffset(480, 480)
 	for _, attr in { "Cosmetics", "Trail", "Nameplate" } do

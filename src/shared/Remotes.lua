@@ -20,6 +20,8 @@ local NAMES = {
 	"AdminState", -- (state) admin menu: islands, players, mobs (admins only)
 	"CrateOpened", -- (crateId, { {itemId, amount} }) plays the crate-opening screen
 	"KillFeed", -- (killer, killerLevel?, weaponId?, victim, victimLevel) a line in the kill feed
+	"TribeState", -- ({ {name, color, members = { {id, name, level, chief} } } }) every tribe on the server
+	"TribeInvite", -- (kind "invite" | "request", tribeName, color, fromName, fromId?) a popup to answer
 	-- client -> server
 	"Hit", -- (target)
 	"Equip", -- (itemId or nil) hold a tool/food/placeable
@@ -41,6 +43,7 @@ local NAMES = {
 	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
 	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)
 	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
+	"TribeAction", -- (action, a?, b?) create/invite/accept/decline/request/admit/leave/kick/chief (Tribes.lua)
 }
 
 local folder: Folder
