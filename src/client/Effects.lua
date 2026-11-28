@@ -652,16 +652,19 @@ local function eruption(crater: Vector3, seconds: number)
 			ColorSequenceKeypoint.new(0.12, Color3.fromRGB(96, 86, 84)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 66, 68)),
 		}),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 30), NumberSequenceKeypoint.new(0.35, 90), NumberSequenceKeypoint.new(1, 210) }),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 24), NumberSequenceKeypoint.new(0.3, 60), NumberSequenceKeypoint.new(1, 140) }),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.08, 0.25), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) }),
 		Lifetime = NumberRange.new(14, 20),
-		Speed = NumberRange.new(110, 140),
+		-- A wide spread of speeds against the drag: each puff stops at its own height, so
+		-- they stack into a tall column instead of bunching into one ball, and the wind
+		-- leans the top over.
+		Speed = NumberRange.new(30, 150),
 		Drag = 0.2,
-		SpreadAngle = Vector2.new(9, 9),
-		Acceleration = Vector3.new(4, 0, 2),
+		SpreadAngle = Vector2.new(7, 7),
+		Acceleration = Vector3.new(7, 1, 3),
 		Rotation = NumberRange.new(0, 360),
 		RotSpeed = NumberRange.new(-12, 12),
-		Rate = 40,
+		Rate = 60,
 	})
 	-- The glow at the bottom of the column, where the lava lights the smoke up.
 	local glow = emitter(vent, {
