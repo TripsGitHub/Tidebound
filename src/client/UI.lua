@@ -251,23 +251,39 @@ local function turning(fx: Instance, period: number, dir: number?): Frame
 	spinForever(f, period, dir)
 	return f
 end
--- Cut-glass facets: spokes from the middle plus a ring of short edges, in a layer
--- that turns slowly.
+-- A line between two points (slot scale).
+local function edge(parent: Instance, x1: number, y1: number, x2: number, y2: number, thick: number, colour: Color3, alpha: number): Frame
+	local dx, dy = x2 - x1, y2 - y1
+	return line(parent, (x1 + x2) / 2, (y1 + y2) / 2, math.sqrt(dx * dx + dy * dy), thick, math.deg(math.atan2(dy, dx)), colour, alpha)
+end
+-- A cut gem seen from above, like a brilliant: an eight-sided girdle, a square table
+-- in the middle and the facet lines between them. It turns slowly.
 local function facets(fx: Instance, colour: Color3, period: number)
 	local layer = turning(fx, period)
-	for k = 0, 5 do
-		line(layer, 0.5, 0.5, 0.78, 1, k * 30, colour, 0.3)
+	local function at(r: number, deg: number): (number, number)
+		return 0.5 + math.cos(math.rad(deg)) * r, 0.5 + math.sin(math.rad(deg)) * r
 	end
-	for k = 0, 5 do
-		local a = math.rad(k * 60 + 30)
-		line(layer, 0.5 + math.cos(a) * 0.27, 0.5 + math.sin(a) * 0.27, 0.27, 2, k * 60 + 120, colour, 0.15)
+	local R, T = 0.4, 0.19
+	for k = 0, 7 do
+		local x1, y1 = at(R, k * 45 + 22.5)
+		local x2, y2 = at(R, k * 45 + 67.5)
+		edge(layer, x1, y1, x2, y2, 2, colour, 0.35)
+	end
+	for k = 0, 3 do
+		local tx, ty = at(T, k * 90 + 45)
+		local nx, ny = at(T, k * 90 + 135)
+		edge(layer, tx, ty, nx, ny, 2, colour, 0.3)
+		for _, off in { -22.5, 22.5 } do
+			local ox, oy = at(R, k * 90 + 45 + off)
+			edge(layer, tx, ty, ox, oy, 1, colour, 0.55)
+		end
 	end
 	return layer
 end
 -- Hairline cracks, for things that look like they'd shatter.
 local function cracks(fx: Instance, colour: Color3)
-	for _, c in { { 0.3, 0.36, 0.22, 35 }, { 0.38, 0.28, 0.14, -50 }, { 0.68, 0.66, 0.24, -30 }, { 0.62, 0.76, 0.12, 60 } } do
-		line(fx, c[1], c[2], c[3], 1, c[4], colour, 0.25)
+	for _, c in { { 0.26, 0.4, 0.14, 35 }, { 0.3, 0.33, 0.08, -50 }, { 0.74, 0.64, 0.12, -30 } } do
+		line(fx, c[1], c[2], c[3], 1, c[4], colour, 0.45)
 	end
 end
 
