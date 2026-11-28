@@ -29,8 +29,10 @@ local function nameText(name: string, level: number?): string
 	return if level then name .. "(" .. level .. ")" else name
 end
 
+local feedCount = 0
 local function addFeedLine(killer: string?, killerLevel: number?, weapon: string?, victim: string, victimLevel: number?)
-	local row = new("Frame", { Parent = feed, Size = UDim2.fromOffset(16, 26), BackgroundColor3 = Color3.fromRGB(20, 14, 10), BackgroundTransparency = 0.45, LayoutOrder = -os.clock() * 100 }, {
+	feedCount += 1
+	local row = new("Frame", { Parent = feed, Size = UDim2.fromOffset(16, 26), BackgroundColor3 = Color3.fromRGB(20, 14, 10), BackgroundTransparency = 0.45, LayoutOrder = -feedCount }, {
 		UIKit.corner(6),
 		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
