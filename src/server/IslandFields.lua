@@ -387,7 +387,7 @@ local function eiLanding(x, z)
 	return smooth((0.55 - abs(a)) / 0.3) * smooth((hypot(x, z) - 60) / 10)
 end
 EI.landing = eiLanding
-local STREAMS = { { pi, 0.25 }, { -pi / 2, 0.2 } } -- north, west
+local STREAMS = { { pi, 0.25 }, { -pi / 2, 0.2 }, { 1.0, 0.2 }, { -2.3, 0.22 } } -- north, west, south-east, north-west
 local function eiStream(x, z)
 	local best = 0
 	local a, d = atan2(x, z), hypot(x, z)
@@ -469,7 +469,17 @@ function EI.material(x, z, h, slope)
 		end
 		return if n < -0.35 then M.Basalt else M.Ground
 	end
-	if slope > 0.8 + g * 0.15 then
+	-- The cone: dark basalt gullies between paler slate ridges (the same ridges the
+	-- height field cuts), and a rim still glowing in places.
+	if d < 32 and noise(x * 1.4 + 11, z * 1.4) > 0.55 then
+		return M.CrackedLava
+	end
+	local a = atan2(z, x)
+	local ridge = sin(a * 9 + noise(x * 0.7, z * 0.7) * 2.6) * 0.5 + 0.5
+	if d < 100 and ridge > 0.6 + g * 0.1 then
+		return M.Slate
+	end
+	if slope > 1.1 + g * 0.15 then
 		return M.Slate
 	end
 	return M.Basalt
