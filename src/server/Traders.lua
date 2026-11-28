@@ -81,7 +81,8 @@ local function moveTo(phase: number)
 	workspace:SetAttribute("MerchantStock", table.concat(ids, ","))
 	workspace:SetAttribute("MerchantUntil", nextPhase)
 	workspace:SetAttribute("MerchantAt", spot.cf.Position)
-	Remotes.Notify:FireAllClients("The wandering merchant has set up on " .. spot.place .. " until " .. nextPhase, "good")
+	-- Every sighting goes in the chat and gets a big banner (client: WorldEvent "merchant").
+	Remotes.WorldEvent:FireAllClients("The wandering merchant has set up on " .. spot.place .. " until " .. nextPhase, "merchant")
 end
 
 -- spots: where the merchant can stand. model: the merchant and their stall, built

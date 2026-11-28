@@ -311,15 +311,29 @@ local EVENT_STYLE = {
 	boss = { "#FF4D5E", "Boss", "#FFC9CE" },
 	lair = { "#E8B04A", "Lair", "#FFE9BF" },
 	world = { "#F6C848", "World", "#FFFFFF" },
+	merchant = { "#FFC83C", "Merchant", "#FFF1C4" },
 }
-Remotes.WorldEvent.OnClientEvent:Connect(function(text: string, kind: string?)
+local function chatLog(text: string, kind: string?)
 	local TextChatService = game:GetService("TextChatService")
-	local channels = TextChatService:FindFirstChild("TextChannels")
-	local general = channels and channels:FindFirstChild("RBXGeneral") :: TextChannel?
+	local channels = TextChatService:WaitForChild("TextChannels", 30)
+	local general = channels and channels:WaitForChild("RBXGeneral", 30) :: TextChannel?
 	if general then
 		local style = EVENT_STYLE[kind or "world"] or EVENT_STYLE.world
 		local safe = string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
 		general:DisplaySystemMessage(string.format('<font color="%s"><b>[%s]</b></font> <font color="%s">%s</font>', style[1], style[2], style[3], safe))
+	end
+end
+Remotes.WorldEvent.OnClientEvent:Connect(function(text: string, kind: string?)
+	if kind == "merchant" then
+		UI.merchantBanner(text)
+	end
+	task.spawn(chatLog, text, kind)
+end)
+-- Joining while the merchant is already set up: log where they are too.
+task.spawn(function()
+	local place = workspace:GetAttribute("MerchantPlace")
+	if place then
+		chatLog("The wandering merchant is on " .. place .. " until " .. (workspace:GetAttribute("MerchantUntil") or "later"), "merchant")
 	end
 end)
 Remotes.PickedUp.OnClientEvent:Connect(function(itemId, amount)

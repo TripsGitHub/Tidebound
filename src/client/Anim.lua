@@ -69,13 +69,24 @@ local ANIMS: { [string]: { Key } } = {
 		{ t = 0.24, pose = { RightShoulder = V(22, 0, 6), RightElbow = V(12, 0, 0), Waist = V(-6, 5, 0), Neck = V(-3, 0, 0) } },
 		{ t = 0.4 },
 	},
-	-- Weapon strike (clubs and swords): a quick hitch back and a snap forward and
-	-- down, with a little twist of the body. Short and punchy, about 0.3s.
+	-- Weapon strikes (clubs and swords) come as a two-hit combo: the first swing
+	-- sweeps from your right across to your left, the next one comes back from the
+	-- left to the right (Effects.swing alternates them). The arm is held out level
+	-- (Shoulder z 90) and the sweep is the Shoulder y angle: 0 points out to the
+	-- right, 90 straight ahead, 150 across to the left. The body twists into it.
 	slash = {
 		{ t = 0 },
-		{ t = 0.07, pose = { RightShoulder = V(118, 0, -12), RightElbow = V(22, 0, 0), Waist = V(2, -12, 0) } },
-		{ t = 0.14, pose = { RightShoulder = V(38, 0, 8), RightElbow = V(0, 0, 0), Waist = V(-6, 12, 0), RootPos = V(0, -0.05, -0.12) } },
-		{ t = 0.3 },
+		{ t = 0.08, pose = { RightShoulder = V(28, -15, 90), RightElbow = V(30, 0, 0), RightWrist = V(0, 0, 0), Waist = V(2, -28, 0), Neck = V(0, 10, 0) } },
+		{ t = 0.15, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), Waist = V(-6, 6, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
+		{ t = 0.22, pose = { RightShoulder = V(-8, 150, 90), RightElbow = V(10, 0, 0), Waist = V(-6, 30, 0), Neck = V(-2, -10, 0), RootPos = V(0, -0.06, -0.1) } },
+		{ t = 0.38 },
+	},
+	slashBack = {
+		{ t = 0 },
+		{ t = 0.08, pose = { RightShoulder = V(32, 155, 90), RightElbow = V(40, 0, 0), Waist = V(2, 30, 0), Neck = V(0, -10, 0) } },
+		{ t = 0.15, pose = { RightShoulder = V(4, 80, 90), RightElbow = V(4, 0, 0), Waist = V(-6, -4, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
+		{ t = 0.22, pose = { RightShoulder = V(-8, 5, 90), RightElbow = V(8, 0, 0), Waist = V(-6, -28, 0), Neck = V(-2, 10, 0), RootPos = V(0, -0.06, -0.1) } },
+		{ t = 0.38 },
 	},
 	-- Bow: raise it level, draw the string back to the cheek, loose.
 	shoot = {

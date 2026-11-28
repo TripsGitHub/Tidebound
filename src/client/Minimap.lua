@@ -229,6 +229,30 @@ local function drawPlaces(places: StringValue)
 	end
 end
 
+-- The wandering merchant: a gold pin with their name wherever they've set up,
+-- moved each time they pack up and go.
+local function drawMerchant()
+	local pin = new("Frame", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = rgb(250, 200, 60), BorderSizePixel = 0, Visible = false, ZIndex = 5 }, {
+		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		new("UIStroke", { Color = rgb(70, 44, 16), Thickness = 2 }),
+	})
+	local tag = new("TextLabel", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = "Merchant", TextSize = 12, TextColor3 = rgb(255, 214, 90), TextStrokeTransparency = 0.2, Visible = false, ZIndex = 5 })
+	table.insert(pinned, new("UIScale", { Parent = pin, Scale = 1 / zoom }))
+	table.insert(pinned, new("UIScale", { Parent = tag, Scale = 1 / zoom }))
+	local function place()
+		local at = workspace:GetAttribute("MerchantAt")
+		pin.Visible = typeof(at) == "Vector3"
+		tag.Visible = pin.Visible
+		if typeof(at) == "Vector3" then
+			local p = surfacePixel(at.X, at.Z)
+			pin.Position = UDim2.fromOffset(p.X, p.Y)
+			tag.Position = UDim2.fromOffset(p.X, p.Y + 7)
+		end
+	end
+	workspace:GetAttributeChangedSignal("MerchantAt"):Connect(place)
+	place()
+end
+
 local function loadCaves(data: Folder)
 	for _, v in data:GetChildren() do
 		if string.sub(v.Name, 1, 5) == "Caves" and v:IsA("StringValue") then
@@ -562,6 +586,7 @@ function Minimap.init(parent: ScreenGui)
 		end
 		drawLand(data)
 		drawPlaces(data:WaitForChild("Places") :: StringValue)
+		drawMerchant()
 		loadCaves(data)
 	end)
 

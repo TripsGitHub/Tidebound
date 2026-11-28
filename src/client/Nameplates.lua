@@ -145,13 +145,13 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		end
 	end
 
-	-- Health, like Island Tribes: a red line along the top edge of the plank,
-	-- always there, that shrinks as the player is hurt.
-	local hpBack = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -44), Size = UDim2.fromOffset(120, 5), Rotation = -1.5, BackgroundColor3 = rgb(60, 14, 12), BorderSizePixel = 0, Visible = not npc, ZIndex = 6 }, {
+	-- Health: a thin line along the top edge of the plank, always there, that
+	-- shrinks as the player is hurt. Same neutral grey-brown as the stats bar.
+	local hpBack = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -44), Size = UDim2.fromOffset(120, 5), Rotation = -1.5, BackgroundColor3 = UIKit.Colors.barBack, BorderSizePixel = 0, Visible = not npc, ZIndex = 6 }, {
 		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		new("UIStroke", { Color = rgb(30, 8, 6), Thickness = 1.5 }),
+		new("UIStroke", { Color = rgb(28, 22, 16), Thickness = 1.5 }),
 	})
-	local hpFill = new("Frame", { Parent = hpBack, Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(236, 50, 42), BorderSizePixel = 0, ZIndex = 7 }, {
+	local hpFill = new("Frame", { Parent = hpBack, Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Colors.health:Lerp(Color3.new(1, 1, 1), 0.15), BorderSizePixel = 0, ZIndex = 7 }, {
 		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
 	})
 	local function showHealth()

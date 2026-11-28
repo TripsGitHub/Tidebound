@@ -713,6 +713,48 @@ function UI.notify(text: string, style: string?, iconItem: string?)
 	end)
 end
 
+-- The wandering merchant has moved: a big gold-edged banner near the top of the
+-- screen with a crate icon that slides down, glows for a few seconds and goes.
+local merchantBox: Frame? = nil
+function UI.merchantBanner(text: string)
+	if merchantBox then
+		merchantBox:Destroy()
+	end
+	local box = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(0, 74), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.wood, BackgroundTransparency = 0.02, ZIndex = 40 }, {
+		new("UICorner", { CornerRadius = UDim.new(0, 10) }),
+		new("UIStroke", { Color = C.gold, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }),
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10) }),
+	})
+	merchantBox = box
+	local iconHolder = new("Frame", { Parent = box, LayoutOrder = 1, Size = UDim2.fromOffset(58, 58), BackgroundColor3 = C.panelDark, ZIndex = 41 }, { new("UICorner", { CornerRadius = UDim.new(0, 8) }) })
+	Icons.make("rare_crate", iconHolder, UDim2.fromScale(0.9, 0.9))
+	local words = new("Frame", { Parent = box, LayoutOrder = 2, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 41 }, {
+		new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2) }),
+	})
+	label({ Parent = words, LayoutOrder = 1, Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Text = "WANDERING MERCHANT", TextScaled = false, TextSize = 18, TextColor3 = C.gold, ZIndex = 42 })
+	label({ Parent = words, LayoutOrder = 2, Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, Text = (string.gsub(text, "^The wandering merchant ", "")), TextScaled = false, TextSize = 24, ZIndex = 42 })
+	local scale = new("UIScale", { Parent = box, Scale = 0.6 })
+	box.Position = UDim2.new(0.5, 0, 0, 60)
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(box, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 120) }):Play()
+	local rim = box:FindFirstChildOfClass("UIStroke") :: UIStroke
+	TweenService:Create(rim, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Color = Color3.fromRGB(255, 244, 190) }):Play()
+	task.delay(7, function()
+		if box.Parent then
+			TweenService:Create(scale, TweenInfo.new(0.25), { Scale = 0.7 }):Play()
+			for _, d in box:GetDescendants() do
+				if d:IsA("TextLabel") then
+					TweenService:Create(d, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+				end
+			end
+			TweenService:Create(box, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+			task.wait(0.3)
+			box:Destroy()
+		end
+	end)
+end
+
 -- "Level up!" notice: a green header with a tan row for each item that just
 -- unlocked. Sits left of centre so it doesn't cover what you're hitting.
 local levelUpBox: Frame? = nil

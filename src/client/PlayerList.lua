@@ -23,7 +23,10 @@ local watching: { [Player]: { RBXScriptConnection } } = {}
 local function hideCore()
 	-- SetCoreGuiEnabled can fail if the core scripts haven't loaded yet: retry.
 	for _ = 1, 20 do
+		-- Roblox's own red health bar (top right when hurt) goes too: ours is in the
+		-- stats panel and on the nameplate.
 		if pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false) then
+			pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.Health, false)
 			return
 		end
 		task.wait(0.5)

@@ -13,7 +13,6 @@ local TweenService = game:GetService("TweenService")
 local Anim = require(script.Parent.Anim)
 
 local Effects = {}
-local trail: (Model, Model, string) -> ()
 
 function Effects.sound(name: string, at: Instance?)
 	local id = Config.Sounds[name]
@@ -35,71 +34,8 @@ end
 
 -- Swing --------------------------------------------------------------------------
 
--- A short, faint white streak behind the tip of the held item, only during the
--- strike itself, gone almost at once.
-local TRAIL = {
-	slash = { color = Color3.fromRGB(255, 255, 255), from = 0.07, to = 0.14, alpha = 0.45 },
-	swing = { color = Color3.fromRGB(255, 255, 255), from = 0.1, to = 0.17, alpha = 0.6 },
-}
-local trails: { [Model]: Trail } = setmetatable({}, { __mode = "k" }) :: any
-
-trail = function(character: Model, held: Model, style: string)
-	local spec = TRAIL[style]
-	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-	if not spec or not hand or not hand:IsA("BasePart") then
-		return
-	end
-	local t = trails[held]
-	if not t or not t.Parent then
-		-- Grip is at the bottom of the fist; the tip is the far end of the item.
-		local grip = Vector3.new(0, -hand.Size.Y / 2 + 0.1, 0)
-		local cf, size = held:GetBoundingBox()
-		local centre = hand.CFrame:PointToObjectSpace(cf.Position)
-		local dir = centre - grip
-		if dir.Magnitude < 0.1 then
-			dir = Vector3.new(0, 0, -1) * size.Magnitude / 2
-		end
-		local a0 = Instance.new("Attachment")
-		a0.Name = "TrailBase"
-		a0.Position = grip + dir * 0.9
-		a0.Parent = hand
-		local a1 = Instance.new("Attachment")
-		a1.Name = "TrailTip"
-		a1.Position = grip + dir * 2
-		a1.Parent = hand
-		t = Instance.new("Trail")
-		t.Attachment0 = a0
-		t.Attachment1 = a1
-		t.FaceCamera = false
-		t.LightEmission = 0.3
-		t.Lifetime = 0.08
-		t.MinLength = 0.05
-		t.Enabled = false
-		t.Parent = hand
-		trails[held] = t
-		held.Destroying:Connect(function()
-			a0:Destroy()
-			a1:Destroy()
-			t:Destroy()
-		end)
-	end
-	-- A Shop trail colours the streak, a little stronger so the colour shows.
-	local owner = game:GetService("Players"):GetPlayerFromCharacter(character)
-	local cosmetic = owner and owner:GetAttribute("Trail") and require(ReplicatedStorage:WaitForChild("Shared").Store).find(owner:GetAttribute("Trail"))
-	local color = if cosmetic and cosmetic.color then cosmetic.color else spec.color
-	local alpha = if cosmetic then spec.alpha * 0.6 else spec.alpha
-	t.LightEmission = if cosmetic then 0.8 else 0.3
-	t.Color = ColorSequence.new(color)
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, alpha), NumberSequenceKeypoint.new(1, 1) })
-	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
-	task.delay(spec.from, function()
-		t.Enabled = true
-		task.wait(spec.to - spec.from)
-		t.Enabled = false
-	end)
-end
-
 local loadedTracks: { [Humanoid]: AnimationTrack } = {}
+local combo: { [Model]: { at: number, back: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
 function Effects.swing(character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -120,15 +56,21 @@ function Effects.swing(character: Model)
 			return
 		end
 	end
-	-- Built-in animation (see Anim.lua): weapons slash sideways, everything else
-	-- chops overhead. Both leave a short trail behind the tip of what you hold.
+	-- Built-in animation (see Anim.lua): everything that isn't a weapon chops
+	-- overhead. Weapons sweep sideways as a combo: right-to-left, then the next hit
+	-- comes back left-to-right, and so on while you keep swinging (a pause of more
+	-- than a second starts again from the first swing).
 	local held = character:FindFirstChild("HeldItem")
 	local itemId = held and held:GetAttribute("ItemId")
-	local style = if itemId and Items[itemId] and Items[itemId].swing == "slash" then "slash" else "swing"
-	Anim.play(character, style)
-	if held and held:IsA("Model") then
-		trail(character, held, style)
+	local style = "swing"
+	if itemId and Items[itemId] and Items[itemId].swing == "slash" then
+		local now = os.clock()
+		local last = combo[character]
+		local back = last ~= nil and now - last.at < 1.2 and not last.back
+		combo[character] = { at = now, back = back }
+		style = if back then "slashBack" else "slash"
 	end
+	Anim.play(character, style)
 end
 
 -- Hits ---------------------------------------------------------------------------

@@ -2696,6 +2696,29 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		local glow = Instance.new("PointLight")
 		glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(150, 230, 255), 16, 1.4
 		glow.Parent = merchant:FindFirstChildWhichIsA("Part", true)
+		-- A tall gold light pillar over the stall so you can spot the merchant from
+		-- across the sea; it moves with the stall.
+		do
+			local base = merchant.PrimaryPart :: BasePart
+			local a0 = Instance.new("Attachment")
+			a0.Name = "BeaconBottom"
+			a0.Position = Vector3.new(0, 8, -2.5)
+			a0.Parent = base
+			local a1 = Instance.new("Attachment")
+			a1.Name = "BeaconTop"
+			a1.Position = Vector3.new(0, 140, -2.5)
+			a1.Parent = base
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = a0, a1
+			beam.Color = ColorSequence.new(Color3.fromRGB(255, 214, 90))
+			beam.LightEmission = 1
+			beam.LightInfluence = 0
+			beam.FaceCamera = true
+			beam.Width0, beam.Width1 = 2.5, 1.2
+			beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+			beam.Segments = 2
+			beam.Parent = base
+		end
 		merchant.Parent = workspace
 		local npc = npcAvatar(o * CFrame.new(0, 0, -2.6), "Wandering Merchant", 100, { shirt = cloth, pants = Color3.fromRGB(60, 44, 36), skin = Color3.fromRGB(196, 150, 110) })
 		if npc then
