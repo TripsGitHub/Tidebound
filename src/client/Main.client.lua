@@ -122,6 +122,7 @@ require(script.Parent.Settings).start()
 require(script.Parent.Mobile).start(UI.root :: ScreenGui)
 require(script.Parent.HudToggle).init(UI.root :: ScreenGui)
 require(script.Parent.CameraTurn).start()
+require(script.Parent.Culling).start()
 require(script.Parent.Guide).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 
