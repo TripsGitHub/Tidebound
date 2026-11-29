@@ -540,6 +540,25 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 			end
 		end
 	end
+	-- The model's pivot must never be a part that moves: a mesh animal's biggest part
+	-- (its primary) can be a leg or a claw, and swinging it dragged the whole pivot
+	-- along with it, so the body and limbs drifted apart. A still, invisible root part
+	-- holds the pivot instead.
+	do
+		local pivotCf = model:GetPivot()
+		local anchor = Instance.new("Part")
+		anchor.Name = "PivotRoot"
+		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+		anchor.Transparency = 1
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.CastShadow = false
+		anchor.CFrame = pivotCf
+		anchor.Parent = model
+		model.PrimaryPart = anchor
+	end
 	model.Name = kind
 	model:SetAttribute("AnimalType", kind)
 	model:SetAttribute("HP", def.hp)
@@ -587,7 +606,7 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 			if kind then
 				local rest = pivot:ToObjectSpace(p.CFrame)
 				table.insert(limbs, { part = p, rest = rest, kind = kind, side = if rest.Position.X >= 0 then 1 else -1, front = rest.Position.Z < 0 })
-			elseif def.boss and p.Name ~= "HumanoidRootPart" then
+			elseif def.boss and p.Name ~= "HumanoidRootPart" and p.Name ~= "PivotRoot" then
 				-- A boss's trunk moves too: it leans, crouches and breathes (see bodyPose).
 				local rest = pivot:ToObjectSpace(p.CFrame)
 				table.insert(limbs, { part = p, rest = rest, kind = "body", side = if rest.Position.X >= 0 then 1 else -1, front = rest.Position.Z < 0 })
