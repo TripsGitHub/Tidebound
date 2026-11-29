@@ -92,19 +92,28 @@ local function phaseAt(clock: number): number
 	return #PHASES
 end
 
-local function pickKind(): Kind
+-- A weighted pick among the kinds not already out, so the same trader never
+-- stands in two places at once.
+local function pickKind(taken: { [string]: boolean }): Kind?
 	local total = 0
 	for _, k in KINDS do
-		total += k.weight
+		if not taken[k.id] then
+			total += k.weight
+		end
+	end
+	if total <= 0 then
+		return nil
 	end
 	local r = rng:NextNumber() * total
 	for _, k in KINDS do
-		r -= k.weight
-		if r <= 0 then
-			return k
+		if not taken[k.id] then
+			r -= k.weight
+			if r <= 0 then
+				return k
+			end
 		end
 	end
-	return KINDS[1]
+	return nil
 end
 
 local function pickOffers(pool: { Offer }): { Offer }
@@ -133,6 +142,11 @@ local function relocate(phase: number)
 		model:Destroy()
 	end
 	table.clear(live)
+	-- Anything left over in the folder from an earlier round goes too.
+	local folder = workspace:FindFirstChild("Wanderers")
+	if folder then
+		folder:ClearAllChildren()
+	end
 	if not build or #stops == 0 then
 		return
 	end
@@ -143,8 +157,13 @@ local function relocate(phase: number)
 	end
 	local untilPhase = PHASES[phase % #PHASES + 1].name
 	local rarest: Live? = nil
+	local taken: { [string]: boolean } = {}
 	for i = 1, math.min(COUNT, #order) do
-		local kind = pickKind()
+		local kind = pickKind(taken)
+		if not kind then
+			break
+		end
+		taken[kind.id] = true
 		local stop = order[i]
 		local model = build(stop, kind)
 		if model then

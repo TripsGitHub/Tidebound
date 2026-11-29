@@ -9,6 +9,7 @@ local Items = require(Shared.Items)
 local Nodes = require(Shared.Nodes)
 local Remotes = require(Shared.Remotes)
 local Tiers = require(Shared.Tiers)
+local Reach = require(Shared.Reach)
 local TIER_RANK = {}
 for i, t in Tiers.list do
 	TIER_RANK[t.id] = i
@@ -336,22 +337,18 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 	end
 	nextSwing[player] = now + item.cooldown * 0.9 -- a little slack for lag
 
-	-- Reach: distance to the closest point of the target's box.
-	local cf, size = model:GetBoundingBox()
-	local offset = cf:PointToObjectSpace(root.Position)
-	local half = size / 2
-	local closest = Vector3.new(math.clamp(offset.X, -half.X, half.X), math.clamp(offset.Y, -half.Y, half.Y), math.clamp(offset.Z, -half.Z, half.Z))
-	if (offset - closest).Magnitude > Config.HitRange then
-		return
-	end
-	-- Another player: within a sword's reach and in front of you (a little slack for lag).
-	if kind == "player" then
-		local to = model:GetPivot().Position - root.Position
-		to = Vector3.new(to.X, 0, to.Z)
-		local ahead = if to.Magnitude > 0.5 then root.CFrame.LookVector:Dot(to.Unit) else 1
-		if (offset - closest).Magnitude > Config.PvpRange + 1.5 or ahead < 0.05 then
+	-- Reach: close to the target's nearest solid part and facing it (Shared/Reach),
+	-- with a little slack for lag. Structures only need to be near.
+	if kind == "structure" then
+		local cf, size = model:GetBoundingBox()
+		local offset = cf:PointToObjectSpace(root.Position)
+		local half = size / 2
+		local closest = Vector3.new(math.clamp(offset.X, -half.X, half.X), math.clamp(offset.Y, -half.Y, half.Y), math.clamp(offset.Z, -half.Z, half.Z))
+		if (offset - closest).Magnitude > Config.HitRange + 3 then
 			return
 		end
+	elseif not Reach.ok(root, model, kind, 1.5) then
+		return
 	end
 
 	Remotes.Swing:FireAllClients(character)

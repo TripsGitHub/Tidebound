@@ -13,6 +13,7 @@ local Favourites = {}
 local pinned: { [number]: string } = {} -- slots you chose (saved)
 local auto: { [number]: string } = {} -- slots things fell into (this session)
 local dismissed: { [string]: boolean } = {} -- dragged off the bar: don't auto-add again
+local cleared: { [number]: boolean } = {} -- slots you emptied: they stay empty until you fill them
 local changed = Instance.new("BindableEvent")
 Favourites.Changed = changed.Event
 
@@ -68,7 +69,12 @@ function Favourites.place(id: string, i: number)
 		auto[a] = nil
 	end
 	pinned[i], auto[i] = id, nil
+	cleared[i] = nil
 	dismissed[id] = nil
+	if not there and from and from ~= i then
+		-- Moved into an empty slot: the slot it left stays empty.
+		cleared[from] = true
+	end
 	if there and there ~= id then
 		if from then
 			pinned[from] = there
@@ -76,7 +82,7 @@ function Favourites.place(id: string, i: number)
 			-- Dropped from the bag onto a full slot: what was there moves to the
 			-- first free slot instead of falling off the bar.
 			for k = 1, MAX do
-				if not pinned[k] and not auto[k] then
+				if not pinned[k] and not auto[k] and not cleared[k] then
 					auto[k] = there
 					break
 				end
@@ -102,6 +108,7 @@ function Favourites.toggle(id: string)
 			for i = 1, MAX do
 				if not pinned[i] and not auto[i] then
 					pinned[i] = id
+					cleared[i] = nil
 					break
 				end
 			end
@@ -116,10 +123,12 @@ function Favourites.remove(id: string)
 	local p = slotIn(pinned, id)
 	if p then
 		pinned[p] = nil
+		cleared[p] = true
 	end
 	local a = slotIn(auto, id)
 	if a then
 		auto[a] = nil
+		cleared[a] = true
 	end
 	dismissed[id] = true
 	save()
@@ -138,7 +147,7 @@ function Favourites.layout(size: number, have: (string) -> boolean, candidates: 
 	for _, id in candidates do
 		if not Favourites.slotOf(id) and not dismissed[id] then
 			for i = 1, size do
-				if not pinned[i] and not auto[i] then
+				if not pinned[i] and not auto[i] and not cleared[i] then
 					auto[i] = id
 					break
 				end

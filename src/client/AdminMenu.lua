@@ -146,7 +146,7 @@ end
 
 -- Places: boss gates and lairs, the Maw, cave mouths and seals, landmarks, camps,
 -- grottos and secret rooms.
-local GROUP_ORDER = { "Boss gates", "Boss lairs", "Caves", "Landmarks", "Camps", "Grottos", "Cave mouths", "Secret rooms" }
+local GROUP_ORDER = { "NPCs", "Boss gates", "Boss lairs", "Caves", "Landmarks", "Camps", "Grottos", "Cave mouths", "Secret rooms" }
 local function buildPlaces(page: Frame)
 	local list = scroller(page)
 	refreshers.Places = function()

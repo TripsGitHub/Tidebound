@@ -4,16 +4,17 @@ local Config = {}
 -- Survival (hunger is the only survival stat for now)
 Config.MaxHunger = 100
 Config.HungerDrainPerSecond = 1 / 8 -- full to empty in about 13 minutes
-Config.StarveDamagePerSecond = 2
+Config.StarveDamagePerSecond = 0.4 -- percent of max health a second: an empty bar takes about 4 minutes to kill you
+Config.StarveGrace = 20 -- seconds of empty hunger before it starts to hurt
 Config.FoodHealScale = 1.5 -- food heals this much more than its listed heal (no passive regen)
 
 -- Carrying
 Config.BaseBagSize = 60 -- how many items you can carry with no bag equipped
 
 -- Reach
-Config.HitRange = 11 -- how far (studs) you can hit things from
-Config.PvpRange = 7 -- how close another player has to be to hit them (a sword's reach)
-Config.AimDot = 0.35 -- players must be roughly in front of you to hit them (about 70 degrees either side)
+Config.HitRange = 4.5 -- how far (studs) from the nearest solid part of a tree, rock or animal you can hit it
+Config.PvpRange = 4 -- how close (studs, to their body) another player has to be to hit them
+Config.AimDot = 0.45 -- what you hit has to be in front of you (about 60 degrees either side), trees and rocks too
 Config.HeldScale = 1.3 -- tools in your hand are drawn this much bigger
 Config.PickupRange = 18 -- how far you can pick up dropped items from
 Config.BuildRange = 36 -- how far away you can place a structure

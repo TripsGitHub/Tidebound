@@ -70,7 +70,7 @@ end
 
 local ROW_H = 58
 
-local function groupFor(prompt: ProximityPrompt, gui: ScreenGui): Group
+local function groupFor(prompt: ProximityPrompt, gui: Instance): Group
 	local key = groupKey(prompt) :: Instance
 	local g = groups[key]
 	if g and g.board.Parent then
@@ -84,6 +84,8 @@ local function groupFor(prompt: ProximityPrompt, gui: ScreenGui): Group
 		StudsOffset = Vector3.new(0, 1.5, 0),
 		LightInfluence = 0,
 		ResetOnSpawn = false,
+		Active = true, -- a billboard only passes clicks and taps to its buttons when Active
+		ClipsDescendants = false,
 		Adornee = prompt.Parent,
 		Parent = gui,
 	})
@@ -95,7 +97,7 @@ local function groupFor(prompt: ProximityPrompt, gui: ScreenGui): Group
 	return g
 end
 
-local function build(prompt: ProximityPrompt, gui: ScreenGui)
+local function build(prompt: ProximityPrompt, gui: Instance)
 	local group = groupFor(prompt, gui)
 	group.count += 1
 	group.board.Size = UDim2.fromOffset(320, group.count * (ROW_H + 2))
@@ -177,15 +179,39 @@ local function build(prompt: ProximityPrompt, gui: ScreenGui)
 		panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh),
 	}
 
-	-- Clicking or tapping the panel triggers it too.
+	-- Clicking or tapping the panel works just like pressing its key: a tap fires it,
+	-- and holding the mouse or finger on a hold prompt fills it.
+	local holding = false
+	local function press()
+		if holding or not prompt.Enabled then
+			return
+		end
+		holding = true
+		prompt:InputHoldBegin()
+		if prompt.HoldDuration <= 0 then
+			task.defer(function()
+				if holding then
+					holding = false
+					prompt:InputHoldEnd()
+				end
+			end)
+		end
+	end
+	local function release()
+		if holding then
+			holding = false
+			prompt:InputHoldEnd()
+		end
+	end
+	conns[#conns + 1] = panel.MouseButton1Down:Connect(press)
 	conns[#conns + 1] = panel.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			prompt:InputHoldBegin()
+		if input.UserInputType == Enum.UserInputType.Touch then
+			press()
 		end
 	end)
-	conns[#conns + 1] = panel.InputEnded:Connect(function(input)
+	conns[#conns + 1] = UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			prompt:InputHoldEnd()
+			release()
 		end
 	end)
 
@@ -216,6 +242,7 @@ local function build(prompt: ProximityPrompt, gui: ScreenGui)
 	TweenService:Create(panel, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Size = UDim2.fromOffset(60, 52) }):Play()
 
 	return function()
+		release()
 		for _, c in conns do
 			c:Disconnect()
 		end
@@ -241,7 +268,11 @@ local function customise(inst: Instance)
 end
 
 function Prompts.start()
-	local gui = new("ScreenGui", { Name = "Prompts", ResetOnSpawn = false, Parent = Players.LocalPlayer:WaitForChild("PlayerGui") })
+	-- A plain folder, not a ScreenGui: a billboard nested inside a ScreenGui draws but
+	-- never gets clicks, which is why tapping the panel used to do nothing.
+	local gui = Instance.new("Folder")
+	gui.Name = "Prompts"
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	for _, d in workspace:GetDescendants() do
 		customise(d)
 	end

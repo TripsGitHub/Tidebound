@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Reach = require(Shared.Reach)
 local Pointer = require(script.Parent.Pointer)
 
 local player = Players.LocalPlayer
@@ -61,23 +62,17 @@ local function distanceTo(model: Model): number
 	return (offset - closest).Magnitude
 end
 
--- Players (and animals) only get hit if they're in front of you: your swing has to
--- reach them, not the air behind you. Players also have to be within a sword's reach.
+-- Anything you swing at has to be close (its nearest solid part, not its box) and
+-- in front of you: trees, rocks, animals and players alike. See Shared/Reach.
 local function aimOk(model: Model, kind: string?): boolean
-	if kind ~= "player" and kind ~= "animal" then
+	if kind ~= "player" and kind ~= "animal" and kind ~= "node" then
 		return true
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return false
 	end
-	local to = model:GetPivot().Position - root.Position
-	to = Vector3.new(to.X, 0, to.Z)
-	local ahead = if to.Magnitude > 0.5 then root.CFrame.LookVector:Dot(to.Unit) else 1
-	if kind == "player" then
-		return distanceTo(model) <= Config.PvpRange and ahead >= Config.AimDot
-	end
-	return ahead >= 0.1
+	return Reach.ok(root, model, kind)
 end
 Hover.aimOk = aimOk
 
@@ -158,7 +153,7 @@ function Hover.nearestTarget(): (Model?, string?)
 				ok = ok and (kind == "animal" or (hum ~= nil and hum.Health > 0))
 			end
 			local d = distanceTo(model)
-			if ok and d <= Config.HitRange and aimOk(model, kind) then
+			if ok and aimOk(model, kind) then
 				local to = model:GetPivot().Position - root.Position
 				to = Vector3.new(to.X, 0, to.Z)
 				local ahead = if to.Magnitude > 0.1 then facing:Dot(to.Unit) else 1
@@ -211,7 +206,7 @@ local function update()
 			info.name = model:GetAttribute("DisplayName") or model.Name
 			info.hp = model:GetAttribute("HP")
 			info.maxHp = model:GetAttribute("MaxHP")
-			info.inRange = distanceTo(model) <= Config.HitRange
+			info.inRange = if kind == "node" or kind == "animal" then aimOk(model, kind) else distanceTo(model) <= Config.HitRange + 2
 			if model:GetAttribute("Depleted") then
 				model, info = nil, { inRange = false }
 			end

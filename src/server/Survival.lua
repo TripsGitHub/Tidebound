@@ -187,6 +187,10 @@ function Survival.start()
 			end
 		end
 	end)
+	local starvingSince: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(p)
+		starvingSince[p] = nil
+	end)
 	task.spawn(function()
 		while true do
 			local dt = task.wait(1)
@@ -196,7 +200,15 @@ function Survival.start()
 					local hunger = math.max(0, (player:GetAttribute("Hunger") or 0) - Config.HungerDrainPerSecond * dt)
 					player:SetAttribute("Hunger", hunger)
 					if hunger <= 0 then
-						humanoid:TakeDamage(Config.StarveDamagePerSecond * dt)
+						-- A slow, steady drain, after a short grace, so an empty bar is a
+						-- warning to go and eat rather than a quick death.
+						local since = (starvingSince[player] or 0) + dt
+						starvingSince[player] = since
+						if since > Config.StarveGrace then
+							humanoid:TakeDamage(humanoid.MaxHealth * Config.StarveDamagePerSecond / 100 * dt)
+						end
+					else
+						starvingSince[player] = nil
 					end
 				end
 			end
