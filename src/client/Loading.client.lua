@@ -102,9 +102,9 @@ end
 -- Logo (or a text version of it if the image isn't uploaded).
 local function makeLogo(parent: Instance, name: string): GuiObject
 	if LOGO ~= "" then
-		local img = new("ImageLabel", { Parent = parent, Name = name, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = LOGO, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(0.62, 0.62 * 293 / 1024) }, {
-			new("UISizeConstraint", { MaxSize = Vector2.new(820, 235) }),
-			new("UIAspectRatioConstraint", { AspectRatio = 1024 / 293 }),
+		local img = new("ImageLabel", { Parent = parent, Name = name, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = LOGO, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(0.6, 1) }, {
+			new("UISizeConstraint", { MaxSize = Vector2.new(860, 246) }),
+			new("UIAspectRatioConstraint", { AspectRatio = 1024 / 293, DominantAxis = Enum.DominantAxis.Width }),
 		})
 		-- The light sweep: a white copy of the logo shown only through a narrow band.
 		local shine = new("ImageLabel", { Parent = img, Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = LOGO, ScaleType = Enum.ScaleType.Fit, ImageColor3 = Color3.new(1, 1, 1), ImageTransparency = 0.35 })
@@ -349,7 +349,7 @@ local who = text({ Parent = title, AnchorPoint = Vector2.new(0.5, 0), Position =
 player:GetAttributeChangedSignal("Level"):Connect(function()
 	who.Text = player.DisplayName .. "  ·  Level " .. tostring(player:GetAttribute("Level"))
 end)
-text({ Parent = title, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -12), Size = UDim2.fromOffset(200, 20), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(200, 190, 220), Text = "v" .. game.PlaceVersion })
+text({ Parent = title, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -12), Size = UDim2.fromOffset(200, 20), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = Color3.fromRGB(200, 190, 220), Text = if game.PlaceVersion > 0 then "v" .. game.PlaceVersion else "" })
 
 -- Reveal: the loading layer lifts away like a curtain, the logo settles in.
 title.Visible = true

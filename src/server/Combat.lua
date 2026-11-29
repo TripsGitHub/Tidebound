@@ -36,7 +36,8 @@ local function setTag(player: Player)
 end
 
 function Combat.inCombat(player: Player): boolean
-	return (tagUntil[player] or 0) > os.clock()
+	-- The attribute only ever comes from the server (setTag), so it's safe to trust too.
+	return (tagUntil[player] or 0) > os.clock() or player:GetAttribute("InCombat") == true
 end
 
 -- Where each tagged player last stood, so a combat logger's gear still drops in the
