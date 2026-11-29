@@ -16,6 +16,30 @@ local new = UIKit.new
 
 local Prompts = {}
 
+-- The prompts showing right now (for the phone Interact button, Mobile.lua).
+Prompts.shown = {} :: { [ProximityPrompt]: boolean }
+
+-- The showing prompt nearest the player, if any.
+function Prompts.nearest(): ProximityPrompt?
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	local best, bestD = nil, math.huge
+	for prompt in Prompts.shown do
+		local parent = prompt.Parent
+		local pos = if parent and parent:IsA("BasePart") then parent.Position elseif parent and parent:IsA("Attachment") then parent.WorldPosition elseif parent and parent:IsA("Model") then parent:GetPivot().Position else nil
+		if pos and prompt.Enabled then
+			local d = (pos - root.Position).Magnitude
+			if d < bestD then
+				best, bestD = prompt, d
+			end
+		end
+	end
+	return best
+end
+
 local function keyText(prompt: ProximityPrompt): string
 	if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
 		return "X"
@@ -165,8 +189,10 @@ function Prompts.start()
 			open[prompt]()
 		end
 		open[prompt] = build(prompt, gui)
+		Prompts.shown[prompt] = true
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		Prompts.shown[prompt] = nil
 		local close = open[prompt]
 		if close then
 			open[prompt] = nil

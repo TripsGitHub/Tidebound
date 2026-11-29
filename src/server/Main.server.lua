@@ -125,6 +125,8 @@ end
 Remotes.Play.OnServerEvent:Connect(letIn)
 
 local function onPlayerAdded(player: Player)
+	-- Keep the camera close enough that the world (and nameplates) stay readable.
+	player.CameraMaxZoomDistance = 45
 	Inventory.init(player)
 	Progression.init(player)
 	Quests.init(player)
@@ -206,6 +208,7 @@ end)
 Remotes.CancelBuild.OnServerEvent:Connect(Crafting.cancelBuild)
 Remotes.ClaimQuest.OnServerEvent:Connect(Quests.claim)
 Remotes.Buy.OnServerEvent:Connect(Shop.onBuy)
+Remotes.WandererTrade.OnServerEvent:Connect(require(Systems.Wanderers).onTrade)
 Remotes.PickUp.OnServerEvent:Connect(Drops.pickUp)
 Remotes.ToggleLock.OnServerEvent:Connect(Building.toggleLock)
 Remotes.Drop.OnServerEvent:Connect(Drops.dropFromBag)

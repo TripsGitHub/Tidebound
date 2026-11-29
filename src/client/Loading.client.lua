@@ -73,7 +73,7 @@ local function makeLogo(parent: Instance, widthScale: number): GuiObject
 	if LOGO ~= "" then
 		return new("ImageLabel", { Parent = parent, Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = LOGO, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(widthScale, 1) }, {
 			new("UIAspectRatioConstraint", { AspectRatio = 1024 / 293, DominantAxis = Enum.DominantAxis.Width }),
-			new("UISizeConstraint", { MaxSize = Vector2.new(900, 258) }),
+			new("UISizeConstraint", { MaxSize = Vector2.new(1100, 315) }),
 		})
 	end
 	local label = text({ Parent = parent, Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(widthScale, 0.16), Text = "TIDEBOUND", TextScaled = true, FontFace = HEAVY, TextStrokeTransparency = 1 })
@@ -172,8 +172,8 @@ end)
 -- Pop the card in.
 cardScale.Scale = 0.92
 card.ImageTransparency = 1
-tween(cardScale, 0.6, { Scale = 1 }, Enum.EasingStyle.Back)
-tween(card, 0.5, { ImageTransparency = 0 })
+tween(cardScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+tween(card, 0.3, { ImageTransparency = 0 })
 
 -- Count the build steps as they come in.
 local seen: { [string]: boolean } = {}
@@ -194,7 +194,7 @@ local loadConn = RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock() - start
 	local ready = workspace:GetAttribute("SpawnReady") == true
 	local target = if ready then 1 else math.clamp(steps / STEPS, 0.04, 0.95)
-	shown += (target - shown) * math.min(1, dt * (if ready then 2.5 else 4))
+	shown += (target - shown) * math.min(1, dt * (if ready then 6 else 6))
 	fill.Size = UDim2.fromScale(shown, 1)
 	local n = if ready then math.max(steps, math.floor(shown * STEPS + 0.5)) else steps
 	barText.Text = "Loading" .. string.rep(".", 2 + math.floor(t * 2) % 2) .. " (" .. math.min(n, STEPS) .. "/" .. STEPS .. ")"
@@ -207,12 +207,12 @@ end
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
-task.wait(math.max(0, 2 - (os.clock() - start)))
+task.wait(math.max(0, 1 - (os.clock() - start)))
 local waited = 0
-while shown < 0.995 and waited < 2 do
+while shown < 0.99 and waited < 1 do
 	waited += task.wait()
 end
-task.wait(0.35)
+task.wait(0.1)
 
 -------------------------------------------------------------------------------
 -- Start screen
@@ -235,14 +235,14 @@ RunService:BindToRenderStep("TitleCamera", Enum.RenderPriority.Camera.Value + 1,
 end)
 
 local title = new("Frame", { Parent = gui, Name = "StartLayer", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
-local titleLogo = makeLogo(title, 0.46)
+local titleLogo = makeLogo(title, 0.62)
 titleLogo.Position = UDim2.fromScale(0.5, 0.36)
 
 local function button(label: string, colour: Color3, w: number, h: number, size: number): (TextButton, UIScale)
 	local b = new("TextButton", { Parent = title, Name = label, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(w, 0, 0, h), BackgroundColor3 = colour, AutoButtonColor = false, Text = label, FontFace = BOLD, TextSize = size, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, TextStrokeColor3 = EDGE, BorderSizePixel = 0 }, {
 		new("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)) }),
-		new("UISizeConstraint", { MinSize = Vector2.new(w * 900, 0) }),
+		new("UISizeConstraint", { MinSize = Vector2.new(w * 700, 0) }),
 	})
 	local scale = new("UIScale", { Parent = b, Scale = 1 })
 	b.MouseEnter:Connect(function()
@@ -253,31 +253,37 @@ local function button(label: string, colour: Color3, w: number, h: number, size:
 	end)
 	return b, scale
 end
-local play, playScale = button("Play", GREEN, 0.22, 44, 30)
-play.Position = UDim2.fromScale(0.5, 0.68)
-local shop = button("Shop", PURPLE, 0.17, 28, 18)
-shop.Position = UDim2.new(0.5, 0, 0.68, 50)
-local settings = button("Settings", ORANGE, 0.1, 20, 13)
-settings.Position = UDim2.new(0.5, 0, 0.68, 84)
+-- The buttons sit side by side under the logo: Shop | Play | Settings.
+local row = new("Frame", { Parent = title, Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.new(0.9, 0, 0, 50), BackgroundTransparency = 1 }, {
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local shop = button("Shop", PURPLE, 0.13, 36, 20)
+local play, playScale = button("Play", GREEN, 0.2, 50, 32)
+local settings = button("Settings", ORANGE, 0.13, 36, 20)
+for i, b in { shop, play, settings } do
+	b.AnchorPoint = Vector2.new(0, 0)
+	b.LayoutOrder = i
+	b.Parent = row
+end
 
 -- Fade the loading card away to the world.
 loadConn:Disconnect()
-fadeAll(sand, 0.7)
-tween(sand, 0.7, { BackgroundTransparency = 1 })
-tween(cardScale, 0.7, { Scale = 1.06 })
-task.delay(0.75, function()
+fadeAll(sand, 0.4)
+tween(sand, 0.4, { BackgroundTransparency = 1 })
+tween(cardScale, 0.4, { Scale = 1.06 })
+task.delay(0.45, function()
 	sand.Visible = false
 end)
 -- Logo and buttons pop in.
 local logoScale = new("UIScale", { Parent = titleLogo, Scale = 0 })
-task.delay(0.3, function()
-	tween(logoScale, 0.7, { Scale = 1 }, Enum.EasingStyle.Back)
+task.delay(0.1, function()
+	tween(logoScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 end)
 for i, b in { play, shop, settings } do
 	local s = b:FindFirstChildOfClass("UIScale") :: UIScale
 	s.Scale = 0
-	task.delay(0.6 + i * 0.1, function()
-		tween(s, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(0.25 + i * 0.06, function()
+		tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	end)
 end
 
@@ -340,29 +346,29 @@ end
 -- "The islands await.." then the circle opens onto your character.
 
 local curtain = new("Frame", { Parent = gui, Name = "Curtain", Size = UDim2.fromScale(1, 1), BackgroundColor3 = SAND, BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 5 })
-tween(curtain, 0.35, { BackgroundTransparency = 0 }).Completed:Wait()
+tween(curtain, 0.2, { BackgroundTransparency = 0 }).Completed:Wait()
 title.Visible = false
 titleConn:Disconnect()
-local bigLogo = makeLogo(gui, 0.5)
+local bigLogo = makeLogo(gui, 0.66)
 bigLogo.ZIndex = 8
 bigLogo.Position = UDim2.fromScale(0.5, 0.44)
 local bigScale = new("UIScale", { Parent = bigLogo, Scale = 0.2 })
 bigLogo.Rotation = -8
-tween(bigScale, 0.7, { Scale = 1 }, Enum.EasingStyle.Back)
-tween(bigLogo, 0.9, { Rotation = 0 }, Enum.EasingStyle.Elastic)
-local await = text({ Parent = gui, ZIndex = 8, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.new(0.6, 0, 0, 26), TextSize = 20, Text = "" })
+tween(bigScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+tween(bigLogo, 0.6, { Rotation = 0 }, Enum.EasingStyle.Elastic)
+local await = text({ Parent = gui, ZIndex = 8, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.new(0.6, 0, 0, 26), TextSize = 20, Text = "" })
 task.spawn(function()
 	local line = "The islands await.."
 	for i = 1, #line do
 		await.Text = string.sub(line, 1, i)
-		task.wait(0.04)
+		task.wait(0.022)
 	end
 end)
 
 local shownAt = os.clock()
 local character = player.Character or player.CharacterAdded:Wait()
 local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-task.wait(math.max(0.4, 1.8 - (os.clock() - shownAt)))
+task.wait(math.max(0.2, 0.9 - (os.clock() - shownAt)))
 
 -- Hand the camera back behind the character, then open the circle.
 RunService:UnbindFromRenderStep("TitleCamera")
@@ -375,7 +381,7 @@ if root then
 	camera.CFrame = CFrame.lookAt((root.CFrame * CFrame.new(0, 5, 12)).Position, root.Position + Vector3.new(0, 2, 0))
 end
 restoreOthers()
-task.wait(0.15)
+task.wait(0.05)
 
 -- The iris: a clear circle with a huge sand-coloured outline, growing from nothing.
 local vp = camera.ViewportSize
@@ -386,8 +392,8 @@ local iris = new("Frame", { Parent = gui, Name = "Iris", AnchorPoint = Vector2.n
 })
 curtain:Destroy()
 if bigLogo:IsA("ImageLabel") then
-	tween(bigLogo, 0.5, { ImageTransparency = 1 })
+	tween(bigLogo, 0.3, { ImageTransparency = 1 })
 end
-tween(await, 0.4, { TextTransparency = 1, TextStrokeTransparency = 1 })
-tween(iris, 1.1, { Size = UDim2.fromOffset(diag * 1.05, diag * 1.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
+tween(await, 0.25, { TextTransparency = 1, TextStrokeTransparency = 1 })
+tween(iris, 0.6, { Size = UDim2.fromOffset(diag * 1.05, diag * 1.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
 gui:Destroy()

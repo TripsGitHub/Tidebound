@@ -103,9 +103,9 @@ Items.warden_pack = { name = "Warden Pack", kind = "armour", slot = "bag", order
 Items.rare_crate = { name = "Rare Crate", kind = "crate", order = 132.1 }
 Items.epic_crate = { name = "Epic Crate", kind = "crate", order = 132.2 }
 Items.mythic_crate = { name = "Mythic Crate", kind = "crate", order = 132.3 }
-Items.star_shard = { name = "Star Shard", kind = "resource", order = 136, description = "A shard of a fallen star. Only found in Epic and Mythic Crates. Also sold by the wandering merchant. Used for Aqua gear." }
-Items.abyss_pearl = { name = "Abyss Pearl", kind = "resource", order = 136.1, description = "A black pearl from the deepest sea. Only found in Mythic Crates. Also sold by the wandering merchant. Used for Aqua gear." }
-Items.ancient_rune = { name = "Ancient Rune", kind = "resource", order = 136.2, description = "A carved stone from the first tribe. Only found in Mythic Crates. Also sold by the wandering merchant. Used for Aqua gear." }
+Items.star_shard = { name = "Star Shard", kind = "resource", order = 136, description = "A shard of a fallen star. Only found in Epic and Mythic Crates. Also made by the Curio Dealer, hidden in a secret room. Used for Aqua gear." }
+Items.abyss_pearl = { name = "Abyss Pearl", kind = "resource", order = 136.1, description = "A black pearl from the deepest sea. Only found in Mythic Crates. Also made by the Curio Dealer, hidden in a secret room. Used for Aqua gear." }
+Items.ancient_rune = { name = "Ancient Rune", kind = "resource", order = 136.2, description = "A carved stone from the first tribe. Only found in Mythic Crates. Also made by the Curio Dealer, hidden in a secret room. Used for Aqua gear." }
 -- rarity: colour and label used by the crate-opening screen.
 Items.CRATES = {
 	supply_crate = {
@@ -176,6 +176,23 @@ Items.CRATE_LOOT = Items.CRATES.supply_crate.loot -- older code
 -- Ores and crystals (see Ores.lua), one per tier from Silver up.
 for i, ore in require(script.Parent.Ores) do
 	Items[ore.item] = { name = ore.name, kind = "resource", order = 110 + i }
+end
+
+-- Where to find each ore: plain directions for the early and mid ores, riddles for the
+-- rare ones (shown in the hover line and under a recipe's ingredients).
+local ORE_HINTS = {
+	silver_ore = "Silver Veins sit out in the open on Clover Island's rocks, Stone Shelf and Frost Isle. Mine them with a Stone Harvester or better.",
+	gold_ore = "Gold Veins are on the surface too, on Clover's rocks, Stone Shelf and Frost Isle. You need a Silver Harvester or better.",
+	sunstone = "Sunstone glows in the Deep Vault, below sea level in Stone Shelf's cave. Bring a Gold Harvester.",
+	diamond = "Diamonds hide deeper in the Vault under Stone Shelf, glittering in the dark. Bring a Sunsteel Harvester.",
+	amethyst = "Follow Stone Shelf's cave until the path runs out. Where the walls turn violet, the Hollow is waiting...",
+	obsidian = "When the fire mountain loses its temper, it spits out its black heart...",
+	moonstone = "Maybe a star will fall tonight...",
+}
+for id, hint in ORE_HINTS do
+	if Items[id] then
+		Items[id].hint = hint
+	end
 end
 
 -- Tiered gear ------------------------------------------------------------
@@ -276,6 +293,11 @@ Items.silver_bar = { name = "Silver Bar", kind = "resource", order = 61.1, descr
 Items.gold_bar = { name = "Gold Bar", kind = "resource", order = 61.2, description = "Gold Ore smelted in a campfire. Used for Gold gear." }
 Items.sunsteel_bar = { name = "Sunsteel Bar", kind = "resource", order = 61.3, description = "Sunstone smelted in a campfire. Used for Sunsteel gear." }
 Items.BAR_FOR = { silver_ore = "silver_bar", gold_ore = "gold_bar", sunstone = "sunsteel_bar" }
+for ore, bar in Items.BAR_FOR do
+	if Items[ore] and Items[ore].hint then
+		Items[bar].hint = "Smelt " .. Items[ore].name .. " in a lit campfire. " .. Items[ore].hint
+	end
+end
 
 -- Round 7 gear ---------------------------------------------------------------------
 -- Lights, beds, traps and ladders for your base.

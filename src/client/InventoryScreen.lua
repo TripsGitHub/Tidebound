@@ -92,14 +92,16 @@ local function describe(id: string): string
 		local spec = Items.RAFTS[id]
 		return "Sail at speed " .. (spec and spec.speed or 0) .. " (use at the shore)"
 	end
-	return "Used for crafting"
+	return item.hint or "Used for crafting"
 end
 
 local function inspect(id: string?)
 	inspectBox.Visible = id ~= nil
 	if id then
 		inspectName.Text = Items[id].name
-		inspectLine.Text = describe(id)
+		local line = describe(id)
+		inspectLine.TextSize = if #line > 40 then 13 else 30 -- ore hints are a sentence or two
+		inspectLine.Text = line
 	end
 end
 
@@ -209,7 +211,7 @@ local function rebuildCrafting()
 	for i, recipe in Recipes do
 		-- Every recipe shows, locked ones greyed with the level they unlock at, so you
 		-- can see what you're working towards.
-		-- Merchant-only gear (Tidecaller, boss gear) is made at the wandering merchant.
+		-- Trader-only gear (Tidecaller, boss gear) is made at the special traders.
 		local show = (craftTab == "All" or recipe.tab == craftTab) and not recipe.trader
 		local entry = craftCards[recipe.id]
 		if show and not entry then
@@ -432,7 +434,7 @@ function Screen.details(recipe)
 	Screen.closeDetails()
 	local item = Items[recipe.id]
 	local level = player:GetAttribute("Level") or 1
-	local d = new("CanvasGroup", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(440, 360), BackgroundColor3 = C.panel, BackgroundTransparency = 0.04, GroupTransparency = 1, ZIndex = 50 }, {
+	local d = new("CanvasGroup", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(440, 410), BackgroundColor3 = C.panel, BackgroundTransparency = 0.04, GroupTransparency = 1, ZIndex = 50 }, {
 		new("UICorner", { CornerRadius = UDim.new(0, 14) }),
 		new("UIStroke", { Color = C.rim, Thickness = 3 }),
 	})
@@ -476,6 +478,17 @@ function Screen.details(recipe)
 		Icons.make(id, cell, UDim2.fromOffset(36, 36), UDim2.new(0.5, -18, 0, 18))
 		label({ Parent = cell, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 18), Text = have .. " / " .. amount, TextScaled = false, TextSize = 16, TextColor3 = if have >= amount then C.good else C.bad })
 	end
+	-- Where to find the hardest-to-get ingredient (the rarest ore or bar in it).
+	local hintId, hintOrder = nil, -1
+	for id in (if isLocked then {} else recipe.cost) do
+		local it = Items[id]
+		if it and it.hint and (it.order or 0) > hintOrder then
+			hintId, hintOrder = id, it.order or 0
+		end
+	end
+	if hintId then
+		label({ Parent = d, Position = UDim2.fromOffset(18, 310), Size = UDim2.new(1, -36, 0, 46), Text = Items[hintId].name .. ": " .. Items[hintId].hint, TextScaled = false, TextSize = 14, TextWrapped = true, TextColor3 = Color3.fromRGB(255, 240, 200), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
+	end
 	if isLocked then
 		label({ Parent = row, Size = UDim2.fromOffset(300, 60), Text = "??? Requirements hidden", TextScaled = false, TextSize = 22, TextColor3 = Color3.fromRGB(120, 120, 120) })
 	end
@@ -504,7 +517,7 @@ function Screen.init(parent: ScreenGui, cb)
 	-- Inspect box under it: small name, then one big line about the item
 	inspectBox = UIKit.panel({ Parent = root, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, TOP + 68), Size = UDim2.fromOffset(#STRIP_ITEMS * 64 + 16, 62), Visible = false })
 	inspectName = label({ Parent = inspectBox, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 16), Text = "", TextScaled = false, TextSize = 16 })
-	inspectLine = label({ Parent = inspectBox, Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 34), Text = "", TextScaled = false, TextSize = 30 })
+	inspectLine = label({ Parent = inspectBox, Position = UDim2.fromOffset(8, 22), Size = UDim2.new(1, -16, 0, 34), Text = "", TextScaled = false, TextSize = 30, TextWrapped = true })
 
 	-- Craft (left)
 	local craftPanel = UIKit.panel({ Parent = root, Position = UDim2.fromOffset(12, TOP), Size = UDim2.new(0, PANEL_W, 1, -TOP - BOTTOM) })

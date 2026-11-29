@@ -1795,8 +1795,14 @@ end
 -- NPCs are ordinary Roblox avatars (R15, with the official idle animation), with a
 -- dark name bar and a level badge over their heads like a player's.
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox's own R15 idle
-local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shirt: Color3, pants: Color3, skin: Color3 }): Model?
+local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shirt: Color3, pants: Color3, skin: Color3, hair: number?, face: number? }): Model?
 	local desc = Instance.new("HumanoidDescription")
+	if outfit.hair then
+		desc.HairAccessory = tostring(outfit.hair)
+	end
+	if outfit.face then
+		desc.Face = outfit.face
+	end
 	desc.HeadColor, desc.LeftArmColor, desc.RightArmColor = outfit.skin, outfit.skin, outfit.skin
 	desc.TorsoColor, desc.LeftLegColor, desc.RightLegColor = outfit.shirt, outfit.pants, outfit.pants
 	local ok, model = pcall(function()
@@ -2673,61 +2679,10 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		return
 	end
 	stage("Setting out the scenes")
-	-- The wandering merchant (Traders.lua): a covered cart-stall and its keeper,
-	-- moved between these islands as the day goes by.
+	-- Wandering traders (Wanderers.lua): they roam these islands' open spots as the
+	-- day goes by, a few at a time, each kind with its own look and stall colour.
 	do
-		local merchant = Instance.new("Model")
-		merchant.Name = "WanderingMerchant"
-		local o = CFrame.new()
-		local cloth = Color3.fromRGB(96, 52, 140)
-		local base = part(merchant, { Name = "Base", Size = Vector3.new(8, 0.4, 5), CFrame = o * CFrame.new(0, 0.2, -2.5), Color = COLORS.trunkDark, Material = Enum.Material.WoodPlanks })
-		merchant.PrimaryPart = base
-		part(merchant, { Name = "Counter", Size = Vector3.new(7, 2.8, 1.4), CFrame = o * CFrame.new(0, 1.8, -4.3), Color = COLORS.trunk, Material = Enum.Material.WoodPlanks })
-		for _, x in { -3.6, 3.6 } do
-			for _, z in { -0.2, -4.8 } do
-				part(merchant, { Size = Vector3.new(0.45, 7.6, 0.45), CFrame = o * CFrame.new(x, 4, z), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
-			end
-			part(merchant, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 2.6, 2.6), CFrame = o * CFrame.new(x * 1.12, 1.3, -2.5) * CFrame.Angles(0, math.rad(90), 0), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
-		end
-		for i = 0, 3 do
-			part(merchant, { Size = Vector3.new(8.4, 0.3, 1.5), CFrame = o * CFrame.new(0, 7.9 + (if i == 1 or i == 2 then 0.5 else 0), -0.4 - i * 1.4), Color = if i % 2 == 0 then cloth else Color3.fromRGB(230, 196, 90), Material = Enum.Material.Fabric })
-		end
-		part(merchant, { Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 1.4), CFrame = o * CFrame.new(-2.2, 3.9, -4.3), Color = Color3.fromRGB(120, 255, 220), Material = Enum.Material.Neon })
-		local glow = Instance.new("PointLight")
-		glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(150, 230, 255), 16, 1.4
-		glow.Parent = merchant:FindFirstChildWhichIsA("Part", true)
-		-- A tall gold light pillar over the stall so you can spot the merchant from
-		-- across the sea; it moves with the stall.
-		do
-			local base = merchant.PrimaryPart :: BasePart
-			local a0 = Instance.new("Attachment")
-			a0.Name = "BeaconBottom"
-			a0.Position = Vector3.new(0, 8, -2.5)
-			a0.Parent = base
-			local a1 = Instance.new("Attachment")
-			a1.Name = "BeaconTop"
-			a1.Position = Vector3.new(0, 140, -2.5)
-			a1.Parent = base
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = a0, a1
-			beam.Color = ColorSequence.new(Color3.fromRGB(255, 214, 90))
-			beam.LightEmission = 1
-			beam.LightInfluence = 0
-			beam.FaceCamera = true
-			beam.Width0, beam.Width1 = 2.5, 1.2
-			beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
-			beam.Segments = 2
-			beam.Parent = base
-		end
-		merchant.Parent = workspace
-		local npc = npcAvatar(o * CFrame.new(0, 0, -2.6), "Wandering Merchant", 100, { shirt = cloth, pants = Color3.fromRGB(60, 44, 36), skin = Color3.fromRGB(196, 150, 110) })
-		if npc then
-			npc.Parent = merchant
-			local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				prompt(root, "Trade", "Wandering Merchant", "merchant")
-			end
-		end
+		local Wanderers = require(script.Parent.Wanderers)
 		local stops = {}
 		for _, name in { "Pine Hills", "Stone Shelf", "Frost Isle", "Slime Marsh", "Gold Mesa", "Silver Crags", "Old Ruins", "Banana Isle", "Tide Isle", "Coral Atoll" } do
 			for _, isl in ISLANDS do
@@ -2740,7 +2695,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 							end
 						end
 						for _, d in workspace.Decor:GetChildren() do
-							if (d.Position - spot).Magnitude < 12 then
+							if d:IsA("BasePart") and (d.Position - spot).Magnitude < 12 then
 								d:Destroy()
 							end
 						end
@@ -2751,32 +2706,68 @@ function WorldBuilder.build(bakeOnly: boolean?)
 				end
 			end
 		end
-		print("[World] merchant stops: " .. #stops)
-		require(script.Parent.Traders).start(merchant, stops)
+		print("[World] wandering trader stops: " .. #stops)
+		local folderW = Instance.new("Folder")
+		folderW.Name = "Wanderers"
+		folderW.Parent = workspace
+		Wanderers.start(stops, function(stop, kind)
+			local m = Instance.new("Model")
+			m.Name = kind.name
+			local o = stop.cf
+			-- A rug, a crate or two and a pole with a pennant in the trader's colour.
+			local rug = part(m, { Name = "Base", Size = Vector3.new(7, 0.2, 5), CFrame = o * CFrame.new(0, 0.1, -2.5), Color = kind.cloth, Material = Enum.Material.Fabric })
+			m.PrimaryPart = rug
+			part(m, { Size = Vector3.new(2, 1.6, 1.6), CFrame = o * CFrame.new(-2.4, 0.8, -4), Color = COLORS.trunk, Material = Enum.Material.WoodPlanks })
+			part(m, { Size = Vector3.new(1.6, 1.2, 1.4), CFrame = o * CFrame.new(2.4, 0.6, -4.1) * CFrame.Angles(0, 0.3, 0), Color = COLORS.trunkDark, Material = Enum.Material.WoodPlanks })
+			part(m, { Size = Vector3.new(0.3, 6, 0.3), CFrame = o * CFrame.new(3.2, 3, -1), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
+			part(m, { Size = Vector3.new(0.1, 1.2, 2), CFrame = o * CFrame.new(3.2, 5.3, -0.0), Color = kind.cloth, Material = Enum.Material.Fabric })
+			-- Rare and legendary traders get a light pillar so you can find them.
+			if kind.rarity == "Rare" or kind.rarity == "Legendary" then
+				local a0 = Instance.new("Attachment")
+				a0.Position = Vector3.new(0, 6, 0)
+				a0.Parent = rug
+				local a1 = Instance.new("Attachment")
+				a1.Position = Vector3.new(0, 140, 0)
+				a1.Parent = rug
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = a0, a1
+				beam.Color = ColorSequence.new(Wanderers.RARITY_COLOUR[kind.rarity])
+				beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
+				beam.Width0, beam.Width1 = 2.5, 1.2
+				beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+				beam.Parent = rug
+			end
+			m.Parent = folderW
+			local npc = npcAvatar(o * CFrame.new(0, 0, -2.6), kind.name, kind.level, kind.outfit)
+			if npc then
+				npc.Parent = m
+				local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root then
+					local p = Instance.new("ProximityPrompt")
+					p.ActionText = "Trade"
+					p.ObjectText = kind.rarity .. " " .. kind.name
+					p.MaxActivationDistance = 10
+					p.RequiresLineOfSight = false
+					p.Parent = root
+					p.Triggered:Connect(function(player)
+						Remotes.OpenPanel:FireClient(player, "wanderer", m)
+					end)
+				end
+			end
+			return m
+		end)
 	end
-	-- The traders who stay put (Traders.lua): the Blacksmith and the Fish either side of
-	-- the spawn's trader, and the Reaper in the secret room nearest the spawn.
+	-- The special traders never move: each stands in a secret room (nearest the spawn
+	-- first), so once you've found one you always know where they are.
+	--   the Reaper (souls), the Blacksmith (forged gear), the Fish (Aqua gear), and the
+	--   Curio Dealer (crates and the rare crate-only materials).
 	do
 		local Traders = require(script.Parent.Traders)
-		local function clearAround(pos: Vector3, r: number)
-			for _, nd in nodes:GetChildren() do
-				if (nd:GetPivot().Position - pos).Magnitude < r then
-					nd:Destroy()
-				end
-			end
-			for _, d in workspace.Decor:GetChildren() do
-				if d:IsA("BasePart") and (d.Position - pos).Magnitude < r then
-					d:Destroy()
-				end
-			end
-		end
-		-- Plain placeholder avatars for now (the real looks come later).
-		local PLAIN = { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) }
-		local function station(kind: string, title: string, cf: CFrame)
+		local function station(kind: string, title: string, cf: CFrame, outfit)
 			local m = Instance.new("Model")
 			m.Name = title
 			m.Parent = workspace
-			local npc = npcAvatar(cf * CFrame.new(0, 0, -1.8), title, 100, PLAIN)
+			local npc = npcAvatar(cf * CFrame.new(0, 0, -1.8), title, 100, outfit)
 			if npc then
 				npc.Parent = m
 			end
@@ -2786,35 +2777,40 @@ function WorldBuilder.build(bakeOnly: boolean?)
 				Traders.addStation(kind, root)
 			end
 		end
-		if traderHit then
-			local tcf = CFrame.lookAt(traderHit.Position, Vector3.new(spawnPos.X, traderHit.Position.Y, spawnPos.Z))
-			for _, side in { { "blacksmith", "Blacksmith", 18 }, { "fish", "Fish", -16 } } do
-				local want = (tcf * CFrame.new(side[3], 0, 0)).Position
-				local hit = groundAt(want.X, want.Z)
-				if hit then
-					clearAround(hit.Position, 6)
-					station(side[1], side[2], CFrame.lookAt(hit.Position, Vector3.new(spawnPos.X, hit.Position.Y, spawnPos.Z)))
-				end
-			end
-		end
-		-- The Reaper: the secret room nearest the spawn.
-		local best, bestD = nil, math.huge
+		local SPECIAL = {
+			{ "reaper", "Reaper", { shirt = Color3.fromRGB(30, 28, 34), pants = Color3.fromRGB(20, 18, 24), skin = Color3.fromRGB(200, 196, 190), face = 86487700 } },
+			{ "blacksmith", "Blacksmith", { shirt = Color3.fromRGB(90, 60, 40), pants = Color3.fromRGB(50, 44, 40), skin = Color3.fromRGB(170, 120, 90), hair = 451220849, face = 7074786 } },
+			{ "fish", "Fish", { shirt = Color3.fromRGB(60, 150, 170), pants = Color3.fromRGB(40, 90, 120), skin = Color3.fromRGB(120, 190, 190), face = 144075659 } },
+			{ "merchant", "Curio Dealer", { shirt = Color3.fromRGB(96, 52, 140), pants = Color3.fromRGB(60, 44, 36), skin = Color3.fromRGB(196, 150, 110), hair = 376548738, face = 86487700 } },
+		}
+		local rooms = {}
 		for _, room in (workspace:FindFirstChild("SecretRooms") or Instance.new("Folder")):GetChildren() do
 			local marker = room:FindFirstChild("Marker") :: BasePart?
 			if marker then
-				local d = (marker.Position - spawnPos).Magnitude
-				if d < bestD then
-					best, bestD = marker, d
-				end
+				table.insert(rooms, { marker = marker, d = (marker.Position - spawnPos).Magnitude })
 			end
 		end
-		if best then
-			best:SetAttribute("Reserved", "reaper")
-			local floor = best.Position - Vector3.new(0, best.Size.Y / 2, 0)
-			-- Stands at the back of the room, facing the door.
-			local spot = floor + best.CFrame.LookVector * (best.Size.Z / 2 - 6)
-			station("reaper", "Reaper", CFrame.lookAt(spot, spot - best.CFrame.LookVector))
-			print(string.format("[World] the Reaper is in the secret room %d studs from the spawn", bestD))
+		table.sort(rooms, function(x, y)
+			return x.d < y.d
+		end)
+		for i, sp in SPECIAL do
+			local room = rooms[i]
+			if room then
+				local best = room.marker
+				best:SetAttribute("Reserved", sp[1])
+				local floor = best.Position - Vector3.new(0, best.Size.Y / 2, 0)
+				local spot = floor + best.CFrame.LookVector * (best.Size.Z / 2 - 6)
+				station(sp[1], sp[2], CFrame.lookAt(spot, spot - best.CFrame.LookVector), sp[3])
+				print(string.format("[World] %s is in the secret room %d studs from the spawn", sp[2], room.d))
+			elseif traderHit then
+				-- Not enough secret rooms: fall back to standing by the spawn's trader.
+				local tcf = CFrame.lookAt(traderHit.Position, Vector3.new(spawnPos.X, traderHit.Position.Y, spawnPos.Z))
+				local want = (tcf * CFrame.new(-16 + i * 8, 0, 0)).Position
+				local hit = groundAt(want.X, want.Z)
+				if hit then
+					station(sp[1], sp[2], CFrame.lookAt(hit.Position, Vector3.new(spawnPos.X, hit.Position.Y, spawnPos.Z)), sp[3])
+				end
+			end
 		end
 	end
 	-- Small lived-in scenes between the camps: one to three per island.

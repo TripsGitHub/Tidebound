@@ -28,6 +28,7 @@ local holdingClick = false
 local holdingPickup = false
 local nextSwing = 0
 local nextPickup = 0
+local touchStarts: { [InputObject]: { pos: Vector3, at: number, moved: boolean, holding: boolean? } } = {}
 
 local function hold(itemId: string?)
 	Remotes.Equip:FireServer(itemId)
@@ -119,6 +120,8 @@ require(script.Parent.AdminMenu).init(UI.root :: ScreenGui)
 require(script.Parent.CrateOpen).init()
 require(script.Parent.Settings).start()
 require(script.Parent.Mobile).start(UI.root :: ScreenGui)
+require(script.Parent.HudToggle).init(UI.root :: ScreenGui)
+require(script.Parent.Guide).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 
 -- Swinging -----------------------------------------------------------------------
@@ -148,9 +151,17 @@ local function trySwing()
 		end
 		return
 	end
-	if info.target and info.kind ~= "drop" and info.inRange then
-		Remotes.Hit:FireServer(info.target)
-		UI.targetHit(info.target)
+	local target = if info.target and info.kind ~= "drop" and info.kind ~= "structure" and info.inRange then info.target else nil
+	if not target and info.target and info.kind == "structure" and info.inRange then
+		target = info.target -- structures only when you point right at them
+	end
+	if not target then
+		-- Not pointing at anything in reach: hit whatever is right next to you.
+		target = Hover.nearestTarget()
+	end
+	if target then
+		Remotes.Hit:FireServer(target)
+		UI.targetHit(target)
 	elseif player.Character then
 		-- Swinging at nothing still swings.
 		task.spawn(Effects.swing, player.Character)
@@ -222,8 +233,15 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		Pointer.setTouch(if input.UserInputType == Enum.UserInputType.Touch then input.Position else nil)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		-- A finger on the screen is often turning the camera, so it only acts once we
+		-- know it's a tap (lifted quickly without sliding) or a still hold (keeps
+		-- swinging). See the touch watcher below.
+		touchStarts[input] = { pos = input.Position, at = os.clock(), moved = false }
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		Pointer.setTouch(nil)
 		-- Clicking a dropped item pops up its pickup prompt instead of swinging.
 		Hover.refresh()
 		local info = Hover.get()
@@ -266,8 +284,33 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
+-- A tap (or the start of a still hold) on the world: the same as a click.
+local function touchAct(pos: Vector3, hold: boolean)
+	Pointer.setTouch(pos)
+	Hover.refresh()
+	local info = Hover.get()
+	if info.kind == "drop" and info.target and info.inRange then
+		UI.selectDrop(info.target)
+		return
+	end
+	UI.selectDrop(nil)
+	primaryAction()
+	if not hold then
+		holdingClick = false -- a tap is one swing
+	end
+end
+
 UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.Touch then
+		local t = touchStarts[input]
+		touchStarts[input] = nil
+		if t and not t.moved and not t.holding and os.clock() - t.at < 0.35 then
+			touchAct(t.pos, false)
+		end
+		if t and t.holding then
+			holdingClick = false
+		end
+	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 		holdingClick = false
 	elseif input.KeyCode == Enum.KeyCode.F then
 		holdingPickup = false
@@ -275,7 +318,23 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 UserInputService.TouchMoved:Connect(function(input)
-	Pointer.setTouch(input.Position)
+	local t = touchStarts[input]
+	if t and not t.holding and (Vector2.new(input.Position.X, input.Position.Y) - Vector2.new(t.pos.X, t.pos.Y)).Magnitude > 14 then
+		t.moved = true -- a camera drag, not a tap
+	end
+	if t and t.holding then
+		Pointer.setTouch(input.Position)
+	end
+end)
+
+-- A finger held still for a moment starts swinging (and keeps going while held).
+RunService.Heartbeat:Connect(function()
+	for _, t in touchStarts do
+		if not t.moved and not t.holding and os.clock() - t.at >= 0.35 then
+			t.holding = true
+			touchAct(t.pos, true)
+		end
+	end
 end)
 
 -- Hold the mouse to keep swinging; hold F to vacuum up nearby drops.
@@ -329,11 +388,17 @@ Remotes.WorldEvent.OnClientEvent:Connect(function(text: string, kind: string?)
 	end
 	task.spawn(chatLog, text, kind)
 end)
--- Joining while the merchant is already set up: log where they are too.
+-- Joining with wandering traders already out: log where the rarest one is.
 task.spawn(function()
-	local place = workspace:GetAttribute("MerchantPlace")
-	if place then
-		chatLog("The wandering merchant is on " .. place .. " until " .. (workspace:GetAttribute("MerchantUntil") or "later"), "merchant")
+	local name = workspace:GetAttribute("MerchantName")
+	local folder = workspace:WaitForChild("Wanderers", 30)
+	if name and folder then
+		for _, m in folder:GetChildren() do
+			if m:GetAttribute("TraderKind") == name and m:GetAttribute("Place") then
+				chatLog("A " .. tostring(m:GetAttribute("Rarity")) .. " " .. name .. " is on " .. tostring(m:GetAttribute("Place")) .. " until " .. tostring(m:GetAttribute("Until")), "merchant")
+				break
+			end
+		end
 	end
 end)
 Remotes.PickedUp.OnClientEvent:Connect(function(itemId, amount)
@@ -356,8 +421,12 @@ Remotes.ChestState.OnClientEvent:Connect(function(model, contents, cap)
 	end
 	UI.showChest(model, contents, cap)
 end)
-Remotes.OpenPanel.OnClientEvent:Connect(function(name)
+Remotes.OpenPanel.OnClientEvent:Connect(function(name, model)
 	InventoryScreen.close()
+	if name == "wanderer" then
+		UI.openWanderer(model)
+		return
+	end
 	UI.openPanel(name)
 	if name == "quests" then
 		Tutorial.flag("quests")

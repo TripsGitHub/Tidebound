@@ -229,8 +229,8 @@ local function drawPlaces(places: StringValue)
 	end
 end
 
--- The wandering merchant: a gold pin with their name wherever they've set up,
--- moved each time they pack up and go.
+-- The rarest wandering trader out right now: a gold pin with their name wherever
+-- they've set up, moved each time they pack up and go.
 local function drawMerchant()
 	local pin = new("Frame", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = rgb(250, 200, 60), BorderSizePixel = 0, Visible = false, ZIndex = 5 }, {
 		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -241,6 +241,7 @@ local function drawMerchant()
 	table.insert(pinned, new("UIScale", { Parent = tag, Scale = 1 / zoom }))
 	local function place()
 		local at = workspace:GetAttribute("MerchantAt")
+		tag.Text = tostring(workspace:GetAttribute("MerchantName") or "Trader")
 		pin.Visible = typeof(at) == "Vector3"
 		tag.Visible = pin.Visible
 		if typeof(at) == "Vector3" then

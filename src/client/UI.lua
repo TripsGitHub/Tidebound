@@ -732,7 +732,7 @@ function UI.merchantBanner(text: string)
 	local words = new("Frame", { Parent = box, LayoutOrder = 2, Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 41 }, {
 		new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2) }),
 	})
-	label({ Parent = words, LayoutOrder = 1, Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Text = "WANDERING MERCHANT", TextScaled = false, TextSize = 18, TextColor3 = C.gold, ZIndex = 42 })
+	label({ Parent = words, LayoutOrder = 1, Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Text = "WANDERING TRADER", TextScaled = false, TextSize = 18, TextColor3 = C.gold, ZIndex = 42 })
 	label({ Parent = words, LayoutOrder = 2, Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, Text = (string.gsub(text, "^The wandering merchant ", "")), TextScaled = false, TextSize = 24, ZIndex = 42 })
 	local scale = new("UIScale", { Parent = box, Scale = 0.6 })
 	box.Position = UDim2.new(0.5, 0, 0, 60)
@@ -1081,27 +1081,63 @@ local function recipeRow(list: Instance, i: number, recipe)
 end
 
 -- The wandering merchant: what they'll make this stop. You bring the materials.
-local function rebuildMerchant()
-	local list = panelLists.merchant
-	clear(list)
-	local place = workspace:GetAttribute("MerchantPlace") or "?"
-	local untilPhase = workspace:GetAttribute("MerchantUntil") or "later"
-	label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 36), Text = "On " .. place .. " until " .. untilPhase .. ". Bring the materials and I'll make it.", TextWrapped = true, TextScaled = false, TextSize = 15 })
-	local i = 0
-	for id in string.gmatch(workspace:GetAttribute("MerchantStock") or "", "[^,]+") do
-		for _, rc in Recipes do
-			if rc.id == id and Items[id] then
-				i += 1
-				recipeRow(list, i, rc)
-				break
-			end
+-- A wandering trader (Wanderers.lua): what they sell and what they'll buy, read off
+-- their model's attributes ("item:amount:price,...").
+local wanderer: Model? = nil
+local function offers(text: string?): { { item: string, amount: number, price: number } }
+	local out = {}
+	for chunk in string.gmatch(text or "", "[^,]+") do
+		local bits = string.split(chunk, ":")
+		if #bits == 3 and Items[bits[1]] then
+			table.insert(out, { item = bits[1], amount = tonumber(bits[2]) or 1, price = tonumber(bits[3]) or 0 })
 		end
 	end
+	return out
+end
+local RARITY = { Common = Color3.fromRGB(230, 230, 230), Uncommon = Color3.fromRGB(120, 220, 120), Rare = Color3.fromRGB(170, 150, 255), Legendary = Color3.fromRGB(255, 205, 70) }
+local function rebuildWanderer()
+	local list = panelLists.wanderer
+	clear(list)
+	local m = wanderer
+	if not m or not m.Parent then
+		return
+	end
+	local rarity = m:GetAttribute("Rarity") or "Common"
+	label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 22), Text = rarity .. " " .. tostring(m:GetAttribute("TraderKind")), TextScaled = false, TextSize = 18, TextColor3 = RARITY[rarity] or C.text })
+	label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 18), Text = "Here until " .. tostring(m:GetAttribute("Until") or "later"), TextScaled = false, TextSize = 14 })
+	local shells = player:GetAttribute("Shells") or 0
+	local order = 2
+	local function section(title: string, side: string, list2)
+		label({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 22), Text = title, TextScaled = false, TextSize = 18, TextColor3 = C.gold })
+		order += 1
+		for i, of in list2 do
+			local row = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 56) })
+			order += 1
+			local box = UIKit.block({ Parent = row, Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = C.cardDark })
+			Icons.make(of.item, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
+			label({ Parent = row, Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -170, 0, 20), Text = of.amount .. " " .. Items[of.item].name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 16 })
+			local have = state.items[of.item] or 0
+			local ok = if side == "buy" then shells >= of.price else have >= of.amount
+			local sub = if side == "buy" then (of.price .. " Shells") else ("+" .. of.price .. " Shells  (have " .. have .. ")")
+			label({ Parent = row, Position = UDim2.fromOffset(62, 28), Size = UDim2.new(1, -170, 0, 18), Text = sub, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 14, TextColor3 = if ok then C.good else C.bad })
+			button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(84, 30), BackgroundColor3 = if ok then C.good else C.cardLocked, Text = if side == "buy" then "Buy" else "Sell", TextScaled = false, TextSize = 18 }, function()
+				Remotes.WandererTrade:FireServer(m, side, i)
+			end)
+		end
+	end
+	section("For sale", "buy", offers(m:GetAttribute("Sells")))
+	section("Buying", "sell", offers(m:GetAttribute("Buys")))
+end
+
+function UI.openWanderer(model: Model?)
+	wanderer = model
+	UI.openPanel("wanderer")
 end
 
 -- The traders who stay put: everything they make, all the time.
 local TRADERS = {
 	reaper = { title = "The Reaper", line = "Souls for steel. Bring me what the dead leave behind." },
+	merchant = { title = "Curio Dealer", line = "Crates and curiosities from far shores. Bring the materials and they're yours." },
 	blacksmith = { title = "Blacksmith", line = "Bring the materials and I'll forge what no crafting table can." },
 	fish = { title = "The Fish", line = "Blub. Moonstone and treasures from the deep for Aqua gear." },
 }
@@ -1112,7 +1148,7 @@ local function traderRebuilder(kind: string)
 		label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 36), Text = TRADERS[kind].line, TextWrapped = true, TextScaled = false, TextSize = 15 })
 		local i = 0
 		for _, rc in Recipes do
-			if rc.trader == kind and Items[rc.id] then
+			if (rc.trader == kind or (kind == "merchant" and rc.trader == true)) and Items[rc.id] then
 				i += 1
 				recipeRow(list, i, rc)
 			end
@@ -1458,7 +1494,7 @@ local function tribePopup(kind: string, tribeName: string, color: Color3, fromNa
 	end)
 end
 
-local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, merchant = rebuildMerchant, settings = rebuildSettings, store = rebuildStore, tribe = rebuildTribe }
+local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, wanderer = rebuildWanderer, settings = rebuildSettings, store = rebuildStore, tribe = rebuildTribe }
 for kind in TRADERS do
 	rebuilders[kind] = traderRebuilder(kind)
 end
@@ -1564,6 +1600,7 @@ function UI.setQuests(progress, claimed, path)
 	refreshOpen()
 	if path then
 		require(script.Parent.Tutorial).setPath(path)
+		require(script.Parent.Guide).setPath(path)
 	end
 end
 
@@ -1572,7 +1609,7 @@ end
 local function menuButton(parent: Instance, order: number, text: string, key: string, icon: string, onClick: () -> ())
 	local holder = new("Frame", { Parent = parent, LayoutOrder = order, Size = UDim2.fromOffset(66, 74), BackgroundTransparency = 1 })
 	label({ Parent = holder, Size = UDim2.new(1, 0, 0, 16), Text = text, TextScaled = false, TextSize = 16 })
-	local b = new("TextButton", { Parent = holder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.panel, BackgroundTransparency = UIKit.PANEL_ALPHA, Text = "", AutoButtonColor = true }, {
+	local b = new("TextButton", { Parent = holder, Name = "Menu" .. text, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.panel, BackgroundTransparency = UIKit.PANEL_ALPHA, Text = "", AutoButtonColor = true }, {
 		corner(8),
 		stroke(C.rim, 2),
 	})
@@ -1600,7 +1637,7 @@ function UI.init(cb)
 	end)
 
 	-- XP bar (top centre): "Lv. 2 [ 21 / 44 XP ] Lv. 3"
-	local xpRow = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(420, 26), BackgroundTransparency = 1 })
+	local xpRow = new("Frame", { Parent = gui, Name = "XpBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(420, 26), BackgroundTransparency = 1 })
 	levelLeft = label({ Parent = xpRow, Size = UDim2.fromOffset(60, 22), Position = UDim2.fromOffset(0, 2), Text = "Lv. 1", TextScaled = false, TextSize = 22 })
 	levelRight = label({ Parent = xpRow, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(60, 22), Position = UDim2.new(1, 0, 0, 2), Text = "Lv. 2", TextScaled = false, TextSize = 22 })
 	local xpBack = new("Frame", { Parent = xpRow, Position = UDim2.fromOffset(66, 3), Size = UDim2.new(1, -132, 0, 20), BackgroundColor3 = C.panel, BackgroundTransparency = UIKit.PANEL_ALPHA }, { corner(6), stroke(C.rim, 2) })
@@ -1608,7 +1645,7 @@ function UI.init(cb)
 	xpText = label({ Parent = xpBack, Size = UDim2.fromScale(1, 1), Text = "", ZIndex = 2, TextScaled = false, TextSize = 15 })
 
 	-- Compass strip under the XP bar
-	compass = new("Frame", { Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(300, 18), BackgroundTransparency = 1, ClipsDescendants = true })
+	compass = new("Frame", { Parent = gui, Name = "Compass", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(300, 18), BackgroundTransparency = 1, ClipsDescendants = true })
 	for deg = 0, 345, 15 do
 		local names = { [0] = "N", [90] = "E", [180] = "S", [270] = "W" }
 		local cardinal = names[deg]
@@ -1794,14 +1831,13 @@ function UI.init(cb)
 
 	makePanel("quests", "Quest Board")
 	makePanel("shop", "Trader")
-	makePanel("merchant", "Wandering Merchant")
-	panels.merchant.Size = UDim2.fromOffset(440, 440)
-	-- Walk away from the merchant and the panel closes.
+	makePanel("wanderer", "Wandering Trader")
+	panels.wanderer.Size = UDim2.fromOffset(440, 480)
+	-- Walk away from the trader (or they pack up) and the panel closes.
 	RunService.Heartbeat:Connect(function()
-		if openPanel == "merchant" then
+		if openPanel == "wanderer" then
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local at = workspace:GetAttribute("MerchantAt")
-			if not root or typeof(at) ~= "Vector3" or (at - root.Position).Magnitude > 22 then
+			if not root or not wanderer or not wanderer.Parent or (wanderer:GetPivot().Position - root.Position).Magnitude > 22 then
 				UI.closePanels()
 			end
 		end

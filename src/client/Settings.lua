@@ -24,7 +24,7 @@ Settings.LIST = {
 	{ key = "shadows", kind = "toggle", label = "Shadows", default = true },
 	{ key = "glow", kind = "toggle", label = "Bloom and sun rays", default = true },
 	{ key = "uiScale", kind = "slider", label = "Interface size", min = 60, max = 130, step = 5, default = 100, suffix = "%" },
-	{ key = "autoPickup", kind = "toggle", label = "Auto pick up", default = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled, hint = "Grab things as you walk over them (not what you dropped)." },
+	{ key = "autoPickupOn", kind = "toggle", label = "Auto pick up", default = false, hint = "Grab things as you walk over them (not what you dropped)." },
 	{ section = "Combat" },
 	{ key = "damageNumbers", kind = "toggle", label = "Damage numbers", default = true, hint = "The numbers over what you hit." },
 	{ key = "healthMarkers", kind = "toggle", label = "Your hurt and heal markers", default = true },

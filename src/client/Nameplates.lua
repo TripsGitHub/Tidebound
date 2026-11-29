@@ -20,7 +20,8 @@ local Nameplates = {}
 local W, H = 230, 100
 local plates: { [BillboardGui]: { head: BasePart, scale: UIScale } } = {}
 local function plateScale(dist: number): number
-	return math.clamp(24 / math.max(dist, 1), 0.4, 1)
+	-- Shrinks with distance like the world does, so a far plate never dwarfs its owner.
+	return math.clamp(24 / math.max(dist, 1), 0.12, 1)
 end
 
 -- plank, darker edge, rope lashings, token, token rim, name colour
@@ -67,7 +68,7 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		Size = UDim2.fromOffset(W, H),
 		StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0),
 		AlwaysOnTop = false,
-		MaxDistance = 160,
+		MaxDistance = 75,
 		LightInfluence = 0,
 		Parent = head,
 	})

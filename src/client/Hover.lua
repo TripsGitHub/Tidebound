@@ -112,6 +112,47 @@ function Hover.dropUnderMouse(): Model?
 	return best
 end
 
+-- The thing to hit when you swing without pointing at anything: the closest node,
+-- animal or other player within hit range, favouring what's in front of you. Lets
+-- you fight and harvest by just swinging next to something (handy on phones).
+function Hover.nearestTarget(): (Model?, string?)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil, nil
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character :: Instance, workspace.CurrentCamera }
+	local seen: { [Model]: boolean } = {}
+	local best, bestScore = nil, math.huge
+	local bestKind = nil
+	local facing = root.CFrame.LookVector
+	for _, part in workspace:GetPartBoundsInRadius(root.Position, Config.HitRange + 6, params) do
+		local model, kind = classify(part)
+		if model and not seen[model] and (kind == "node" or kind == "animal" or kind == "player") then
+			seen[model] = true
+			local ok = not model:GetAttribute("Depleted")
+			if kind == "player" or kind == "animal" then
+				local hum = model:FindFirstChildOfClass("Humanoid")
+				ok = ok and (kind == "animal" or (hum ~= nil and hum.Health > 0))
+			end
+			local d = distanceTo(model)
+			if ok and d <= Config.HitRange then
+				local to = model:GetPivot().Position - root.Position
+				to = Vector3.new(to.X, 0, to.Z)
+				local ahead = if to.Magnitude > 0.1 then facing:Dot(to.Unit) else 1
+				-- Behind you counts as a few studs further away.
+				local score = d + (1 - ahead) * 3
+				if score < bestScore then
+					best, bestScore, bestKind = model, score, kind
+				end
+			end
+		end
+	end
+	return best, bestKind
+end
+
 function Hover.get(): Info
 	return current
 end

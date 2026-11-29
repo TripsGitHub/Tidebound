@@ -126,8 +126,9 @@ function Tutorial.start(parent: ScreenGui)
 	game:GetService("RunService").Heartbeat:Connect(function()
 		if frame and state.index ~= nil then
 			local open = inv ~= nil and (inv :: GuiObject).Visible
-			if frame.Visible == open then
-				frame.Visible = not open
+			local want = not open and not parent:GetAttribute("Minimised")
+			if frame.Visible ~= want then
+				frame.Visible = want
 			end
 		end
 	end)
