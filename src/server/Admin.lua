@@ -20,6 +20,8 @@
 --   /kill <player>  /kick <player>  /respawn [player]
 --   /mob <kind> [n]            spawn a herd of animals next to you (/mob list)
 --   /cleardrops                remove every loose drop on the ground
+--   /wipe <player|UserId>      reset someone's progress for good (asks you to add
+--                              "confirm" first; they're kicked and start fresh)
 -- Admins also get the admin menu (the Admin button, or F4): every island, every
 -- command, free cam, spectating and a live list of players (client/AdminMenu.lua).
 local Lighting = game:GetService("Lighting")
@@ -161,7 +163,7 @@ end
 local commands: { [string]: (Player, { string }) -> () } = {}
 
 commands.cmds = function(player)
-	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor")
+	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor /wipe")
 end
 
 commands.tp = function(player, args)
@@ -387,6 +389,49 @@ commands.kill = function(player, args)
 	else
 		tell(player, "Usage: /kill <player>", "warn")
 	end
+end
+
+-- Reset progress: level, items, Shells, quests and base, gone for good. Needs
+-- "confirm" on the end, so a typo can't wipe anyone (the admin menu asks "are you
+-- sure?" and adds it).
+local wiping: { [number]: boolean } = {}
+commands.wipe = function(player, args)
+	local confirmed = args[#args] and args[#args]:lower() == "confirm"
+	if confirmed then
+		table.remove(args)
+	end
+	local what = table.concat(args, " ")
+	if what == "" then
+		tell(player, "Usage: /wipe <player or UserId> confirm", "warn")
+		return
+	end
+	local target = findPlayer(what)
+	local userId = if target then target.UserId else tonumber(what)
+	if not userId then
+		tell(player, "No player called '" .. what .. "' on this server (an offline player needs their UserId)", "warn")
+		return
+	end
+	local who = if target then target.DisplayName else "UserId " .. userId
+	if not confirmed then
+		tell(player, ("This wipes %s's level, items, Shells, quests and base for good. Type /wipe %s confirm to do it"):format(who, what), "warn")
+		return
+	end
+	if wiping[userId] then
+		return
+	end
+	wiping[userId] = true
+	task.spawn(function()
+		local ok, msg = require(Systems.Save).reset(userId, target)
+		wiping[userId] = nil
+		if ok then
+			tell(player, "Reset " .. who .. "'s progress: " .. msg)
+			if target and target.Parent then
+				target:Kick("An admin reset your progress. Rejoin to start fresh!")
+			end
+		else
+			tell(player, "Couldn't reset " .. who .. ": " .. msg, "warn")
+		end
+	end)
 end
 
 commands.kick = function(player, args)

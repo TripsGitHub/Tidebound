@@ -239,6 +239,49 @@ function Save.leave(player: Player)
 	end)
 end
 
+-- Wipes a player's save for good (the admin "Reset progress" option). The player, if
+-- they're on this server, stops being saved first, so nothing writes their old state
+-- back; the caller then kicks them and they start fresh when they rejoin. Offline
+-- players can be reset by UserId too, unless they're playing on another server right
+-- now (that server would just save over the reset). Yields. Returns ok, message.
+function Save.reset(userId: number, player: Player?): (boolean, string)
+	if player then
+		loaded[player] = nil
+		while saving[player] do
+			task.wait(0.2)
+		end
+	end
+	if not store then
+		return true, "saving is off on this server, so there was no save to wipe"
+	end
+	local jobId = if game.JobId ~= "" then game.JobId else "studio"
+	local busy = false
+	local ok = retry("reset " .. userId, function()
+		return (store :: DataStore):UpdateAsync(key(userId), function(old)
+			local lock = type(old) == "table" and old.lock
+			if
+				not player
+				and type(lock) == "table"
+				and lock.job ~= jobId
+				and type(lock.time) == "number"
+				and os.time() - lock.time < LOCK_STALE_SECONDS
+			then
+				busy = true
+				return nil
+			end
+			-- No version number, so the next load treats them as a brand new player.
+			return { resetAt = os.time() }
+		end)
+	end)
+	if busy then
+		return false, "they're playing on another server right now. Reset them from that server"
+	end
+	if not ok then
+		return false, "couldn't reach Roblox's save service. Try again in a minute"
+	end
+	return true, "their save was wiped"
+end
+
 function Save.start()
 	-- Autosave, spread out so every player isn't saved in the same second.
 	task.spawn(function()

@@ -76,6 +76,38 @@ local function smallButton(parent: Instance, text: string, onClick: () -> (), co
 	return button({ Parent = parent, Text = text, LayoutOrder = order or 0, Size = UDim2.fromOffset(118, 32), BackgroundColor3 = colour or C.button, TextSize = 15, TextScaled = false }, onClick)
 end
 
+-- "Are you sure?" before wiping someone's progress.
+local function confirmReset(name: string, display: string, isMe: boolean)
+	local old = panel:FindFirstChild("ConfirmReset")
+	if old then
+		old:Destroy()
+	end
+	local shade = new("TextButton", { Parent = panel, Name = "ConfirmReset", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, ZIndex = 60 }, { corner(6) })
+	local card = UIKit.panel({ Parent = shade, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 220), ZIndex = 61 })
+	local whose = if isMe then "your" else display .. "'s"
+	label({ Parent = card, Text = "Are you sure?", Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), TextSize = 26, TextScaled = false, TextColor3 = C.bad, ZIndex = 62 })
+	label({
+		Parent = card,
+		Text = "This resets " .. whose .. " progress for good: level, items, gear, Shells, quests and base. "
+			.. (if isMe then "You'll" else "They'll")
+			.. " be kicked and start fresh on rejoining. This can't be undone.",
+		Position = UDim2.fromOffset(20, 54),
+		Size = UDim2.new(1, -40, 0, 90),
+		TextWrapped = true,
+		TextScaled = false,
+		TextSize = 16,
+		ZIndex = 62,
+	})
+	local function close()
+		shade:Destroy()
+	end
+	button({ Parent = card, Text = "Cancel", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -8, 1, -16), Size = UDim2.fromOffset(150, 38), BackgroundColor3 = C.button, TextSize = 18, TextScaled = false, ZIndex = 62 }, close)
+	button({ Parent = card, Text = "Yes, reset", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 8, 1, -16), Size = UDim2.fromOffset(150, 38), BackgroundColor3 = C.bad, TextSize = 18, TextScaled = false, ZIndex = 62 }, function()
+		close()
+		run("wipe " .. name .. " confirm")
+	end)
+end
+
 -- Islands --------------------------------------------------------------------------
 
 local function buildIslands(page: Frame)
@@ -211,10 +243,16 @@ local function buildPlayers(page: Frame)
 				act("Kick", function()
 					run("kick " .. p.name)
 				end, C.bad)
+				act("Reset", function()
+					confirmReset(p.name, p.display, false)
+				end, C.bad)
 			else
 				act("Respawn", function()
 					run("respawn")
 				end)
+				act("Reset", function()
+					confirmReset(p.name, p.display, true)
+				end, C.bad)
 			end
 		end
 	end
@@ -237,6 +275,9 @@ local function buildCommands(page: Frame)
 			run(c[2])
 		end)
 	end
+	smallButton(me, "Reset progress", function()
+		confirmReset(player.Name, player.DisplayName, true)
+	end, C.bad)
 	local move = section("Movement")
 	for _, c in { { "Walk 16", "speed 16" }, { "Walk 50", "speed 50" }, { "Walk 120", "speed 120" }, { "Jump 50", "jump 50" }, { "Jump 150", "jump 150" } } do
 		smallButton(move, c[1], function()
