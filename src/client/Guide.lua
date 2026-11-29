@@ -21,6 +21,7 @@ local Items = require(Shared.Items)
 local UIKit = require(script.Parent.UIKit)
 local Glyphs = require(script.Parent.Glyphs)
 local InventoryScreen = require(script.Parent.InventoryScreen)
+local Recipes = require(Shared.Recipes)
 
 local Guide = {}
 local player = Players.LocalPlayer
@@ -257,15 +258,52 @@ function Guide.start(parent: ScreenGui)
 			openedFor = nil
 		end
 		if def and def.type == "craft" and def.item then
-			point(nil, "")
 			local have = InventoryScreen.count(def.item) > 0
 			if have and AFTER_CRAFT[def.item] then
+				point(nil, "")
 				spotlight(nil, "")
 				hint(AFTER_CRAFT[def.item])
 				return
 			end
-			hint(nil)
 			local name = Items[def.item] and Items[def.item].name or "it"
+			-- Not enough to craft it yet: no dimming or forced screens. Say what's
+			-- missing and point at where it comes from instead.
+			if not have then
+				local missing, first = {}, nil
+				for _, r in Recipes do
+					if r.id == def.item and not r.trader then
+						for id, amount in r.cost do
+							local short = amount - InventoryScreen.count(id)
+							if short > 0 then
+								table.insert(missing, short .. " " .. (Items[id] and Items[id].name or id))
+								first = first or id
+							end
+						end
+						break
+					end
+				end
+				if #missing > 0 then
+					spotlight(nil, "")
+					wasOpen = isOpen
+					hint("Gather " .. table.concat(missing, ", ") .. " to craft a " .. name)
+					if os.clock() - lastScan > 0.5 then
+						lastScan = os.clock()
+						if first == "stone" then
+							point(nearest("Nodes", isBoulder), "Hit the boulder!")
+						elseif first == "log" or first == "stick" or first == "leaves" then
+							point(nearest("Nodes", isTree), "Hit the tree!")
+						elseif first == "leather" or first == "raw_meat" then
+							point(nearest("Animals", isBoar), "Hunt the boar!")
+						else
+							point(nil, "")
+						end
+					end
+					arrowHead.Position = UDim2.new(0.5, 0, 0, 26 + 6 * math.sin(os.clock() * 5))
+					return
+				end
+			end
+			hint(nil)
+			point(nil, "")
 			if not isOpen then
 				spotlight(hud and hud:FindFirstChild("MenuInventory", true) :: GuiObject?, "Open your Inventory to craft a " .. name)
 			else
