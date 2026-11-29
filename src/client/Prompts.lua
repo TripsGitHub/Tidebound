@@ -59,20 +59,45 @@ local ORDER = { E = 1, F = 2, G = 3, R = 4, L = 9 }
 type Group = { board: BillboardGui, list: Frame, count: number }
 local groups: { [Instance]: Group } = {}
 
+-- The whole build a prompt belongs to: the outermost model under its folder, so a
+-- cart's seat (its own little model) still stacks with the cart's Open and Lock.
 local function groupKey(prompt: ProximityPrompt): Instance?
 	local p = prompt.Parent
-	local model = p and p:FindFirstAncestorWhichIsA("Model")
-	if model and model ~= workspace then
-		return model
+	local best: Instance? = nil
+	local at = p
+	while at and at ~= workspace and at ~= game do
+		if at:IsA("Model") then
+			best = at
+		end
+		at = at.Parent
 	end
-	return p
+	return best or p
 end
 
 local ROW_H = 58
 
+local function where(inst: Instance?): Vector3?
+	if inst and inst:IsA("BasePart") then
+		return inst.Position
+	elseif inst and inst:IsA("Attachment") then
+		return inst.WorldPosition
+	elseif inst and inst:IsA("Model") then
+		return inst:GetPivot().Position
+	end
+	return nil
+end
+
 local function groupFor(prompt: ProximityPrompt, gui: Instance): Group
 	local key = groupKey(prompt) :: Instance
 	local g = groups[key]
+	-- A big model with prompts far apart: those get boards of their own.
+	if g and g.board.Parent then
+		local a, b = where(g.board.Adornee), where(prompt.Parent)
+		if a and b and (a - b).Magnitude > 10 then
+			key = prompt.Parent :: Instance
+			g = groups[key]
+		end
+	end
 	if g and g.board.Parent then
 		return g
 	end

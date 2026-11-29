@@ -26,19 +26,69 @@ end
 
 local DARK = Color3.fromRGB(40, 30, 20)
 
--- A bold arrow pointing down; rotate `parent` to point it any other way (90 = left,
--- 180 = up, 270 = right).
+-- A clean triangle pointing down, filling the bottom of `parent` (its width), with
+-- the apex at the bottom edge. A square turned 45 degrees inside a CanvasGroup that
+-- shows only its lower half: crisp straight edges at any size, no rough overlaps.
+local function triangle(parent: GuiObject, widthScale: number, raise: number, colour: Color3, zi: number, alpha: number?): CanvasGroup
+	local canvas = Instance.new("CanvasGroup")
+	canvas.BackgroundTransparency = 1
+	canvas.BorderSizePixel = 0
+	canvas.AnchorPoint = Vector2.new(0.5, 1)
+	canvas.Position = UDim2.fromScale(0.5, 1 - raise)
+	canvas.Size = UDim2.fromScale(widthScale, 1)
+	canvas.ZIndex = zi
+	canvas.GroupTransparency = alpha or 0
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 2 -- a right-angled head: twice as wide as it is tall
+	ar.DominantAxis = Enum.DominantAxis.Width
+	ar.Parent = canvas
+	canvas.Parent = parent
+	local sq = Instance.new("Frame")
+	sq.BorderSizePixel = 0
+	sq.AnchorPoint = Vector2.new(0.5, 0.5)
+	sq.Position = UDim2.fromScale(0.5, 0)
+	sq.Size = UDim2.fromScale(0.7071, 0.7071 * 2)
+	sq.Rotation = 45
+	sq.BackgroundColor3 = colour
+	sq.ZIndex = zi
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.08, 0)
+	c.Parent = sq
+	sq.Parent = canvas
+	return canvas
+end
+
+-- A bold arrow pointing down, in the game's carved-wood style: a soft shadow, a dark
+-- outline, the fill, and a light bevel down one side. Rotate `parent` to point it
+-- another way (90 = left, 180 = up, 270 = right).
 function Glyphs.arrow(parent: GuiObject, colour: Color3, edge: Color3?)
 	local e = edge or DARK
-	-- Outline first (a touch bigger), then the fill on top.
-	for pass = 1, 2 do
-		local grow = if pass == 1 then 0.08 else 0
-		local col = if pass == 1 then e else colour
-		local zi = z(parent, pass)
-		part(parent, { Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.26 + grow, 0.56 + grow), BackgroundColor3 = col, ZIndex = zi }, 0.2)
-		part(parent, { Position = UDim2.fromScale(0.33, 0.66), Size = UDim2.fromScale(0.5 + grow, 0.2 + grow), Rotation = 45, BackgroundColor3 = col, ZIndex = zi }, 0.5)
-		part(parent, { Position = UDim2.fromScale(0.67, 0.66), Size = UDim2.fromScale(0.5 + grow, 0.2 + grow), Rotation = -45, BackgroundColor3 = col, ZIndex = zi }, 0.5)
-	end
+	local light = colour:Lerp(Color3.new(1, 1, 1), 0.45)
+	-- shadow
+	local shadow = Instance.new("Frame")
+	shadow.BackgroundTransparency = 1
+	shadow.Size = UDim2.fromScale(1, 1)
+	shadow.Position = UDim2.fromScale(0.05, 0.05)
+	shadow.ZIndex = z(parent, 1)
+	shadow.Parent = parent
+	part(shadow, { Position = UDim2.fromScale(0.5, 0.32), Size = UDim2.fromScale(0.42, 0.58), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.6, ZIndex = z(parent, 1) }, 0.25)
+	triangle(shadow, 1, 0, Color3.new(0, 0, 0), z(parent, 1), 0.6)
+	-- outline
+	part(parent, { Position = UDim2.fromScale(0.5, 0.31), Size = UDim2.fromScale(0.44, 0.6), BackgroundColor3 = e, ZIndex = z(parent, 2) }, 0.3)
+	triangle(parent, 1, 0, e, z(parent, 2))
+	-- fill
+	part(parent, { Position = UDim2.fromScale(0.5, 0.32), Size = UDim2.fromScale(0.3, 0.54), BackgroundColor3 = colour, ZIndex = z(parent, 3) }, 0.3)
+	triangle(parent, 0.78, 0.075, colour, z(parent, 3))
+	-- bevel: a lighter strip down the left of the shaft
+	part(parent, { Position = UDim2.fromScale(0.42, 0.3), Size = UDim2.fromScale(0.08, 0.42), BackgroundColor3 = light, ZIndex = z(parent, 4) }, 0.5)
+end
+
+-- Just the head of an arrow, for small buttons where a shaft would be a smudge.
+function Glyphs.point(parent: GuiObject, colour: Color3, edge: Color3?)
+	local e = edge or DARK
+	local holder = Glyphs.holder({ Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(1, 0.75), ZIndex = parent.ZIndex })
+	triangle(holder, 1, 0, e, z(parent, 1))
+	triangle(holder, 0.7, 0.1, colour, z(parent, 2))
 end
 
 -- A padlock, shut or open.
@@ -149,8 +199,8 @@ function Glyphs.foldButton(props: { [string]: any }, rotation: number, onClick: 
 	st.Thickness = 1
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	st.Parent = b
-	local holder = Glyphs.holder({ Parent = b, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.7), Rotation = rotation, ZIndex = b.ZIndex })
-	Glyphs.arrow(holder, Color3.fromRGB(255, 236, 170))
+	local holder = Glyphs.holder({ Parent = b, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6), SizeConstraint = Enum.SizeConstraint.RelativeYY, Rotation = rotation, ZIndex = b.ZIndex })
+	Glyphs.point(holder, Color3.fromRGB(255, 236, 170))
 	b.Activated:Connect(onClick)
 	return b, function(r: number)
 		holder.Rotation = r
