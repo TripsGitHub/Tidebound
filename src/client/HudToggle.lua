@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local UIKit = require(script.Parent.UIKit)
 
 local HudToggle = {}
-local HIDE = { "XpBar", "Compass", "Tutorial", "Minimap", "MapTab", "PlayerList", "KillFeed", "AdminButton" }
+local HIDE = { "XpBar", "Compass", "Tutorial", "Minimap", "MapTab", "PlayerList", "PlayerListTab", "KillFeed", "AdminButton", "GuideHint" }
 
 function HudToggle.init(hud: ScreenGui)
 	local C = UIKit.Colors

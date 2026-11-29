@@ -160,7 +160,7 @@ local function relocate(phase: number)
 				rarest = entry
 			end
 			local text = "A " .. kind.rarity .. " " .. kind.name .. " has set up on " .. stop.place .. " until " .. untilPhase
-			Remotes.WorldEvent:FireAllClients(text, if kind.rarity == "Rare" or kind.rarity == "Legendary" then "merchant" else "world")
+			Remotes.WorldEvent:FireAllClients(text, if kind.rarity == "Rare" or kind.rarity == "Legendary" then "trader_rare" else "trader")
 		end
 	end
 	if rarest then

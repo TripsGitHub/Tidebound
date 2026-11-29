@@ -12,6 +12,8 @@ Config.BaseBagSize = 60 -- how many items you can carry with no bag equipped
 
 -- Reach
 Config.HitRange = 11 -- how far (studs) you can hit things from
+Config.PvpRange = 7 -- how close another player has to be to hit them (a sword's reach)
+Config.AimDot = 0.35 -- players must be roughly in front of you to hit them (about 70 degrees either side)
 Config.HeldScale = 1.3 -- tools in your hand are drawn this much bigger
 Config.PickupRange = 18 -- how far you can pick up dropped items from
 Config.BuildRange = 36 -- how far away you can place a structure

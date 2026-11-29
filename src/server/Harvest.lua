@@ -344,6 +344,15 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 	if (offset - closest).Magnitude > Config.HitRange then
 		return
 	end
+	-- Another player: within a sword's reach and in front of you (a little slack for lag).
+	if kind == "player" then
+		local to = model:GetPivot().Position - root.Position
+		to = Vector3.new(to.X, 0, to.Z)
+		local ahead = if to.Magnitude > 0.5 then root.CFrame.LookVector:Dot(to.Unit) else 1
+		if (offset - closest).Magnitude > Config.PvpRange + 1.5 or ahead < 0.05 then
+			return
+		end
+	end
 
 	Remotes.Swing:FireAllClients(character)
 	if kind == "node" then

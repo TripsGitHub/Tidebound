@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UIKit = require(script.Parent.UIKit)
+local Glyphs = require(script.Parent.Glyphs)
 
 local new = UIKit.new
 local C = UIKit.Colors
@@ -51,7 +52,7 @@ local caveLayer: Frame
 local caveWorld: Frame
 local darkness: Frame
 local ripple: Frame
-local arrow: TextLabel
+local arrow: Frame
 local depthLabel: TextLabel
 local cell, x0, z0 = 32, 0, 0
 
@@ -229,29 +230,55 @@ local function drawPlaces(places: StringValue)
 	end
 end
 
--- The rarest wandering trader out right now: a gold pin with their name wherever
--- they've set up, moved each time they pack up and go.
+-- Every wandering trader out right now: a sack pin in their rarity's colour with their
+-- name under it, moved each time they pack up and go.
+local RARITY_COLOUR = {
+	Common = rgb(214, 190, 150),
+	Uncommon = rgb(110, 200, 90),
+	Rare = rgb(80, 150, 240),
+	Legendary = rgb(250, 200, 60),
+}
 local function drawMerchant()
-	local pin = new("Frame", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = rgb(250, 200, 60), BorderSizePixel = 0, Visible = false, ZIndex = 5 }, {
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		new("UIStroke", { Color = rgb(70, 44, 16), Thickness = 2 }),
-	})
-	local tag = new("TextLabel", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = "Merchant", TextSize = 12, TextColor3 = rgb(255, 214, 90), TextStrokeTransparency = 0.2, Visible = false, ZIndex = 5 })
-	table.insert(pinned, new("UIScale", { Parent = pin, Scale = 1 / zoom }))
-	table.insert(pinned, new("UIScale", { Parent = tag, Scale = 1 / zoom }))
-	local function place()
-		local at = workspace:GetAttribute("MerchantAt")
-		tag.Text = tostring(workspace:GetAttribute("MerchantName") or "Trader")
-		pin.Visible = typeof(at) == "Vector3"
-		tag.Visible = pin.Visible
-		if typeof(at) == "Vector3" then
-			local p = surfacePixel(at.X, at.Z)
-			pin.Position = UDim2.fromOffset(p.X, p.Y)
-			tag.Position = UDim2.fromOffset(p.X, p.Y + 7)
+	local folder = workspace:WaitForChild("Wanderers", 60)
+	if not folder then
+		return
+	end
+	local pins: { [Instance]: { pin: Frame, tag: TextLabel } } = {}
+	local function place(m: Instance)
+		local entry = pins[m]
+		if not entry then
+			local colour = RARITY_COLOUR[m:GetAttribute("Rarity") or "Common"] or RARITY_COLOUR.Common
+			local pin = Glyphs.holder({ Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(14, 14), ZIndex = 5 })
+			Glyphs.sack(pin, colour)
+			local tag = new("TextLabel", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = m.Name, TextSize = 11, TextColor3 = colour:Lerp(rgb(255, 255, 255), 0.4), TextStrokeTransparency = 0.2, ZIndex = 5 })
+			table.insert(pinned, new("UIScale", { Parent = pin, Scale = 1 / zoom }))
+			table.insert(pinned, new("UIScale", { Parent = tag, Scale = 1 / zoom }))
+			entry = { pin = pin, tag = tag }
+			pins[m] = entry
+		end
+		local at = (m :: Model):GetPivot().Position
+		local p = surfacePixel(at.X, at.Z)
+		entry.pin.Position = UDim2.fromOffset(p.X, p.Y)
+		entry.tag.Position = UDim2.fromOffset(p.X, p.Y + 8)
+	end
+	local function drop(m: Instance)
+		local entry = pins[m]
+		if entry then
+			entry.pin:Destroy()
+			entry.tag:Destroy()
+			pins[m] = nil
 		end
 	end
-	workspace:GetAttributeChangedSignal("MerchantAt"):Connect(place)
-	place()
+	folder.ChildAdded:Connect(function(m)
+		task.wait(0.5) -- let the model's parts and attributes arrive
+		if m.Parent == folder then
+			place(m)
+		end
+	end)
+	folder.ChildRemoved:Connect(drop)
+	for _, m in folder:GetChildren() do
+		place(m)
+	end
 end
 
 local function loadCaves(data: Folder)
@@ -383,10 +410,10 @@ end
 -- off it, with how far down they are), so players can find them; gates, the Maw and
 -- ways out show once you've been near them.
 local MARK_STYLE = {
-	boss = { colour = rgb(200, 50, 46), glyph = "☠", size = 22 },
-	gate = { colour = rgb(214, 140, 52), glyph = "⛓", size = 18 },
-	maw = { colour = rgb(150, 90, 220), glyph = "◉", size = 20 },
-	exit = { colour = rgb(88, 186, 74), glyph = "▲", size = 16 },
+	boss = { colour = rgb(200, 50, 46), size = 22 },
+	gate = { colour = rgb(214, 140, 52), size = 18 },
+	maw = { colour = rgb(150, 90, 220), size = 20 },
+	exit = { colour = rgb(88, 186, 74), size = 16 },
 }
 placeMarks = function(pos: Vector3)
 	local half = SIZE / 2
@@ -401,11 +428,16 @@ placeMarks = function(pos: Vector3)
 			continue
 		end
 		if not mk.icon then
-			local icon = new("Frame", { Parent = markLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(style.size, style.size), BackgroundColor3 = style.colour, ZIndex = 7 }, {
-				new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-				new("UIStroke", { Color = rgb(255, 245, 220), Thickness = 1.5 }),
-			})
-			new("TextLabel", { Parent = icon, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = style.glyph, TextColor3 = rgb(255, 255, 255), TextScaled = true, FontFace = UIKit.FontFace, ZIndex = 8 })
+			local icon = Glyphs.holder({ Parent = markLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(style.size, style.size), ZIndex = 7 })
+			if mk.kind == "boss" then
+				Glyphs.skull(icon)
+			elseif mk.kind == "gate" then
+				Glyphs.gate(icon, style.colour)
+			elseif mk.kind == "maw" then
+				Glyphs.ring(icon, style.colour)
+			else
+				Glyphs.chevron(icon, style.colour)
+			end
 			if mk.kind == "boss" then
 				mk.tag = new("TextLabel", { Parent = markLayer, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(110, 14), BackgroundTransparency = 1, Text = mk.label, TextColor3 = rgb(255, 220, 210), TextStrokeTransparency = 0.2, TextSize = 12, FontFace = UIKit.FontFace, ZIndex = 8 })
 			end
@@ -418,12 +450,12 @@ placeMarks = function(pos: Vector3)
 			d = d.Unit * edge
 		end
 		mk.icon.Position = UDim2.fromOffset(half + d.X, half + d.Y)
-		mk.icon.BackgroundTransparency = if pinned then 0.25 else 0
+		mk.icon.Size = UDim2.fromOffset(if pinned then style.size * 0.8 else style.size, if pinned then style.size * 0.8 else style.size)
 		if mk.tag then
 			mk.tag.Visible = not pinned
 			mk.tag.Position = UDim2.fromOffset(half + d.X, half + d.Y + style.size / 2)
 			local below = math.floor(pos.Y - mk.p.Y)
-			mk.tag.Text = mk.label .. (if math.abs(below) > 15 then (if below > 0 then "  ↓" else "  ↑") .. math.abs(below) else "")
+			mk.tag.Text = mk.label .. (if math.abs(below) > 15 then "  " .. math.abs(below) .. (if below > 0 then " down" else " up") else "")
 		end
 	end
 end
@@ -577,7 +609,8 @@ function Minimap.init(parent: ScreenGui)
 		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
 		new("UIStroke", { Color = rgb(170, 220, 255), Thickness = 3 }),
 	})
-	arrow = new("TextLabel", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1, Text = "▲", TextColor3 = C.star, TextSize = 16, FontFace = UIKit.FontFace, TextStrokeTransparency = 0, ZIndex = 10 })
+	arrow = Glyphs.holder({ Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(16, 16), ZIndex = 10 })
+	Glyphs.chevron(arrow, C.star)
 	depthLabel = UIKit.label({ Parent = frame, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(SIZE, 18), Text = "", TextScaled = false, TextSize = 15, Visible = false })
 
 	task.spawn(function()
@@ -587,7 +620,7 @@ function Minimap.init(parent: ScreenGui)
 		end
 		drawLand(data)
 		drawPlaces(data:WaitForChild("Places") :: StringValue)
-		drawMerchant()
+		task.spawn(drawMerchant)
 		loadCaves(data)
 	end)
 

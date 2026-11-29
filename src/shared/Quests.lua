@@ -24,6 +24,9 @@ local Quests = {
 }
 
 -- reward: Shells. items: given straight into the bag.
+-- Finishing step 10 (the last guided one, see client/Guide.lua) pays this bonus too.
+Quests.GRADUATE_SHELLS = 100
+
 Quests.PATH = {
 	{ id = "p_logs", title = "Gather wood", text = "Hit trees to collect 10 Small Logs", type = "gather", item = "log", amount = 10, xp = 25, reward = 5 },
 	{ id = "p_rocks", title = "Gather rocks", text = "Hit boulders to collect 8 Small Rocks", type = "gather", item = "stone", amount = 8, xp = 25, reward = 5 },
@@ -34,7 +37,7 @@ Quests.PATH = {
 	{ id = "p_stone", title = "Stone age", text = "Gather 25 Small Rocks with your harvester", type = "gather", item = "stone", amount = 25, xp = 50, reward = 10 },
 	{ id = "p_sharv", title = "Stone tools", text = "Craft a Stone Harvester", type = "craft", item = "stone_harvester", amount = 1, xp = 80, reward = 20 },
 	{ id = "p_ssword", title = "Arm yourself", text = "Craft a Stone Sword", type = "craft", item = "stone_sword", amount = 1, xp = 80, reward = 20, items = { cooked_meat = 3 } },
-	{ id = "p_base", title = "Make a home", text = "Craft and place a Wooden Base", type = "craft", item = "wood_base", amount = 1, xp = 100, reward = 25, items = { log = 10 } },
+	{ id = "p_base", title = "Make a home", text = "Craft and place a Wooden Base", type = "craft", item = "wood_base", amount = 1, xp = 100, reward = 25, items = { log = 10 }, graduate = true },
 	{ id = "p_helm", title = "Stone armour", text = "Craft a Stone Helmet", type = "craft", item = "stone_helmet", amount = 1, xp = 100, reward = 25, items = { supply_crate = 1 } },
 	{ id = "p_hunt", title = "Island hunter", text = "Hunt 5 animals", type = "hunt", amount = 5, xp = 120, reward = 30 },
 	{ id = "p_raft", title = "Set sail", text = "Craft a Log Raft and sail to another island", type = "craft", item = "log_raft", amount = 1, xp = 120, reward = 30 },

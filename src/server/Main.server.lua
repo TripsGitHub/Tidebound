@@ -95,6 +95,17 @@ local function onCharacterAdded(player: Player, character: Model)
 			player:SetAttribute("BedAt", nil)
 		end
 	end
+	-- Past the first five Tribe Path steps (the guided start on Clover Island), you
+	-- wash up somewhere new each time: a random spot on one of the other islands.
+	if player:GetAttribute("BedAt") == nil and Quests.pathIndex(player) > 5 and #WorldBuilder.SpawnSpots > 0 then
+		local pick = WorldBuilder.SpawnSpots[math.random(1, #WorldBuilder.SpawnSpots)]
+		task.defer(function()
+			if character.Parent then
+				character:PivotTo(CFrame.new(pick.at))
+				Remotes.Notify:FireClient(player, "You washed up on " .. pick.place, "good")
+			end
+		end)
+	end
 	if not Inventory.getEquipped(player) then
 		Inventory.setEquipped(player, "rock")
 	end

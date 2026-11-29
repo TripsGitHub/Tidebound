@@ -625,6 +625,7 @@ for _, isl in ISLANDS do
 	isl.r *= MapScale.H
 end
 WorldBuilder.Islands = ISLANDS
+WorldBuilder.SpawnSpots = {} :: { { at: Vector3, place: string } }
 -- The named islands only: these get caves, landmarks and names on the map.
 local NAMED: { Island } = {}
 for _, isl in ISLANDS do
@@ -2707,6 +2708,19 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			end
 		end
 		print("[World] wandering trader stops: " .. #stops)
+		-- Spawn points round the map for players past the first Tribe Path steps (see
+		-- Main.server.lua): a flat, clear spot on each of these islands.
+		for _, name in { "Pine Hills", "Stone Shelf", "Banana Isle", "Tide Isle", "Coral Atoll", "Slime Marsh", "Driftwood Cay" } do
+			for _, isl in ISLANDS do
+				if isl.name == name then
+					local spot = flatSpot(isl, 5, 3)
+					if spot then
+						table.insert(WorldBuilder.SpawnSpots, { at = spot + Vector3.new(0, 3, 0), place = name })
+					end
+				end
+			end
+		end
+		print("[World] spawn points round the map: " .. #WorldBuilder.SpawnSpots)
 		local folderW = Instance.new("Folder")
 		folderW.Name = "Wanderers"
 		folderW.Parent = workspace

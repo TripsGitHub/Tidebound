@@ -399,6 +399,35 @@ function Screen.isOpen(): boolean
 	return root.Visible
 end
 
+-- For the new-player guide (Guide.lua): what's open, and where the Craft buttons are.
+Screen.detailFor = nil :: string?
+Screen.detailCraft = nil :: GuiObject?
+function Screen.isOpen(): boolean
+	return root ~= nil and root.Visible
+end
+function Screen.count(id: string): number
+	return state.items[id] or 0
+end
+function Screen.openRecipe(id: string)
+	for _, recipe in Recipes do
+		if recipe.id == id then
+			if craftTab ~= "All" and craftTab ~= recipe.tab then
+				craftTab = "All"
+				rebuildCrafting()
+			end
+			Screen.details(recipe)
+			return
+		end
+	end
+end
+function Screen.cardCraft(id: string): GuiObject?
+	local entry = craftCards[id]
+	if entry and entry.card.Visible and entry.card.AbsoluteSize.X > 0 then
+		return entry.foot
+	end
+	return nil
+end
+
 function Screen.toggle()
 	root.Visible = not root.Visible
 	inspect(nil)
@@ -416,6 +445,8 @@ end
 -- what it does, each ingredient big with its name and have/need, and Craft.
 local detail: Frame? = nil
 function Screen.closeDetails()
+	Screen.detailFor = nil
+	Screen.detailCraft = nil
 	if detail then
 		local d = detail
 		detail = nil
@@ -492,8 +523,10 @@ function Screen.details(recipe)
 	if isLocked then
 		label({ Parent = row, Size = UDim2.fromOffset(300, 60), Text = "??? Requirements hidden", TextScaled = false, TextSize = 22, TextColor3 = Color3.fromRGB(120, 120, 120) })
 	end
+	Screen.detailFor = recipe.id
+	Screen.detailCraft = nil
 	if level >= recipe.level then
-		textButton({ Parent = d, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(180, 34), Text = "Craft", TextScaled = false, TextSize = 24 }, function()
+		Screen.detailCraft = textButton({ Parent = d, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(180, 34), Text = "Craft", TextScaled = false, TextSize = 24 }, function()
 			callbacks.onCraft(recipe.id)
 			task.defer(function()
 				if detail == d then

@@ -28,7 +28,8 @@ local function setup(model: Instance)
 	local function refresh()
 		local locked = model:GetAttribute("Locked") == true
 		prompt.ActionText = if locked then "Unlock" else "Lock"
-		prompt.ObjectText = if locked then "🔒 Only you" else "Tribe can use"
+		prompt.ObjectText = if locked then "Only you" else "Tribe can use"
+		prompt:SetAttribute("LockState", if locked then "locked" else "open") -- Prompts.lua draws the padlock
 	end
 	refresh()
 	model:GetAttributeChangedSignal("Locked"):Connect(refresh)

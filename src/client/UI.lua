@@ -17,6 +17,7 @@ local StoreList = require(Shared.Store)
 local Remotes = require(Shared.Remotes)
 local UIKit = require(script.Parent.UIKit)
 local Icons = require(script.Parent.Icons)
+local Glyphs = require(script.Parent.Glyphs)
 local Favourites = require(script.Parent.Favourites)
 local Hover = require(script.Parent.Hover)
 local Settings = require(script.Parent.Settings)
@@ -513,11 +514,11 @@ local function statBar(parent: Instance, order: number, name: string, color: Col
 	local row = new("Frame", { Parent = parent, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 26), BackgroundTransparency = 1 })
 	-- Same look as the XP and target bars: square-ish corners, the rim outline, the
 	-- panel colour behind, value centred.
-	label({ Parent = row, Size = UDim2.new(0, 70, 1, 0), Text = name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 17 })
+	local nameLabel = label({ Parent = row, Size = UDim2.new(0, 70, 1, 0), Text = name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 17 })
 	local back = new("Frame", { Parent = row, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 72, 0.5, 0), Size = UDim2.new(1, -72, 0, 20), BackgroundColor3 = C.cardDark, BackgroundTransparency = UIKit.PANEL_ALPHA, BorderSizePixel = 0 }, { corner(6), stroke(C.rim, 2) })
 	local fill = new("Frame", { Parent = back, Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0 }, { corner(6) })
 	local text = label({ Parent = back, Size = UDim2.fromScale(1, 1), Text = "", TextScaled = false, TextSize = 15, ZIndex = 2 })
-	bars[name] = { fill = fill, text = text }
+	bars[name] = { fill = fill, text = text, name = nameLabel, back = back }
 end
 
 local function setBar(name: string, value: number, max: number, textOverride: string?)
@@ -548,7 +549,8 @@ local function healthPending()
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	local pool = player:GetAttribute("HealPool") or 0
 	local p = pending :: Frame
-	if not humanoid or pool <= 0.05 then
+	-- Nothing to show when you're already at full health (the food just tops you up).
+	if not humanoid or pool <= 0.05 or humanoid.Health >= humanoid.MaxHealth - 0.5 then
 		p.Visible = false
 		;(pendingText :: TextLabel).Text = ""
 		return
@@ -559,7 +561,7 @@ local function healthPending()
 	p.Visible = true
 	p.Position = UDim2.fromScale(from, 0)
 	p.Size = UDim2.fromScale(to - from, 1)
-	;(pendingText :: TextLabel).Text = "♥ +" .. math.ceil(pool)
+	;(pendingText :: TextLabel).Text = "+" .. math.ceil(math.min(pool, max - humanoid.Health))
 end
 
 local function hookCharacter(character: Model)
@@ -1296,65 +1298,73 @@ local function rebuildStore()
 	local tabs = new("Frame", { Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	for i, name in { "Crates", "World Events" } do
-		button({ Parent = tabs, LayoutOrder = i, Size = UDim2.fromOffset(if name == "World Events" then 140 else 112, 30), BackgroundColor3 = if storeTab == name then C.good else C.cardDark, Text = name, TextScaled = false, TextSize = 17 }, function()
+	for i, name in { "Crates", "Game Passes", "World Events" } do
+		button({ Parent = tabs, LayoutOrder = i, Size = UDim2.fromOffset(if name == "Crates" then 100 else 136, 30), BackgroundColor3 = if storeTab == name then C.good else C.cardDark, Text = name, TextScaled = false, TextSize = 17 }, function()
 			storeTab = name
 			rebuildStore()
 		end)
 	end
-	local function row(order: number, icon: string?, title: string, sub: string, buttonText: string, buttonColor: Color3, onClick: () -> ())
-		local r = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 66) })
-		local x = 10
+	local function row(order: number, icon: string?, title: string, sub: string, buttonText: string, buttonColor: Color3, onClick: () -> (), height: number?)
+		local r = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, height or 66) })
+		local box = UIKit.block({ Parent = r, Position = UDim2.fromOffset(6, 7), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.cardDark })
 		if icon then
-			local box = UIKit.block({ Parent = r, Position = UDim2.fromOffset(6, 7), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.cardDark })
 			Icons.make(icon, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
-			x = 66
+		else
+			-- Not out yet: a drawn padlock where the picture will go.
+			local lockBox = Glyphs.holder({ Parent = box, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 32), ZIndex = box.ZIndex + 1 })
+			Glyphs.lock(lockBox, true, Color3.fromRGB(170, 160, 140))
 		end
+		local x = 66
 		label({ Parent = r, Position = UDim2.fromOffset(x, 6), Size = UDim2.new(1, -x - 110, 0, 22), Text = title, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 19 })
 		label({ Parent = r, Position = UDim2.fromOffset(x, 30), Size = UDim2.new(1, -x - 110, 0, 32), Text = sub, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.textLight, TextScaled = false, TextSize = 13 })
-		button({ Parent = r, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 30), BackgroundColor3 = buttonColor, Text = buttonText, TextScaled = false, TextSize = 17 }, onClick)
+		button({ Parent = r, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 18), Size = UDim2.fromOffset(96, 30), BackgroundColor3 = buttonColor, Text = buttonText, TextScaled = false, TextSize = 17 }, onClick)
 		return r
+	end
+	local function comingSoon(order: number, sub: string)
+		row(order, nil, "???", sub, "Soon", C.cardDark, function() end)
 	end
 	if storeTab == "Crates" then
 		for i, e in StoreList.CRATES do
-			row(i, e.item, Items[e.item].name, "Opens for a random haul. Rarer crates hold better loot.", e.price .. " Shells", if shells >= e.price then C.good else C.cardDark, function()
+			local def = Items.CRATES[e.item]
+			local loot = if def then def.loot else {}
+			local perRow = 6
+			local lines = math.ceil(#loot / perRow)
+			local r = row(i, e.item, Items[e.item].name, if def then ("%s crate, %d-%d items. What's inside:"):format(def.rarity, def.rolls[1], def.rolls[2]) else "", e.price .. " Shells", if shells >= e.price then C.good else C.cardDark, function()
 				Remotes.StoreBuy:FireServer(e.id)
-			end)
-		end
-	elseif storeTab == "Cosmetics" then
-		local have = {}
-		for id in string.gmatch(player:GetAttribute("Cosmetics") or "", "[^,]+") do
-			have[id] = true
-		end
-		for i, e in StoreList.COSMETICS do
-			local wearing = (e.kind == "trail" and player:GetAttribute("Trail") == e.id) or (e.kind == "nameplate" and player:GetAttribute("Nameplate") == e.style)
-			local r = row(i, nil, e.name, if e.kind == "trail" then "Colours the streak your swing leaves." else "A new look for the plank over your head.", if wearing then "Take off" elseif have[e.id] then "Wear" else e.price .. " Shells", if wearing then C.cardDark elseif have[e.id] or shells >= e.price then C.good else C.cardDark, function()
-				if have[e.id] then
-					Remotes.StoreWear:FireServer(e.id)
-				else
-					Remotes.StoreBuy:FireServer(e.id)
-				end
-			end)
-			-- A swatch of the colour.
-			local sw = new("Frame", { Parent = r, Position = UDim2.fromOffset(10, 12), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = e.color or Color3.fromRGB(150, 104, 64) }, { corner(8), stroke(C.edge, 2) })
-			if e.kind == "nameplate" then
-				local looks = { driftwood = Color3.fromRGB(170, 160, 146), frost = Color3.fromRGB(120, 160, 190), ember = Color3.fromRGB(46, 40, 44) }
-				sw.BackgroundColor3 = looks[e.style] or sw.BackgroundColor3
+			end, 70 + lines * 66)
+			-- The loot table: every item it can hold, how many, and the chance of each pick.
+			local total = 0
+			for _, l in loot do
+				total += l[4]
 			end
-			for _, c in r:GetChildren() do
-				if c:IsA("GuiObject") and c ~= sw and c.Position.X.Offset == 10 then
-					c.Position = UDim2.fromOffset(62, c.Position.Y.Offset)
-				end
+			local grid = new("Frame", { Parent = r, Position = UDim2.fromOffset(8, 66), Size = UDim2.new(1, -16, 0, lines * 66), BackgroundTransparency = 1 }, {
+				new("UIGridLayout", { CellSize = UDim2.fromOffset(58, 62), CellPadding = UDim2.fromOffset(4, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			for j, l in loot do
+				local cell = UIKit.block({ Parent = grid, LayoutOrder = j, BackgroundColor3 = C.cardDark })
+				Icons.make(l[1], cell, UDim2.fromOffset(34, 34), UDim2.new(0.5, -17, 0, 2))
+				local amount = if l[2] == l[3] then tostring(l[2]) else l[2] .. "-" .. l[3]
+				label({ Parent = cell, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 13), Text = "x" .. amount, TextScaled = false, TextSize = 12 })
+				local pct = l[4] / math.max(total, 0.001) * 100
+				label({ Parent = cell, Position = UDim2.fromOffset(0, 47), Size = UDim2.new(1, 0, 0, 13), Text = (if pct < 1 then ("%.1f%%"):format(pct) else ("%d%%"):format(math.floor(pct + 0.5))), TextScaled = false, TextSize = 12, TextColor3 = if pct < 5 then C.gold else C.textLight })
 			end
+		end
+		comingSoon(#StoreList.CRATES + 1, "A new crate is coming soon.")
+	elseif storeTab == "Game Passes" then
+		label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 30), Text = "Game passes are coming soon.", TextWrapped = true, TextScaled = false, TextSize = 15 })
+		for i = 1, 4 do
+			comingSoon(1 + i, "Coming soon.")
 		end
 	else
 		label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 34), Text = "Set off an event for the whole server.", TextWrapped = true, TextScaled = false, TextSize = 15 })
+		local EVENT_ICON = { event_meteors = "moonstone", event_eruption = "obsidian", event_double_xp = "star_shard" }
 		for i, e in StoreList.EVENTS do
 			local ready = e.product and e.product > 0
-			row(i + 1, nil, e.name, e.text, if ready then "R$ " .. e.robux else "Soon", if ready then C.good else C.cardDark, function()
+			row(i + 1, EVENT_ICON[e.id], e.name, e.text, if ready then "R$ " .. e.robux else "Soon", if ready then C.good else C.cardDark, function()
 				Remotes.StoreBuy:FireServer(e.id)
 			end)
 		end
+		comingSoon(#StoreList.EVENTS + 2, "More events are coming soon.")
 	end
 end
 
@@ -1750,6 +1760,24 @@ function UI.init(cb)
 	statBar(stats, 1, "Health", C.health)
 	statBar(stats, 2, "Bag", C.bag)
 	statBar(stats, 3, "Hunger", C.hunger)
+	-- Fold button: shrinks the stats to slim bars with no words.
+	do
+		local folded = false
+		local setArrow
+		_, setArrow = Glyphs.foldButton({ Parent = statsPanel, Name = "Fold", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(20, 18), ZIndex = 6 }, 270, function()
+			folded = not folded
+			statsPanel.Size = UDim2.fromOffset(if folded then 110 else 268, if folded then 64 else 112)
+			for _, n in { "Health", "Bag", "Hunger" } do
+				local b = bars[n]
+				b.name.Visible = not folded
+				b.text.Visible = not folded
+				b.back.Position = UDim2.new(0, if folded then 0 else 72, 0.5, 0)
+				b.back.Size = UDim2.new(1, if folded then 0 else -72, 0, if folded then 10 else 20)
+				b.back.Parent.Size = UDim2.new(1, 0, 0, if folded then 12 else 26)
+			end
+			setArrow(if folded then 90 else 270)
+		end)
+	end
 
 	-- Air: a row of bubbles above the stats that only shows under water (or while
 	-- it refills). Each bubble pops as your air runs down.

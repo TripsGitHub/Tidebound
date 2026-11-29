@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 
 local UIKit = require(script.Parent.UIKit)
+local Glyphs = require(script.Parent.Glyphs)
 
 local C = UIKit.Colors
 local new = UIKit.new
@@ -52,24 +53,58 @@ local function keyText(prompt: ProximityPrompt): string
 	return string.upper(s)
 end
 
-local function build(prompt: ProximityPrompt, gui: ScreenGui)
+-- Prompts on the same thing (a cart's Ride, Open and Lock) share one board and stack
+-- in a neat column, nearest key first, instead of drifting over each other.
+local ORDER = { E = 1, F = 2, G = 3, R = 4, L = 9 }
+type Group = { board: BillboardGui, list: Frame, count: number }
+local groups: { [Instance]: Group } = {}
+
+local function groupKey(prompt: ProximityPrompt): Instance?
+	local p = prompt.Parent
+	local model = p and p:FindFirstAncestorWhichIsA("Model")
+	if model and model ~= workspace then
+		return model
+	end
+	return p
+end
+
+local ROW_H = 58
+
+local function groupFor(prompt: ProximityPrompt, gui: ScreenGui): Group
+	local key = groupKey(prompt) :: Instance
+	local g = groups[key]
+	if g and g.board.Parent then
+		return g
+	end
 	local board = new("BillboardGui", {
 		Name = "TideboundPrompt",
 		AlwaysOnTop = true,
-		Size = UDim2.fromOffset(300, 72),
-		-- UIOffset moves a prompt off its neighbours on the same part (a chest's Open
-		-- and Lock, a cart's Ride): pixels turned into a share of the board's size.
-		SizeOffset = Vector2.new(prompt.UIOffset.X / 300, 0.5 - prompt.UIOffset.Y / 72),
-		StudsOffset = Vector3.new(0, 1, 0),
+		Size = UDim2.fromOffset(320, ROW_H),
+		SizeOffset = Vector2.new(0, 0.5), -- the column grows upwards from the object
+		StudsOffset = Vector3.new(0, 1.5, 0),
 		LightInfluence = 0,
 		ResetOnSpawn = false,
 		Adornee = prompt.Parent,
 		Parent = gui,
 	})
+	local list = new("Frame", { Parent = board, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }),
+	})
+	g = { board = board, list = list, count = 0 }
+	groups[key] = g
+	return g
+end
+
+local function build(prompt: ProximityPrompt, gui: ScreenGui)
+	local group = groupFor(prompt, gui)
+	group.count += 1
+	group.board.Size = UDim2.fromOffset(320, group.count * (ROW_H + 2))
+	local key = keyText(prompt)
+	local row = new("Frame", { Parent = group.list, LayoutOrder = -(ORDER[key] or 5), Size = UDim2.new(1, 0, 0, ROW_H), BackgroundTransparency = 1 })
 	local panel = new("TextButton", {
-		Parent = board,
+		Parent = row,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, -4),
+		Position = UDim2.new(0.5, 0, 0.5, -3),
 		Size = UDim2.fromOffset(60, 52),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundColor3 = C.panel,
@@ -82,8 +117,8 @@ local function build(prompt: ProximityPrompt, gui: ScreenGui)
 	new("UIListLayout", { Parent = panel, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder })
 
 	-- Hold progress: a green strip under the panel that fills while held.
-	local holdBack = new("Frame", { Parent = board, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(120, 6), BackgroundColor3 = C.barBack, BorderSizePixel = 0, Visible = prompt.HoldDuration > 0 }, { UIKit.corner(3) })
-	local holdFill = new("Frame", { Parent = holdBack, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.good, BorderSizePixel = 0 }, { UIKit.corner(3) })
+	local holdBack = new("Frame", { Parent = row, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(120, 5), BackgroundColor3 = C.barBack, BorderSizePixel = 0, Visible = prompt.HoldDuration > 0, ZIndex = 3 }, { UIKit.corner(3) })
+	local holdFill = new("Frame", { Parent = holdBack, Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.good, BorderSizePixel = 0, ZIndex = 3 }, { UIKit.corner(3) })
 
 	local cap = new("Frame", { Parent = panel, LayoutOrder = 1, Size = UDim2.fromOffset(36, 36), BackgroundColor3 = C.rim, BorderSizePixel = 0, ZIndex = 2 }, {
 		UIKit.corner(6),
@@ -96,28 +131,49 @@ local function build(prompt: ProximityPrompt, gui: ScreenGui)
 		FontFace = UIKit.FontFace,
 		TextSize = 20,
 		TextColor3 = C.edge,
-		Text = keyText(prompt),
+		Text = key,
 		ZIndex = 3,
 	})
 	local words = new("Frame", { Parent = panel, LayoutOrder = 2, Size = UDim2.fromOffset(0, 44), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 2 }, {
 		new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local objectLabel = UIKit.hudText({ Parent = words, LayoutOrder = 1, Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X, Text = prompt.ObjectText, TextScaled = false, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+	-- The small line on top: a drawn padlock (shut or open) for lockable builds, then
+	-- the object's name.
+	local objectRow = new("Frame", { Parent = words, LayoutOrder = 1, Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 2 }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local lockIcon: Frame? = nil
+	local objectLabel = UIKit.hudText({ Parent = objectRow, LayoutOrder = 2, Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X, Text = prompt.ObjectText, TextScaled = false, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
 	objectLabel.TextColor3 = C.rim
 	local actionLabel = UIKit.hudText({ Parent = words, LayoutOrder = 2, Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Text = prompt.ActionText, TextScaled = false, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
 
+	local lastLock = nil
 	local function refresh()
 		objectLabel.Text = prompt.ObjectText
-		objectLabel.Visible = prompt.ObjectText ~= ""
+		objectRow.Visible = prompt.ObjectText ~= ""
 		actionLabel.Text = if prompt.HoldDuration > 0 then "Hold  " .. prompt.ActionText else prompt.ActionText
 		keyLabel.Text = keyText(prompt)
 		holdBack.Visible = prompt.HoldDuration > 0
-		holdBack.Size = UDim2.fromOffset(math.max(60, panel.AbsoluteSize.X - 16), 6)
+		holdBack.Size = UDim2.fromOffset(math.max(60, panel.AbsoluteSize.X - 16), 5)
+		local lock = prompt:GetAttribute("LockState")
+		if lock ~= lastLock then
+			lastLock = lock
+			if lockIcon then
+				lockIcon:Destroy()
+				lockIcon = nil
+			end
+			if lock then
+				local icon = Glyphs.holder({ Parent = objectRow, LayoutOrder = 1, Size = UDim2.fromOffset(14, 15), ZIndex = 3 })
+				Glyphs.lock(icon, lock == "locked")
+				lockIcon = icon
+			end
+		end
 	end
 	refresh()
 	local conns = {
 		prompt:GetPropertyChangedSignal("ActionText"):Connect(refresh),
 		prompt:GetPropertyChangedSignal("ObjectText"):Connect(refresh),
+		prompt:GetAttributeChangedSignal("LockState"):Connect(refresh),
 		panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh),
 	}
 
@@ -163,7 +219,18 @@ local function build(prompt: ProximityPrompt, gui: ScreenGui)
 		for _, c in conns do
 			c:Disconnect()
 		end
-		board:Destroy()
+		row:Destroy()
+		group.count -= 1
+		if group.count <= 0 then
+			group.board:Destroy()
+			for k, v in groups do
+				if v == group then
+					groups[k] = nil
+				end
+			end
+		else
+			group.board.Size = UDim2.fromOffset(320, group.count * (ROW_H + 2))
+		end
 	end
 end
 

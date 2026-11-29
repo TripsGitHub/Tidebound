@@ -1,11 +1,14 @@
 -- Our own player list in place of Roblox's (which has an invite button we don't
 -- want). A driftwood-framed board in the top right: each islander's level badge,
--- name and tribe, highest level first. Tab folds it down to just the header.
+-- name and tribe, highest level first. Clicking the header folds it to just the
+-- header; Tab (or the little arrow) hides the whole board, leaving a small sign in the
+-- corner to bring it back.
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local UIKit = require(script.Parent.UIKit)
+local Glyphs = require(script.Parent.Glyphs)
 
 local PlayerList = {}
 
@@ -125,19 +128,37 @@ function PlayerList.init(gui: ScreenGui)
 	for _, plr in Players:GetPlayers() do
 		add(plr)
 	end
-	-- Tuck away while the inventory screen is open (it covers the right side).
+	-- Hide the whole board (Tab or the arrow), with a small sign left to bring it back.
+	local hidden = false
 	local inv = gui:FindFirstChild("Inventory")
+	local sign = UIKit.textButton({ Parent = gui, Name = "PlayerListTab", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 52), Size = UDim2.fromOffset(112, 26), Text = "      Islanders", TextScaled = false, TextSize = 15, Visible = false }, function()
+		PlayerList.setHidden(false)
+	end)
+	sign.BackgroundColor3 = C.wood
+	sign.BackgroundTransparency = 0.15
+	UIKit.corner(6).Parent = sign
+	local signArrow = Glyphs.holder({ Parent = sign, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(14, 16), Rotation = 90, ZIndex = sign.ZIndex + 1 })
+	Glyphs.arrow(signArrow, C.gold)
+	local function apply()
+		local invOpen = inv ~= nil and (inv :: GuiObject).Visible
+		board.Visible = not hidden and not invOpen
+		sign.Visible = hidden and not invOpen
+	end
+	function PlayerList.setHidden(h: boolean)
+		hidden = h
+		apply()
+	end
+	Glyphs.foldButton({ Parent = board, Name = "Hide", Position = UDim2.fromOffset(6, 9), Size = UDim2.fromOffset(20, 18), ZIndex = 5 }, 270, function()
+		PlayerList.setHidden(true)
+	end)
 	if inv then
-		inv:GetPropertyChangedSignal("Visible"):Connect(function()
-			board.Visible = not inv.Visible
-		end)
+		inv:GetPropertyChangedSignal("Visible"):Connect(apply)
 	end
 	Players.PlayerAdded:Connect(add)
 	Players.PlayerRemoving:Connect(remove)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == Enum.KeyCode.Tab then
-			open = not open
-			resize()
+			PlayerList.setHidden(not hidden)
 		end
 	end)
 end

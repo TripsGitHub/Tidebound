@@ -14,6 +14,40 @@ local Ores = require(Shared.Ores)
 local Tiers = require(Shared.Tiers)
 
 local Drops = {}
+
+-- Drops never push players about (no getting stuck on, standing on, or being flung by
+-- a pile of loot): they're in their own collision group that ignores characters.
+do
+	local PhysicsService = game:GetService("PhysicsService")
+	local Players = game:GetService("Players")
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup("Drops")
+		PhysicsService:RegisterCollisionGroup("Characters")
+		PhysicsService:CollisionGroupSetCollidable("Drops", "Characters", false)
+	end)
+	local function tag(inst: Instance)
+		if inst:IsA("BasePart") then
+			inst.CollisionGroup = "Characters"
+		end
+	end
+	local function onCharacter(character: Model)
+		for _, d in character:GetDescendants() do
+			tag(d)
+		end
+		character.DescendantAdded:Connect(tag)
+	end
+	local function onPlayer(p: Player)
+		p.CharacterAdded:Connect(onCharacter)
+		if p.Character then
+			onCharacter(p.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, p in Players:GetPlayers() do
+		onPlayer(p)
+	end
+end
+
 local onPickedUp: ((Player, string, number) -> ())? = nil
 
 local function dropFolder(): Folder
@@ -54,6 +88,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 		if p:IsA("BasePart") then
 			p.Anchored = false
 			p.CanQuery = true
+			p.CollisionGroup = "Drops"
 			if p ~= primary then
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = primary
@@ -219,6 +254,40 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 			primary.CanCollide = false
 		end
 	end)
+	-- Drag it about with the mouse (or a finger), a short way, along the ground.
+	if itemId ~= "soul" then
+		local drag = Instance.new("DragDetector")
+		drag.MaxActivationDistance = 16
+		drag.DragStyle = Enum.DragDetectorDragStyle.TranslatePlane
+		drag.ResponseStyle = Enum.DragDetectorResponseStyle.Geometric
+		drag.Axis = Vector3.yAxis -- the plane it slides in is flat
+		drag.MinDragTranslation = Vector3.new(-12, 0, -12)
+		drag.MaxDragTranslation = Vector3.new(12, 0, 12)
+		drag.CursorIcon = ""
+		drag.Parent = model
+		drag.DragStart:Connect(function()
+			-- Still tumbling from being dropped: stop it so the drag has it.
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+				end
+			end
+		end)
+		drag.DragEnd:Connect(function()
+			-- Sit it back down on whatever is under it.
+			if not model.Parent then
+				return
+			end
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { model, dropFolder() }
+			local cf, size = model:GetBoundingBox()
+			local hit = workspace:Raycast(cf.Position + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+			if hit then
+				model:PivotTo(model:GetPivot() + Vector3.new(0, hit.Position.Y + size.Y / 2 - cf.Position.Y, 0))
+			end
+		end)
+	end
 	Debris:AddItem(model, Config.DropLifetime)
 	return model
 end

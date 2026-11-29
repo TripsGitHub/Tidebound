@@ -121,6 +121,7 @@ require(script.Parent.CrateOpen).init()
 require(script.Parent.Settings).start()
 require(script.Parent.Mobile).start(UI.root :: ScreenGui)
 require(script.Parent.HudToggle).init(UI.root :: ScreenGui)
+require(script.Parent.CameraTurn).start()
 require(script.Parent.Guide).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 
@@ -151,7 +152,7 @@ local function trySwing()
 		end
 		return
 	end
-	local target = if info.target and info.kind ~= "drop" and info.kind ~= "structure" and info.inRange then info.target else nil
+	local target = if info.target and info.kind ~= "drop" and info.kind ~= "structure" and info.inRange and Hover.aimOk(info.target, info.kind) then info.target else nil
 	if not target and info.target and info.kind == "structure" and info.inRange then
 		target = info.target -- structures only when you point right at them
 	end
@@ -383,6 +384,15 @@ local function chatLog(text: string, kind: string?)
 	end
 end
 Remotes.WorldEvent.OnClientEvent:Connect(function(text: string, kind: string?)
+	-- Wandering traders moving on: a notification (and a banner for the rare ones)
+	-- and a pin on the map, not a line in the chat.
+	if kind == "trader" or kind == "trader_rare" then
+		UI.notify(text, "good")
+		if kind == "trader_rare" then
+			UI.merchantBanner(text)
+		end
+		return
+	end
 	if kind == "merchant" then
 		UI.merchantBanner(text)
 	end
@@ -395,7 +405,8 @@ task.spawn(function()
 	if name and folder then
 		for _, m in folder:GetChildren() do
 			if m:GetAttribute("TraderKind") == name and m:GetAttribute("Place") then
-				chatLog("A " .. tostring(m:GetAttribute("Rarity")) .. " " .. name .. " is on " .. tostring(m:GetAttribute("Place")) .. " until " .. tostring(m:GetAttribute("Until")), "merchant")
+				task.wait(12) -- after the start screen
+				UI.notify("A " .. tostring(m:GetAttribute("Rarity")) .. " " .. name .. " is on " .. tostring(m:GetAttribute("Place")) .. " until " .. tostring(m:GetAttribute("Until")) .. " (see your map)", "good")
 				break
 			end
 		end

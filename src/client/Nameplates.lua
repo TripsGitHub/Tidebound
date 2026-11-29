@@ -100,6 +100,8 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		grain[i] = new("Frame", { Parent = plank, Position = UDim2.new(0, -27, y, 0), Size = UDim2.new(1, 38, 0, 2), BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 1 })
 	end
 	local name = text({ Parent = plank, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, Text = displayName or plr.DisplayName, TextSize = 18, ZIndex = 3 })
+	-- Short names still get a full-length plank (and so a full-length health bar).
+	new("UISizeConstraint", { Parent = name, MinSize = Vector2.new(110, 0) })
 
 	-- Rope lashings at both ends.
 	local ropes = {}

@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local QuestList = require(Shared.Quests)
 local Items = require(Shared.Items)
 local UIKit = require(script.Parent.UIKit)
+local Glyphs = require(script.Parent.Glyphs)
 
 local player = Players.LocalPlayer
 local Tutorial = {}
@@ -119,6 +120,19 @@ function Tutorial.start(parent: ScreenGui)
 	fill = UIKit.new("Frame", { Parent = back, Size = UDim2.fromScale(0.02, 1), BackgroundColor3 = C.xp, BorderSizePixel = 0 }, { UIKit.corner(6) })
 	fillText = UIKit.label({ Parent = back, Size = UDim2.fromScale(1, 1), Text = "", TextScaled = false, TextSize = 12, ZIndex = 3 })
 	reward = UIKit.label({ Parent = f, Position = UDim2.new(0.42, 18, 0, 74), Size = UDim2.new(0.58, -28, 0, 34), Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextScaled = false, TextSize = 12, TextColor3 = C.gold })
+	-- Fold button: shrinks the card to just its header and the step's name.
+	count.Position = UDim2.new(1, -34, 0, 6)
+	local folded = false
+	local foldParts = { body, back, reward }
+	local setArrow
+	_, setArrow = Glyphs.foldButton({ Parent = f, Name = "Fold", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(22, 18), ZIndex = 5 }, 180, function()
+		folded = not folded
+		for _, part in foldParts do
+			(part :: GuiObject).Visible = not folded
+		end
+		f.Size = UDim2.fromOffset(320, if folded then 44 else 112)
+		setArrow(if folded then 0 else 180)
+	end)
 	frame = f
 	show()
 	-- Step out of the way while the bag / crafting screen is open.
