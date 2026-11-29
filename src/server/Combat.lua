@@ -40,7 +40,7 @@ function Combat.inCombat(player: Player): boolean
 	return (tagUntil[player] or 0) > os.clock() or player:GetAttribute("InCombat") == true
 end
 
--- Where each tagged player last stood, so a combat logger's gear still drops in the
+-- Where each player last stood, so a combat logger's gear still drops in the
 -- right place if their character is already gone by the time PlayerRemoving runs.
 local lastPos: { [Player]: Vector3 } = {}
 function Combat.lastPosition(player: Player): Vector3?
@@ -114,7 +114,7 @@ function Combat.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
-			for player in tagUntil do
+			for _, player in game:GetService("Players"):GetPlayers() do
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root then
 					lastPos[player] = root.Position

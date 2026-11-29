@@ -56,7 +56,8 @@ function Death.combatLog(player: Player): boolean
 	if hum and hum.Health <= 0 then
 		return false -- already dead: the death drop has run
 	end
-	local _, dropped = Death.dropGear(player, character, Combat.lastPosition(player))
+	local at, dropped = Death.dropGear(player, character, Combat.lastPosition(player))
+	print(string.format("[Combat] %s logged out in combat: dropped %d item(s) at %s", player.Name, dropped, tostring(at)))
 	return dropped > 0
 end
 
