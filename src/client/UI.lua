@@ -1331,7 +1331,7 @@ local function rebuildStore()
 			local lines = math.ceil(#loot / perRow)
 			local r = row(i, e.item, Items[e.item].name, if def then ("%s crate, %d-%d items. What's inside:"):format(def.rarity, def.rolls[1], def.rolls[2]) else "", e.price .. " Shells", if shells >= e.price then C.good else C.cardDark, function()
 				Remotes.StoreBuy:FireServer(e.id)
-			end, 70 + lines * 66)
+			end, 76 + lines * 66)
 			-- The loot table: every item it can hold, how many, and the chance of each pick.
 			local total = 0
 			for _, l in loot do
