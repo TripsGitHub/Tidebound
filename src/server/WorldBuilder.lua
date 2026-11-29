@@ -1331,7 +1331,17 @@ local function surfaceDir(): Vector3
 end
 
 -- A torch stuck in the wall: the shallow caves are lit by people, not crystals.
+-- Torches already placed, so none end up crowded together (chamber rings, tunnels
+-- and ladder lanterns all meet at the same spots).
+local torchSpots: { Vector3 } = {}
+local TORCH_GAP = 16
 local function torch(parent: Instance, wall: Vector3, normal: Vector3)
+	for _, o in torchSpots do
+		if (o - wall).Magnitude < TORCH_GAP then
+			return
+		end
+	end
+	table.insert(torchSpots, wall)
 	local m = Instance.new("Model")
 	m.Name = "CaveTorch"
 	local out = Vector3.new(normal.X, 0, normal.Z)
@@ -1362,8 +1372,8 @@ local function torch(parent: Instance, wall: Vector3, normal: Vector3)
 	fire.Parent = flame
 	local light = Instance.new("PointLight")
 	light.Color = TORCH_GLOW
-	light.Range = 24
-	light.Brightness = 1.3
+	light.Range = 16
+	light.Brightness = 0.8
 	light.Shadows = false
 	light.Parent = flame
 	m.Parent = parent
@@ -1391,7 +1401,7 @@ local function dressCaves(nodeFolder: Folder, chambers: { any }, tunnels: { any 
 	for n, t in tunnels do
 		if t.kind ~= "ravine" then
 			local pts = Caves.samples(t.points)
-			local every = if t.kind == "hall" then rng:NextInteger(6, 8) else rng:NextInteger(5, 7) -- samples (3 studs each)
+			local every = if t.kind == "hall" then rng:NextInteger(9, 11) else rng:NextInteger(8, 10) -- samples (3 studs each)
 			local sinceOre = 0
 			for i = 1, #pts - 1, every do
 				local p, q = pts[i], pts[i + 1]
@@ -1463,10 +1473,10 @@ local function dressCaves(nodeFolder: Folder, chambers: { any }, tunnels: { any 
 			local fill = Instance.new("PointLight")
 			fill.Color = if c.tier == "upper" or c.tier == "lower" then Color3.fromRGB(255, 190, 130) else Color3.fromRGB(170, 160, 255)
 			fill.Range = math.clamp(r * 1.1, 20, 60)
-			fill.Brightness = 0.6
+			fill.Brightness = 0.35
 			fill.Shadows = false
 			fill.Parent = glowPart
-			local ringN = math.clamp(math.round(r / 4), 8, 14)
+			local ringN = math.clamp(math.round(r / 6), 5, 8)
 			for i = 1, ringN do
 				local a = i / ringN * math.pi * 2
 				local x, z = f.X + math.cos(a) * r * 0.75, f.Z + math.sin(a) * r * 0.75
@@ -3003,6 +3013,10 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	-- Bosses wait behind their gates: they spawn when a gate is opened (see above).
 	Animals.start()
 
+	stage("Setting everything on the ground")
+	pcall(function()
+		require(script.Parent.WorldSettle).run(true)
+	end)
 	stage("Almost there")
 	startDayNight()
 	stage("Ready")

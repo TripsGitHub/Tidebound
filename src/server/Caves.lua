@@ -294,7 +294,8 @@ function Caves.build(terrain: Terrain, islands: { any }, groundAt: (number, numb
 			-- Quick ways back up from the Upper Caves: a ladder shaft or a waterfall you
 			-- swim up, from the upper chamber's edge to a spot on the surface.
 			local upperC = upper - Vector3.new(0, HALL_R * 0.6, 0)
-			for k = 1, rng:NextInteger(1, 2) do
+			-- One ladder per island (two side by side looked like a mistake).
+			for k = 1, 1 do
 				local a = rng:NextNumber(0, math.pi * 2)
 				local foot = upperC + Vector3.new(math.cos(a) * 18, 2, math.sin(a) * 18)
 				local hit = groundAt(foot.X, foot.Z)
