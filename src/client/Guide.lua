@@ -37,6 +37,7 @@ arrow.AlwaysOnTop = true
 arrow.Size = UDim2.fromOffset(140, 70)
 arrow.LightInfluence = 0
 arrow.MaxDistance = 400
+arrow.ResetOnSpawn = false -- lives in PlayerGui, so it must survive a respawn
 local arrowText = UIKit.label({ Parent = arrow, Size = UDim2.new(1, 0, 0, 24), Text = "", TextScaled = false, TextSize = 18, TextColor3 = Color3.fromRGB(255, 236, 140) })
 local arrowHead = UIKit.label({ Parent = arrow, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 44), Text = "▼", TextScaled = false, TextSize = 40, TextColor3 = Color3.fromRGB(255, 220, 90) })
 

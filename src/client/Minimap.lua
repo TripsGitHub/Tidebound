@@ -595,7 +595,7 @@ function Minimap.init(parent: ScreenGui)
 	RunService.RenderStepped:Connect(function(dt)
 		-- The inventory's craft panel sits where the map is: step aside while it's open.
 		local inventory = parent:FindFirstChild("Inventory") :: Frame?
-		frame.Visible = not hidden and not (inventory and inventory.Visible)
+		frame.Visible = not hidden and not (inventory and inventory.Visible) and not parent:GetAttribute("Minimised")
 		local character = player.Character
 		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if not hrp then
