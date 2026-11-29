@@ -301,35 +301,15 @@ local function showPanel(name: string)
 		return
 	end
 	busy = true
-	local shownBefore: { GuiObject } = {}
-	for _, c in hud:GetChildren() do
-		if c:IsA("GuiObject") and c.Visible and c ~= panel then
-			table.insert(shownBefore, c)
-			c.Visible = false
-		end
-	end
-	hud.Enabled = true
+	-- Borrow the panel into this screen (the rest of the HUD stays hidden).
+	local oldParent = panel.Parent
+	panel.Parent = gui
 	title.Visible = false
 	UI.openPanel(name)
-	-- Keep the rest of the HUD hidden while it's open (some of it redraws itself).
-	local keepHidden = RunService.Heartbeat:Connect(function()
-		for _, c in hud:GetChildren() do
-			if c:IsA("GuiObject") and c ~= panel and c.Visible then
-				if not table.find(shownBefore, c) then
-					table.insert(shownBefore, c)
-				end
-				c.Visible = false
-			end
-		end
-	end)
-	while panel.Visible and panel.Parent do
+	while panel.Visible and panel.Parent == gui do
 		panel:GetPropertyChangedSignal("Visible"):Wait()
 	end
-	keepHidden:Disconnect()
-	hud.Enabled = false
-	for _, c in shownBefore do
-		c.Visible = true
-	end
+	panel.Parent = oldParent
 	title.Visible = true
 	busy = false
 end
