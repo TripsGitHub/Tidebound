@@ -145,8 +145,8 @@ Config.Sounds = {
 -- The loading and start screens (client Loading.client.lua): the logo and the key
 -- art (assets/ui/title_logo.png and loading_art.png, uploaded as images). "" falls
 -- back to a text logo and a plain gradient.
-Config.TitleLogo = ""
-Config.LoadingArt = ""
+Config.TitleLogo = "rbxassetid://78301573550116"
+Config.LoadingArt = "rbxassetid://103818707287428"
 
 Config.StartingShells = 0
 
