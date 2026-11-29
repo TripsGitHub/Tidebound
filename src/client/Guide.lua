@@ -275,7 +275,11 @@ function Guide.start(parent: ScreenGui)
 						for id, amount in r.cost do
 							local short = amount - InventoryScreen.count(id)
 							if short > 0 then
-								table.insert(missing, short .. " " .. (Items[id] and Items[id].name or id))
+								local nm = Items[id] and Items[id].name or id
+								if short > 1 and not string.find(nm, "s$") then
+									nm ..= "s"
+								end
+								table.insert(missing, short .. " more " .. nm)
 								first = first or id
 							end
 						end
