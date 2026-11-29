@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Nodes = require(Shared.Nodes)
 local Meshes = require(Shared.Meshes)
+local ItemModels = require(Shared.ItemModels)
 local Grottos = require(script.Parent.Grottos)
 local Tiers = require(Shared.Tiers)
 local Remotes = require(Shared.Remotes)
@@ -439,6 +440,33 @@ local function deco(model: Model, props): Part
 	return p
 end
 
+-- The same model as the item you pick up (ItemModels), shrunk to `size` studs across
+-- and hung at cf, so what grows on a tree looks like what lands in your bag.
+local function fruitModel(model: Model, itemId: string, cf: CFrame, size: number)
+	local ok, fruit = pcall(ItemModels.build, itemId)
+	if not ok or not fruit then
+		return
+	end
+	local _, ext = fruit:GetBoundingBox()
+	local biggest = math.max(ext.X, ext.Y, ext.Z)
+	if biggest > 0 then
+		fruit:ScaleTo(size / biggest)
+	end
+	fruit:PivotTo(cf)
+	for _, p in fruit:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Name = "Fruit"
+		end
+	end
+	fruit.Name = "Fruit"
+	fruit.Parent = model
+end
+
 function dressFruit(model: Model, nodeType: string, tint: string?)
 	if nodeType ~= "Palm" and nodeType ~= "FruitPalm" and nodeType ~= "BananaPalm" and nodeType ~= "Bush" then
 		return
@@ -464,6 +492,12 @@ function dressFruit(model: Model, nodeType: string, tint: string?)
 		if not colour then
 			return
 		end
+		-- The bush mesh already carries its berries: don't pile balls on top of them.
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and (p.Name == "Berries" or p:GetAttribute("Mat") == "Berry") then
+				return
+			end
+		end
 		-- Not every bush is in fruit, and the ones that are carry a few bunches in
 		-- different spots, not one even ring.
 		if rng:NextNumber() < 0.3 then
@@ -474,32 +508,54 @@ function dressFruit(model: Model, nodeType: string, tint: string?)
 			local a = rng:NextNumber(0, math.pi * 2)
 			local y = rng:NextNumber(-0.1, 0.6)
 			local centre = mid + Vector3.new(math.cos(a) * r.X * 0.85, y * r.Y, math.sin(a) * r.Z * 0.85)
-			for _ = 1, rng:NextInteger(2, 4) do
-				local at = centre + Vector3.new(rng:NextNumber(-0.45, 0.45), rng:NextNumber(-0.35, 0.35), rng:NextNumber(-0.45, 0.45))
-				deco(model, { Name = "Berry", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(0.45, 0.65), CFrame = CFrame.new(at), Color = colour:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.25)), Material = Enum.Material.SmoothPlastic })
+			if tint == "blueberry" then
+				for _ = 1, rng:NextInteger(2, 4) do
+					local at = centre + Vector3.new(rng:NextNumber(-0.45, 0.45), rng:NextNumber(-0.35, 0.35), rng:NextNumber(-0.45, 0.45))
+					deco(model, { Name = "Berry", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(0.45, 0.65), CFrame = CFrame.new(at), Color = colour:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.25)), Material = Enum.Material.SmoothPlastic })
+				end
+			else
+				-- Red bushes carry the very berries you pick (the Redberries model).
+				fruitModel(model, "berries", CFrame.new(centre) * CFrame.Angles(0, a, 0), 1.0)
 			end
 		end
 		return
 	end
 	-- Under the crown: a little below the leaves' centre, around the trunk top.
 	local crown = Vector3.new(mid.X, lo.Y + (hi.Y - lo.Y) * 0.35, mid.Z)
+	-- The palm mesh comes with its own coconuts. A plain palm keeps them; fruit and
+	-- banana palms lose them, so only their own fruit hangs there (the coconut balls
+	-- tinted orange or yellow didn't look like sunfruit or bananas).
+	local meshNuts = {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and (p.Name == "Coconuts" or p:GetAttribute("Mat") == "Coconut") then
+			table.insert(meshNuts, p)
+		end
+	end
+	if nodeType == "Palm" then
+		if #meshNuts > 0 then
+			return
+		end
+	else
+		for _, p in meshNuts do
+			p:Destroy()
+		end
+	end
 	local count = if nodeType == "BananaPalm" then 2 else 3
 	for i = 1, count do
 		local a = i / count * math.pi * 2 + rng:NextNumber(0, 0.6)
 		local at = crown + Vector3.new(math.cos(a) * 1.1, -rng:NextNumber(0, 0.6), math.sin(a) * 1.1)
 		if nodeType == "Palm" then
-			deco(model, { Name = "Coconut", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = CFrame.new(at), Color = Color3.fromRGB(104, 70, 44), Material = Enum.Material.Fabric })
+			fruitModel(model, "coconut", CFrame.new(at) * CFrame.Angles(0, a, 0), 1.3)
 		elseif nodeType == "FruitPalm" then
-			deco(model, { Name = "Sunfruit", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = CFrame.new(at), Color = Color3.fromRGB(255, 146, 36), Material = Enum.Material.SmoothPlastic })
+			fruitModel(model, "sunfruit", CFrame.new(at) * CFrame.Angles(0, a, 0.2), 1.4)
 		else
-			-- A hand of bananas: a short stalk with curved yellow fingers fanning out.
+			-- A hand of bananas: a short stalk with the same bananas you pick up fanning
+			-- out round it, tips curling up.
 			local base = CFrame.new(at) * CFrame.Angles(0, a, 0)
-			deco(model, { Name = "Stalk", Size = Vector3.new(0.4, 2.2, 0.4), CFrame = base * CFrame.new(0, 0.6, 0), Color = Color3.fromRGB(110, 120, 50), Material = Enum.Material.Wood })
-			for row = 0, 1 do
-				for k = -2, 2 do
-					local f = base * CFrame.new(0, 0.4 - row * 0.9, 0) * CFrame.Angles(0, k * 0.45, 0) * CFrame.new(0, 0, -0.55) * CFrame.Angles(math.rad(-55), 0, 0)
-					deco(model, { Name = "Banana", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 0.42, 0.42), CFrame = f * CFrame.Angles(0, 0, math.rad(90)) * CFrame.new(0.5, 0, 0), Color = Color3.fromRGB(250, 214, 60), Material = Enum.Material.SmoothPlastic })
-				end
+			deco(model, { Name = "Stalk", Size = Vector3.new(0.35, 2, 0.35), CFrame = base * CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(110, 120, 50), Material = Enum.Material.Wood })
+			for k = 0, 4 do
+				local turn = k / 5 * math.pi * 2
+				fruitModel(model, "banana", base * CFrame.Angles(0, turn, 0) * CFrame.new(0, -0.2, -0.55) * CFrame.Angles(0, math.pi / 2, 0), 1.6)
 			end
 		end
 	end
