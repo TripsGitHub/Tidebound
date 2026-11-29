@@ -116,7 +116,7 @@ end
 
 function PlayerList.init(gui: ScreenGui)
 	task.spawn(hideCore)
-	board = UIKit.panel({ Parent = gui, Name = "PlayerList", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 52), Size = UDim2.fromOffset(220, 40), ZIndex = 2 })
+	board = UIKit.panel({ Parent = gui, Name = "PlayerList", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 52), Size = UDim2.fromOffset(220, 40) })
 	board.ClipsDescendants = false
 	header = UIKit.textButton({ Parent = board, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 26), Text = "Islanders", TextScaled = false, TextSize = 18 }, function()
 		open = not open
@@ -131,7 +131,7 @@ function PlayerList.init(gui: ScreenGui)
 	-- Hide the whole board (Tab or the arrow), with a small sign left to bring it back.
 	local hidden = false
 	local inv = gui:FindFirstChild("Inventory")
-	local sign = UIKit.textButton({ Parent = gui, Name = "PlayerListTab", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 52), Size = UDim2.fromOffset(112, 26), Text = "      Islanders", TextScaled = false, TextSize = 15, Visible = false, ZIndex = 2 }, function()
+	local sign = UIKit.textButton({ Parent = gui, Name = "PlayerListTab", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 52), Size = UDim2.fromOffset(112, 26), Text = "      Islanders", TextScaled = false, TextSize = 15, Visible = false }, function()
 		PlayerList.setHidden(false)
 	end)
 	sign.BackgroundColor3 = C.wood

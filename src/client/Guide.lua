@@ -134,7 +134,7 @@ do
 end
 local spotArrow = Glyphs.holder({ Parent = spotGui, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(44, 52) })
 Glyphs.arrow(spotArrow, GOLD)
-local spotText = UIKit.label({ Parent = spotGui, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(480, 28), Text = "", TextScaled = false, TextSize = 21, TextColor3 = Color3.fromRGB(255, 240, 170) })
+local spotText = UIKit.label({ Parent = spotGui, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(620, 28), Text = "", TextScaled = false, TextSize = 21, TextColor3 = Color3.fromRGB(255, 240, 170) })
 
 local function spotlight(target: GuiObject?, words: string)
 	if not target or not target.Visible or target.AbsoluteSize.X < 2 then
@@ -152,7 +152,7 @@ local function spotlight(target: GuiObject?, words: string)
 	local cx = pos.X + size.X / 2
 	local bob = 6 * math.sin(os.clock() * 5)
 	-- The words sit centred under/over the target, but never off the edge of the screen.
-	local x = math.clamp(cx - 240, 10, math.max(10, screen.X - 490))
+	local x = math.clamp(cx - 310, 10, math.max(10, screen.X - 630))
 	if pos.Y + size.Y / 2 < screen.Y / 2 then
 		-- Target near the top: arrow under it pointing up, words under the arrow.
 		spotArrow.Rotation = 180
