@@ -50,6 +50,14 @@ local function nameSign(model: Model, _text: string, at: Vector3)
 	part(model, { Name = "SignAnchor", Size = Vector3.one, CFrame = CFrame.new(at), Transparency = 1, CanCollide = false, CanQuery = false })
 end
 
+local function groundParams(): RaycastParams
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Include
+	p.FilterDescendantsInstances = { workspace.Terrain }
+	p.IgnoreWater = true
+	return p
+end
+
 -- Each builder gets the hole's centre (on the ground) and puts the landmark round it.
 -- Everything stands at least 11 studs from the centre, so the hole stays open.
 local BUILDERS = {}
@@ -99,6 +107,9 @@ end
 function BUILDERS.rock(m: Model, c: Vector3, groundAt)
 	local rock = Enum.Material.Rock
 	for side = -1, 1, 2 do
+		-- The feet go well down into the hill, so on a slope neither leg is left
+		-- standing on air.
+		rockLine(c + Vector3.new(side * 21, -18, 1), c + Vector3.new(side * 20, -6, 1), 8.5, 7.5, rock)
 		rockLine(c + Vector3.new(side * 20, -6, 1), c + Vector3.new(side * 15, 22, 0), 7.5, 5.5, rock)
 		rockLine(c + Vector3.new(side * 15, 22, 0), c + Vector3.new(side * 12, 30, 0), 5.5, 5, rock)
 	end
@@ -180,6 +191,7 @@ end
 function BUILDERS.atoll(m: Model, c: Vector3, groundAt)
 	local reef = Enum.Material.Limestone
 	for side = -1, 1, 2 do
+		rockLine(c + Vector3.new(side * 19, -16, 0), c + Vector3.new(side * 18, -5, 0), 7, 6, reef)
 		rockLine(c + Vector3.new(side * 18, -5, 0), c + Vector3.new(side * 14, 14, 0), 6, 4.5, reef)
 	end
 	for k = 0, 12 do
@@ -196,12 +208,22 @@ function BUILDERS.atoll(m: Model, c: Vector3, groundAt)
 		local size = if i <= 4 then rng:NextNumber(3.5, 5) else rng:NextNumber(2.5, 3.5)
 		local col = corals[i % 3 + 1]
 		local at = c + o
+		-- Sit each clump on the rock that's really there (the arch is terrain).
+		local hit = workspace:Raycast(at + Vector3.new(0, 12, 0), Vector3.new(0, -40, 0), groundParams())
+		if hit then
+			at = hit.Position + Vector3.new(0, size * 0.3, 0)
+		end
 		part(m, { Name = "Coral", Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = CFrame.new(at), Color = col, Material = Enum.Material.Pebble, CanCollide = false })
 		part(m, { Name = "Coral", Shape = Enum.PartType.Ball, Size = Vector3.one * size * 0.6, CFrame = CFrame.new(at + Vector3.new(size * 0.4, size * 0.3, 0)), Color = col:Lerp(Color3.new(1, 1, 1), 0.15), Material = Enum.Material.Pebble, CanCollide = false })
 	end
 	for i = 1, 8 do
 		local a = rng:NextNumber(0, math.pi * 2)
-		part(m, { Name = "Shell", Size = Vector3.new(1.6, 0.6, 1.6), CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 14, 0.3, math.sin(a) * 14)) * CFrame.Angles(0, a, 0.3), Color = Color3.fromRGB(250, 226, 200), CanCollide = false })
+		local at = c + Vector3.new(math.cos(a) * 14, 0, math.sin(a) * 14)
+		local hit = workspace:Raycast(at + Vector3.new(0, 20, 0), Vector3.new(0, -40, 0), groundParams())
+		if hit then
+			at = hit.Position
+		end
+		part(m, { Name = "Shell", Size = Vector3.new(1.6, 0.6, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, a, 0.3), Color = Color3.fromRGB(250, 226, 200), CanCollide = false })
 	end
 	return "The Coral Arch", 28
 end

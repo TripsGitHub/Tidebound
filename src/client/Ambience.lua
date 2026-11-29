@@ -310,6 +310,8 @@ function Ambience.start()
 	local nearLava = false
 	local leavesAutumn = false
 	local lastProbe = 0
+	local lastGrade, lastUnder = 0, false
+	local lastWater: Color3? = nil
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		local hour = Lighting.ClockTime
@@ -328,40 +330,50 @@ function Ambience.start()
 			end
 		end
 
-		-- The world grade for the time of day.
-		Lighting.Brightness = look.brightness
-		Lighting.ExposureCompensation = look.exposure
-		Lighting.Ambient = look.ambient
-		Lighting.OutdoorAmbient = look.outdoor
-		Lighting.ShadowSoftness = 0.15
-		Lighting.EnvironmentDiffuseScale = 1
-		Lighting.EnvironmentSpecularScale = 1
-		bloom.Intensity, bloom.Size, bloom.Threshold = look.bloom, 28, 1.6
-		rays.Intensity, rays.Spread = look.rays, 0.75
-		grade.TintColor, grade.Contrast, grade.Saturation, grade.Brightness = look.tint, look.contrast, look.saturation, 0.02
-		clouds.Color, clouds.Cover = look.clouds, look.cover
-		terrain.WaterColor = look.water
+		-- The world grade for the time of day. The sky changes slowly, so the lighting
+		-- is only rewritten a few times a second (rewriting it every frame relit the
+		-- whole world each frame, which cost frames on phones).
+		if now - lastGrade > 0.25 or underwater ~= lastUnder then
+			lastGrade, lastUnder = now, underwater
+			-- The world grade for the time of day.
+			Lighting.Brightness = look.brightness
+			Lighting.ExposureCompensation = look.exposure
+			Lighting.Ambient = look.ambient
+			Lighting.OutdoorAmbient = look.outdoor
+			Lighting.ShadowSoftness = 0.15
+			Lighting.EnvironmentDiffuseScale = 1
+			Lighting.EnvironmentSpecularScale = 1
+			bloom.Intensity, bloom.Size, bloom.Threshold = look.bloom, 28, 1.6
+			rays.Intensity, rays.Spread = look.rays, 0.75
+			grade.TintColor, grade.Contrast, grade.Saturation, grade.Brightness = look.tint, look.contrast, look.saturation, 0.02
+			clouds.Color, clouds.Cover = look.clouds, look.cover
+			if lastWater ~= look.water then
+				lastWater = look.water
+				terrain.WaterColor = look.water
+			end
 
-		-- Down in the caves: a soft cool ambient so the rock always reads (torches and
-		-- crystals do the rest), whatever the time of day up top.
-		local camY = camera.CFrame.Position.Y
-		local depth = math.clamp((-camY - 12) / 30, 0, 1)
-		if depth > 0 and not underwater then
-			Lighting.Ambient = look.ambient:Lerp(rgb(92, 86, 104), depth)
-			Lighting.OutdoorAmbient = look.outdoor:Lerp(rgb(70, 66, 80), depth)
-			Lighting.ExposureCompensation = look.exposure + 0.35 * depth
-		end
+			-- Down in the caves: a soft cool ambient so the rock always reads (torches and
+			-- crystals do the rest), whatever the time of day up top.
+			local camY = camera.CFrame.Position.Y
+			local depth = math.clamp((-camY - 12) / 30, 0, 1)
+			if depth > 0 and not underwater then
+				Lighting.Ambient = look.ambient:Lerp(rgb(92, 86, 104), depth)
+				Lighting.OutdoorAmbient = look.outdoor:Lerp(rgb(70, 66, 80), depth)
+				Lighting.ExposureCompensation = look.exposure + 0.35 * depth
+			end
 
-		if underwater then
-			atmosphere.Color, atmosphere.Decay = rgb(40, 120, 140), rgb(14, 60, 90)
-			atmosphere.Density, atmosphere.Offset, atmosphere.Haze, atmosphere.Glare = 0.62, 0, 2.5, 0
-			underGrade.Enabled, underBlur.Enabled = true, true
-			underGrade.TintColor = if night then rgb(110, 150, 200) else rgb(150, 220, 230)
-			rays.Intensity = 0
-		else
-			atmosphere.Color, atmosphere.Decay = look.atmoColor, look.atmoDecay
-			atmosphere.Density, atmosphere.Offset, atmosphere.Haze, atmosphere.Glare = look.density * (1 - depth * 0.6), 0.1, look.haze * (1 - depth), look.glare
-			underGrade.Enabled, underBlur.Enabled = false, false
+			if underwater then
+				atmosphere.Color, atmosphere.Decay = rgb(40, 120, 140), rgb(14, 60, 90)
+				atmosphere.Density, atmosphere.Offset, atmosphere.Haze, atmosphere.Glare = 0.62, 0, 2.5, 0
+				underGrade.Enabled, underBlur.Enabled = true, true
+				underGrade.TintColor = if night then rgb(110, 150, 200) else rgb(150, 220, 230)
+				rays.Intensity = 0
+			else
+				atmosphere.Color, atmosphere.Decay = look.atmoColor, look.atmoDecay
+				atmosphere.Density, atmosphere.Offset, atmosphere.Haze, atmosphere.Glare = look.density * (1 - depth * 0.6), 0.1, look.haze * (1 - depth), look.glare
+				underGrade.Enabled, underBlur.Enabled = false, false
+			end
+
 		end
 
 		-- Life in the air round the player.

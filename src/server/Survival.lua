@@ -196,6 +196,16 @@ function Survival.start()
 			local dt = task.wait(1)
 			for _, player in Players:GetPlayers() do
 				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				-- Slipped under the world (below even the deepest lairs' bedrock): put them
+				-- back on the spawn beach instead of letting them fall forever.
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and root.Position.Y < -430 then
+					local spawn = workspace:FindFirstChild("TideboundSpawn") :: BasePart?
+					if spawn then
+						player.Character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+						Remotes.Notify:FireClient(player, "You slipped under the world, so you're back on the beach.")
+					end
+				end
 				if humanoid and humanoid.Health > 0 then
 					local hunger = math.max(0, (player:GetAttribute("Hunger") or 0) - Config.HungerDrainPerSecond * dt)
 					player:SetAttribute("Hunger", hunger)

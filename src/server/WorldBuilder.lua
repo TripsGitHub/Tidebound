@@ -2102,6 +2102,29 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	folder("Animals")
 	folder("LootSacks")
 
+	-- The edge of the world: invisible walls just inside where the sea ends, so nobody
+	-- can swim off the edge and drop under the sea bed.
+	do
+		local extent = 0
+		for _, isl in ISLANDS do
+			extent = math.max(extent, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
+		end
+		local half = extent + 600 - 30
+		local edge = folder("WorldEdge")
+		for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local w = Instance.new("Part")
+			w.Name = "Edge"
+			w.Anchored = true
+			w.Transparency = 1
+			w.CanQuery = false
+			w.CanTouch = false
+			w.CastShadow = false
+			w.Size = if side[1] ~= 0 then Vector3.new(8, 900, half * 2 + 16) else Vector3.new(half * 2 + 16, 900, 8)
+			w.CFrame = CFrame.new(side[1] * half, 0, side[2] * half)
+			w.Parent = edge
+		end
+	end
+
 	-- Quest board and trader just inland from the spawn, facing it.
 	-- The board and trader stay close to the spawn (not scaled out with the island).
 	local boardHit = groundAt(sx + CloverIsland.Board.X, sz + (CloverIsland.Board.Y - CloverIsland.Spawn.Y))

@@ -98,7 +98,13 @@ local function phGround(x, z)
 end
 local PH_POOLS = {}
 for _, p in { { -36, -4, 12 }, { -30, 62, 9 } } do
-	table.insert(PH_POOLS, { p[1], p[2], p[3], phGround(p[1], p[2]) - 0.6 })
+	-- Level with the lowest ground round the rim, so the pool sits in its hollow.
+	local level = phGround(p[1], p[2])
+	for k = 0, 15 do
+		local a = k / 16 * pi * 2
+		level = math.min(level, phGround(p[1] + cos(a) * (p[3] + 2), p[2] + sin(a) * (p[3] + 2)))
+	end
+	table.insert(PH_POOLS, { p[1], p[2], p[3], level - 0.6 })
 end
 function PH.height(x, z)
 	local h = phGround(x, z)
@@ -605,7 +611,15 @@ local function make(spec): Field
 		return h + smooth(l / 0.2) * detail(x, z) * 0.6
 	end
 	for _, pd in ponds do
-		pd[4] = ground(pd[1], pd[2]) - 0.6 -- water level, just under the ground there
+		-- Water level: just under the LOWEST ground round the rim, so on a slope the
+		-- water stays in its dip instead of hanging in a flat sheet over the downhill
+		-- side (those were the stray water patches).
+		local level = ground(pd[1], pd[2])
+		for k = 0, 15 do
+			local a = k / 16 * pi * 2
+			level = math.min(level, ground(pd[1] + cos(a) * (pd[3] + 2), pd[2] + sin(a) * (pd[3] + 2)))
+		end
+		pd[4] = level - 0.6
 	end
 	local function height(x, z)
 		local h = ground(x, z)
