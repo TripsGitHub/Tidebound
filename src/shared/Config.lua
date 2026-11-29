@@ -142,6 +142,12 @@ Config.Sounds = {
 	TreeFall = "",
 }
 
+-- The loading and start screens (client Loading.client.lua): the logo and the key
+-- art (assets/ui/title_logo.png and loading_art.png, uploaded as images). "" falls
+-- back to a text logo and a plain gradient.
+Config.TitleLogo = ""
+Config.LoadingArt = ""
+
 Config.StartingShells = 0
 
 -- World events (see src/server/Events.lua). Times are in seconds.

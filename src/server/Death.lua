@@ -11,10 +11,11 @@ local Death = {}
 
 -- Drop the held tool (not the Rock) and worn armour (not the bag) on the ground
 -- under the character. Used on death, and when someone leaves while in combat.
-function Death.dropGear(player: Player, character: Model?): Vector3?
+function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?): (Vector3?, number)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not character or not root then
-		return nil
+	local from = if root then root.Position else fallbackAt
+	if not from then
+		return nil, 0
 	end
 	local lost: { string } = {}
 	local held = Inventory.getEquipped(player)
@@ -29,16 +30,34 @@ function Death.dropGear(player: Player, character: Model?): Vector3?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, -80, 0), params)
-	local at = (if hit then hit.Position else root.Position) + Vector3.new(0, 2, 0)
+	local hit = workspace:Raycast(from + Vector3.new(0, 2, 0), Vector3.new(0, -80, 0), params)
+	local at = (if hit then hit.Position else from) + Vector3.new(0, 2, 0)
 	-- Whoever did the most damage gets first pick (see Drops.reserve).
-	local top = Drops.topDamager(Harvest.damageBy[character])
+	local top = character and Drops.topDamager(Harvest.damageBy[character])
+	local dropped = 0
 	for _, itemId in lost do
 		if Inventory.take(player, itemId, 1) then
 			Drops.reserve(Drops.spawn(itemId, 1, at), top)
+			dropped += 1
 		end
 	end
-	return at
+	return at, dropped
+end
+
+-- Leaving the game while combat-tagged counts as dying: everything you have out (the
+-- tool in your hand and all the armour you wear) drops where you stood, and the save
+-- that runs right after no longer has it. Called from PlayerRemoving.
+function Death.combatLog(player: Player): boolean
+	if not Combat.inCombat(player) then
+		return false
+	end
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health <= 0 then
+		return false -- already dead: the death drop has run
+	end
+	local _, dropped = Death.dropGear(player, character, Combat.lastPosition(player))
+	return dropped > 0
 end
 
 function Death.onDied(player: Player, character: Model)

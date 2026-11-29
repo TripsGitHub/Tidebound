@@ -109,6 +109,21 @@ local function onCharacterAdded(player: Player, character: Model)
 	end)
 end
 
+-- Nobody spawns until they press Play on the start screen (client Loading.client.lua).
+local waitingToPlay: { [Player]: boolean } = {}
+local function letIn(player: Player)
+	player:SetAttribute("Playing", true)
+	if not waitingToPlay[player] then
+		return -- not set up yet: onPlayerAdded spawns them when it gets there
+	end
+	waitingToPlay[player] = nil
+	player.ReplicationFocus = nil
+	if player.Parent and not player.Character then
+		Avatar.load(player)
+	end
+end
+Remotes.Play.OnServerEvent:Connect(letIn)
+
 local function onPlayerAdded(player: Player)
 	Inventory.init(player)
 	Progression.init(player)
@@ -123,8 +138,14 @@ local function onPlayerAdded(player: Player)
 	end)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
-	else
+	elseif player:GetAttribute("Playing") then
 		Avatar.load(player)
+	else
+		-- Wait on the start screen until they press Play (Remotes.Play below). The
+		-- world streams in round the spawn meanwhile, for the menu camera.
+		waitingToPlay[player] = true
+		player.ReplicationFocus = workspace:FindFirstChild("TideboundSpawn") :: BasePart?
+		task.delay(900, letIn, player) -- never leave anyone stuck on the menu
 	end
 	task.delay(1, function()
 		Inventory.sync(player)
@@ -140,12 +161,10 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	-- Combat logging: leave while in combat and your held tool and armour stay
 	-- behind on the ground (before the save, so you don't keep them).
-	if Combat.inCombat(player) then
-		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if hum and hum.Health > 0 and Death.dropGear(player, player.Character) then
-			Remotes.WorldEvent:FireAllClients(player.DisplayName .. " logged out in combat and dropped their gear!")
-		end
+	if Death.combatLog(player) then
+		Remotes.WorldEvent:FireAllClients(player.DisplayName .. " logged out in combat and dropped their gear!")
 	end
+	waitingToPlay[player] = nil
 	Save.leave(player) -- snapshots first, so this must come before removePlayer
 	Crafting.removePlayer(player)
 	Inventory.removePlayer(player)
