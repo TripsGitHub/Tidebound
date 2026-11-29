@@ -311,9 +311,21 @@ local function showPanel(name: string)
 	hud.Enabled = true
 	title.Visible = false
 	UI.openPanel(name)
+	-- Keep the rest of the HUD hidden while it's open (some of it redraws itself).
+	local keepHidden = RunService.Heartbeat:Connect(function()
+		for _, c in hud:GetChildren() do
+			if c:IsA("GuiObject") and c ~= panel and c.Visible then
+				if not table.find(shownBefore, c) then
+					table.insert(shownBefore, c)
+				end
+				c.Visible = false
+			end
+		end
+	end)
 	while panel.Visible and panel.Parent do
 		panel:GetPropertyChangedSignal("Visible"):Wait()
 	end
+	keepHidden:Disconnect()
 	hud.Enabled = false
 	for _, c in shownBefore do
 		c.Visible = true
