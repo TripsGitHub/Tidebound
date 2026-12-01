@@ -4,7 +4,6 @@
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Items = require(ReplicatedStorage:WaitForChild("Shared").Items)
@@ -15,21 +14,8 @@ local Anim = require(script.Parent.Anim)
 local Effects = {}
 
 function Effects.sound(name: string, at: Instance?)
-	local id = Config.Sounds[name]
-	if not id or id == "" then
-		return
-	end
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = 0.6
-	s.PlaybackSpeed = 0.92 + math.random() * 0.16
-	if at and at:IsA("BasePart") then
-		s.Parent = at
-	else
-		s.Parent = SoundService
-	end
-	s:Play()
-	Debris:AddItem(s, 3)
+	-- All sound goes through Audio.lua (ids and volumes in shared Sounds.lua).
+	require(script.Parent.Audio).play(name, at)
 end
 
 -- Swing --------------------------------------------------------------------------
@@ -39,6 +25,9 @@ local combo: { [Model]: { at: number, back: boolean } } = setmetatable({}, { __m
 
 function Effects.swing(character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	-- Your own swing is a flat sound; anyone else's comes from where they stand.
+	local me = game:GetService("Players").LocalPlayer.Character == character
+	Effects.sound("Swing", if me then nil else character:FindFirstChild("HumanoidRootPart"))
 	if Config.Animations.Swing ~= "" and humanoid then
 		local track = loadedTracks[humanoid]
 		if not track then
@@ -288,16 +277,12 @@ function Effects.hit(target: Instance)
 		shake(model)
 		chips(model)
 		flash(model, Color3.new(1, 1, 1))
-		local stony = model:GetAttribute("NodeType") == "Boulder"
-		Effects.sound(if stony then "HitStone" else "ChopWood", model.PrimaryPart)
 	elseif model:GetAttribute("StructureType") then
 		shake(model)
 		chips(model)
 		flash(model, Color3.new(1, 1, 1))
-		Effects.sound("ChopWood", model.PrimaryPart)
 	else
 		flash(model, Color3.fromRGB(255, 60, 60))
-		Effects.sound("HitFlesh", model.PrimaryPart)
 	end
 end
 

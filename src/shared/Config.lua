@@ -145,6 +145,8 @@ Config.FreshDaySeconds = 480 -- a new server stays at 9 in the morning this long
 Config.Animations = {
 	Swing = "",
 }
+-- Sounds now live in shared Sounds.lua (music, ambience and effects); a name here
+-- that Sounds.lua doesn't have still plays.
 Config.Sounds = {
 	ChopWood = "",
 	HitStone = "",

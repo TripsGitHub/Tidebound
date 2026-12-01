@@ -16,6 +16,7 @@ export type Key = string
 Settings.LIST = {
 	{ section = "Sound" },
 	{ key = "volume", kind = "slider", label = "Sound effects", min = 0, max = 100, step = 5, default = 80, suffix = "%" },
+	{ key = "music", kind = "slider", label = "Music", min = 0, max = 100, step = 5, default = 60, suffix = "%" },
 	{ key = "ambience", kind = "slider", label = "Ambience", min = 0, max = 100, step = 5, default = 80, suffix = "%" },
 	{ section = "Camera" },
 	{ key = "fov", kind = "slider", label = "Field of view", min = 50, max = 100, step = 1, default = 62, suffix = "" },
@@ -57,6 +58,12 @@ local groups = {}
 local function group(name: string): SoundGroup
 	local g = groups[name]
 	if not g then
+		-- Audio.lua may have made it already.
+		local found = SoundService:FindFirstChild("Tidebound" .. name)
+		if found and found:IsA("SoundGroup") then
+			groups[name] = found
+			return found
+		end
 		g = Instance.new("SoundGroup")
 		g.Name = "Tidebound" .. name
 		g.Parent = SoundService
@@ -121,6 +128,9 @@ local function apply(key: string?)
 	end
 	if not key or key == "ambience" then
 		group("Ambience").Volume = v("ambience") / 100
+	end
+	if not key or key == "music" then
+		group("Music").Volume = v("music") / 100
 	end
 	if not key or key == "fov" then
 		local cam = workspace.CurrentCamera

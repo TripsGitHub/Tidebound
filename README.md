@@ -87,4 +87,20 @@ The game ships with a built-in swing made in code. For a real keyframed swing:
 2. Click **...** > **Publish to Roblox** and copy the id.
 3. Paste it into `Config.Animations.Swing` in `src/shared/Config.lua`, as `"rbxassetid://123..."`.
 
-Sounds work the same way: put Creator Store sound ids in `Config.Sounds`.
+## Music and sound
+
+Everything you hear is listed in `src/shared/Sounds.lua` and played by `src/client/Audio.lua`.
+All of it comes from Roblox's licensed Creator Store libraries (APM Music, Pro Sound Effects and
+Roblox's own UI sounds), so it's free to use in the game.
+
+- **Music** follows where you are: a calm piece per biome (tropical islands, Frost, Ember, the marsh),
+  night music, cave music, then a quiet gap of 1 to 2.5 minutes before the next piece. Combat,
+  bosses and eruptions or meteor showers bring in drums, which fade out when it's over.
+- **Ambience** is looping beds (sea, wind, trees, birds, crickets, frogs, lava, cave hum and drips,
+  underwater) that fade with your spot and the time of day. Under water, music and ambience are muffled.
+- **Effects** cover chopping, mining, trees falling, swings, hits, arrows, hurt, death, eating,
+  crafting, building, chests, shells, level ups, quests, UI clicks, world events and animal calls.
+- **Settings** has separate Music, Ambience and Sound effects sliders.
+
+To swap a sound, find one in Studio's **Toolbox > Audio**, right-click it > **Copy Asset ID**,
+and paste the number over the old id in `Sounds.lua`.
