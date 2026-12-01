@@ -160,17 +160,6 @@ local function trySwing()
 	if not target and info.target and info.kind == "structure" and info.inRange then
 		target = info.target -- structures only when you point right at them
 	end
-	if target and info.kind ~= "structure" then
-		-- A click hit: turn to face what you clicked, so the swing reads right.
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root then
-			local at = target:GetPivot().Position
-			local flat = Vector3.new(at.X, root.Position.Y, at.Z)
-			if (flat - root.Position).Magnitude > 0.5 then
-				root.CFrame = CFrame.lookAt(root.Position, flat)
-			end
-		end
-	end
 	if not target then
 		-- Not pointing at anything in reach: the tool hits whatever it touches.
 		target = Hover.nearestTarget()
