@@ -70,6 +70,59 @@ local function pick(list: { any }?, last: any?): any?
 	return list[1]
 end
 
+-- Levelling ----------------------------------------------------------------------
+-- Clips from different libraries come in at very different loudness. The first few
+-- times a clip plays flat (2D), we listen to how loud it actually is and scale it
+-- from then on so everything in a group sits at about the same level.
+local measured: { [string]: { [string]: number } } = { sfx = {}, music = {} }
+local samples: { [string]: number } = {}
+local function median(list: { [string]: number }): number?
+	local values = {}
+	for _, v in list do
+		table.insert(values, v)
+	end
+	if #values < 4 then
+		return nil
+	end
+	table.sort(values)
+	return values[math.ceil(#values / 2)]
+end
+local function levelGain(kind: string, id: string): number
+	local mine = measured[kind][id]
+	local ref = median(measured[kind])
+	if not mine or not ref or mine <= 0 then
+		return 1
+	end
+	return math.clamp(ref / mine, Sounds.LevelRange[1], Sounds.LevelRange[2])
+end
+-- Listen to a playing sound between `from` and `to` seconds in, at volume `base`.
+local function listen(s: Sound, kind: string, id: string, base: number, from: number, to: number)
+	if (samples[id] or 0) >= 3 or base <= 0 then
+		return
+	end
+	task.spawn(function()
+		local t0 = os.clock()
+		local peak, sum, n = 0, 0, 0
+		while s.Parent and os.clock() - t0 < to do
+			if os.clock() - t0 >= from and s.IsPlaying then
+				local l = s.PlaybackLoudness
+				peak = math.max(peak, l)
+				sum += l
+				n += 1
+			end
+			task.wait(0.05)
+		end
+		-- Short clips: their peak. Music: its average.
+		local value = if kind == "music" then (if n > 0 then sum / n else 0) else peak
+		if value > 2 then
+			local k = samples[id] or 0
+			local was = measured[kind][id] or 0
+			measured[kind][id] = (was * k + value / base) / (k + 1)
+			samples[id] = k + 1
+		end
+	end)
+end
+
 -- One-shot effects ------------------------------------------------------------------
 
 local lastPlayed: { [string]: number } = {}
@@ -106,7 +159,7 @@ function Audio.play(name: string, at: (Instance | Vector3)?, volumeScale: number
 	local s = Instance.new("Sound")
 	s.Name = name
 	s.SoundId = id
-	s.Volume = ((def and def.volume) or 0.6) * (volumeScale or 1)
+	s.Volume = ((def and def.volume) or 0.6) * (volumeScale or 1) * levelGain("sfx", id)
 	local p = (def and def.pitch) or { 0.94, 1.06 }
 	s.PlaybackSpeed = p[1] + math.random() * (p[2] - p[1])
 	s.SoundGroup = group(if def and def.group then def.group else "Effects")
@@ -130,6 +183,12 @@ function Audio.play(name: string, at: (Instance | Vector3)?, volumeScale: number
 		s.Parent = SoundService
 	end
 	s:Play()
+	if def and def.layer then
+		Audio.play(def.layer, at, volumeScale) -- a second sound on top
+	end
+	if s.Parent == SoundService then
+		listen(s, "sfx", id, s.Volume, 0, 0.8)
+	end
 	local life = (def and def.length) or 8
 	if def and def.stopAfter then
 		task.delay(def.stopAfter, function()
@@ -158,7 +217,7 @@ local ambienceGroup = group("Ambience")
 local ambMuffle = muffle:Clone()
 ambMuffle.Parent = ambienceGroup
 
-local INTENSE = { Combat = true, Boss = true, Event = true }
+local INTENSE = { Combat = true, Boss = true, EventEruption = true, EventMeteor = true }
 
 local current: Sound? = nil
 local currentMood: string? = nil
@@ -196,7 +255,10 @@ local function startTrack(mood: string, fadeIn: number): boolean
 	s.SoundGroup = music
 	s.Parent = SoundService
 	s:Play()
-	TweenService:Create(s, TweenInfo.new(fadeIn, Enum.EasingStyle.Sine), { Volume = (track.volume or 0.5) * Sounds.MusicVolume }):Play()
+	local full = (track.volume or 0.5) * Sounds.MusicVolume * levelGain("music", id)
+	s:SetAttribute("Full", full)
+	TweenService:Create(s, TweenInfo.new(fadeIn, Enum.EasingStyle.Sine), { Volume = full }):Play()
+	listen(s, "music", id, full, fadeIn + 1, fadeIn + 12)
 	current, currentTrack = s, track
 	if not s.Looped then
 		-- A calm piece plays at most this long, then fades into the silence.
@@ -289,7 +351,7 @@ function Audio.sting(name: string)
 			TweenService:Create(c, TweenInfo.new(0.3), { Volume = was * 0.3 }):Play()
 			task.delay(3, function()
 				if c.Parent and current == c then
-					TweenService:Create(c, TweenInfo.new(2), { Volume = (currentTrack and currentTrack.volume or 0.5) * Sounds.MusicVolume }):Play()
+					TweenService:Create(c, TweenInfo.new(2), { Volume = c:GetAttribute("Full") or 0.5 }):Play()
 				end
 			end)
 		end
@@ -449,8 +511,14 @@ local function bossNear(root: BasePart?): boolean
 end
 
 local eventUntil = 0
--- A world event (eruption, meteor shower) brings the drums for a while.
-function Audio.eventMusic(seconds: number)
+local eventKind = "Eruption"
+-- A world event (eruption, meteor shower) takes over the music for a while and
+-- brings its own sound bed (a rumble, a shimmer in the sky).
+function Audio.event(kind: string, seconds: number)
+	if kind ~= eventKind and os.clock() < eventUntil then
+		eventUntil = 0 -- a newer event takes over
+	end
+	eventKind = kind
 	eventUntil = math.max(eventUntil, os.clock() + seconds)
 end
 
@@ -468,7 +536,7 @@ local function moodFor(st: State): string
 		return "Combat"
 	end
 	if os.clock() < eventUntil then
-		return "Event"
+		return "Event" .. eventKind
 	end
 	if st.depth > 0.3 then
 		return "Cave"
@@ -534,6 +602,9 @@ local function ambienceTargets(st: State): { [string]: number }
 	t.Blizzard = (if frost then 1 else 0) * out
 	t.Cave = st.depth
 	t.CaveDrips = st.depth
+	if os.clock() < eventUntil then
+		t["Event" .. eventKind] = if eventKind == "Eruption" and ember then 1 else 0.5
+	end
 	return t
 end
 
@@ -850,9 +921,123 @@ local function heartbeatTick()
 	end
 end
 
+-- Sound board (Studio and admins): F7 lists every track and sound; click to hear it.
+local function soundBoard()
+	local UserInputService = game:GetService("UserInputService")
+	local gui: ScreenGui? = nil
+	local preview: Sound? = nil
+	local function stopPreview()
+		if preview then
+			preview:Destroy()
+			preview = nil
+		end
+	end
+	local function build(): ScreenGui
+		local sg = Instance.new("ScreenGui")
+		sg.Name = "SoundBoard"
+		sg.ResetOnSpawn = false
+		sg.DisplayOrder = 50
+		local frame = Instance.new("ScrollingFrame")
+		frame.Size = UDim2.fromOffset(460, 520)
+		frame.Position = UDim2.new(1, -480, 0.5, -260)
+		frame.BackgroundColor3 = Color3.fromRGB(30, 26, 22)
+		frame.BackgroundTransparency = 0.1
+		frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		frame.CanvasSize = UDim2.new()
+		frame.ScrollBarThickness = 8
+		frame.Parent = sg
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = frame
+		local order = 0
+		local function row(text: string, id: any?, looped: boolean?)
+			order += 1
+			local b = Instance.new("TextButton")
+			b.LayoutOrder = order
+			b.Size = UDim2.new(1, -10, 0, 24)
+			b.BackgroundTransparency = if id then 0.6 else 1
+			b.BackgroundColor3 = Color3.fromRGB(70, 56, 40)
+			b.TextColor3 = if id then Color3.fromRGB(240, 230, 210) else Color3.fromRGB(250, 200, 90)
+			b.Font = if id then Enum.Font.BuilderSans else Enum.Font.BuilderSansBold
+			b.TextSize = 15
+			b.TextXAlignment = Enum.TextXAlignment.Left
+			b.Text = "  " .. text
+			b.Parent = frame
+			if id then
+				b.Activated:Connect(function()
+					local playing = preview and preview:GetAttribute("Id") == tostring(id)
+					stopPreview()
+					if playing then
+						return
+					end
+					local snd = Instance.new("Sound")
+					snd.SoundId = asId(id) or ""
+					snd.Volume = 0.6
+					snd.Looped = looped == true
+					snd:SetAttribute("Id", tostring(id))
+					snd.Parent = SoundService
+					snd:Play()
+					preview = snd
+				end)
+			end
+		end
+		row("SOUND BOARD (F7 to close, click a row to play / stop)")
+		local moods = {}
+		for mood in Sounds.Music do
+			table.insert(moods, mood)
+		end
+		table.sort(moods)
+		for _, mood in moods do
+			row("Music: " .. mood)
+			for i, t in Sounds.Music[mood] do
+				row(mood .. " " .. i .. ".  " .. t.name .. "  (" .. t.id .. ")", t.id)
+			end
+		end
+		row("Ambience")
+		local beds = {}
+		for name in Sounds.Ambience do
+			table.insert(beds, name)
+		end
+		table.sort(beds)
+		for _, name in beds do
+			local d = Sounds.Ambience[name]
+			row(name .. ".  " .. d.name .. "  (" .. d.id .. ")", d.id, true)
+		end
+		row("Effects")
+		local fx = {}
+		for name in Sounds.Sfx do
+			table.insert(fx, name)
+		end
+		table.sort(fx)
+		for _, name in fx do
+			for i, id in Sounds.Sfx[name].ids do
+				row(name .. " " .. i .. "  (" .. id .. ")", id)
+			end
+		end
+		sg.Parent = player:WaitForChild("PlayerGui")
+		return sg
+	end
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed or input.KeyCode ~= Enum.KeyCode.F7 then
+			return
+		end
+		if not (RunService:IsStudio() or player:GetAttribute("Admin")) then
+			return
+		end
+		if gui then
+			gui:Destroy()
+			gui = nil
+			stopPreview()
+		else
+			gui = build()
+		end
+	end)
+end
+
 -- Start ----------------------------------------------------------------------------
 
 function Audio.start()
+	soundBoard()
 	startedAt = os.clock()
 	task.spawn(loadPlaces)
 
@@ -892,6 +1077,13 @@ function Audio.start()
 		if type(text) ~= "string" then
 			return
 		end
+		local lower = string.lower(text)
+		for _, rule in Sounds.NoticeSounds do
+			if (rule.style == nil or rule.style == style) and string.find(lower, rule.match, 1, true) then
+				Audio.play(rule.sound)
+				return
+			end
+		end
 		if string.sub(text, 1, 8) == "Crafted " then
 			Audio.play("Craft")
 		elseif style == "warn" then
@@ -902,16 +1094,51 @@ function Audio.start()
 			Audio.play("NotifyInfo")
 		end
 	end)
-	Remotes.WorldEvent.OnClientEvent:Connect(function(text)
+	Remotes.WorldEvent.OnClientEvent:Connect(function(text, kind)
 		if type(text) ~= "string" then
 			return
 		end
 		if string.find(text, " founded the tribe ", 1, true) and string.sub(text, 1, #player.DisplayName) == player.DisplayName then
 			Audio.sting("TribeFounded")
+		elseif kind == "eruption" and string.find(text, "about to", 1, true) then
+			Audio.sting("EruptionWarning")
+			Audio.event("Eruption", 40)
+		elseif kind == "meteor" and string.find(text, "shower", 1, true) then
+			Audio.sting("MeteorShower")
+		elseif kind == "boss" or kind == "lair" then
+			Audio.sting("BossHorn")
 		else
 			Audio.play("WorldNews")
 		end
 	end)
+	-- Tribes: joining or leaving one (founding has its own sting above), and invites.
+	local myTribe: string? = nil
+	local tribeSeen = false
+	Remotes.TribeState.OnClientEvent:Connect(function(list)
+		if type(list) ~= "table" then
+			return
+		end
+		local now: string?, chief, size = nil, false, 0
+		for _, t in list do
+			for _, m in (t.members or {}) do
+				if m.id == player.UserId then
+					now, chief, size = t.name, m.chief == true, #t.members
+				end
+			end
+		end
+		if tribeSeen and now ~= myTribe and not (now and chief and size <= 1) then
+			if now then
+				Audio.sting("TribeJoin")
+			else
+				Audio.play("TribeLeave")
+			end
+		end
+		myTribe, tribeSeen = now, true
+	end)
+	Remotes.TribeInvite.OnClientEvent:Connect(function()
+		Audio.play("TribeInvite")
+	end)
+
 	local openChest: any = nil
 	Remotes.ChestState.OnClientEvent:Connect(function(model, contents)
 		local now = if contents then model else nil
@@ -965,16 +1192,13 @@ function Audio.start()
 			end
 		elseif kind == "eruption" and typeof(a) == "Vector3" then
 			Audio.play("Eruption", a)
-			if near(a, 1200) then
-				Audio.eventMusic(math.min(tonumber(b) or 30, 60))
-			end
+			Audio.event("Eruption", 75)
 		elseif kind == "bomb" and typeof(a) == "Vector3" then
 			Audio.play("FireballWhoosh", a)
 		elseif kind == "meteor" and typeof(a) == "Vector3" then
 			Audio.play("MeteorWhoosh", if typeof(b) == "Vector3" then b else a)
-			if typeof(b) == "Vector3" and near(b, 1000) then
-				Audio.eventMusic(25)
-			end
+		elseif kind == "sky" and c == "meteor" then
+			Audio.event("Meteor", tonumber(b) or 150)
 		elseif kind == "impact" and typeof(a) == "Vector3" then
 			if (tonumber(b) or 0) <= 30 then
 				Audio.play("SmallImpact", a)

@@ -11,6 +11,12 @@
 
 local Sounds = {}
 
+-- In Studio (or as an admin) press F7 in game for the sound board: every track and
+-- sound listed, click one to hear it.
+
+-- Audio.lua evens out loudness as clips play; how far it may turn one down or up.
+Sounds.LevelRange = { 0.45, 2.2 }
+
 -- Music -------------------------------------------------------------------------
 -- Calm moods play one piece, then a silence (MusicGap), then another, like a
 -- survival game. Combat, Boss and Event loop until the moment is over.
@@ -35,6 +41,17 @@ Sounds.Music = {
 		{ id = 9047992265, name = "Around The World", volume = 0.4 },
 		{ id = 9047995144, name = "Trace And Trail", volume = 0.4 },
 		{ id = 9047995965, name = "The Last Great Rush", volume = 0.4 },
+		{ id = 1845459235, name = "Ocean Voyage", volume = 0.45 },
+		{ id = 9048220027, name = "Ocean Voyage (world)", volume = 0.45 },
+		{ id = 1840637615, name = "Island Paradise", volume = 0.45 },
+		{ id = 1842303945, name = "Paradise Island (lush)", volume = 0.45 },
+		{ id = 9042496567, name = "Celtic Dreamworld A", volume = 0.45 },
+		{ id = 9042295159, name = "Spirit Warmth", volume = 0.45 },
+		{ id = 9042293789, name = "Beginnings", volume = 0.45 },
+		{ id = 1847247829, name = "Kalimba Mood A", volume = 0.45 },
+		{ id = 1845379555, name = "Heroes Of Discovery", volume = 0.45 },
+		{ id = 1841164922, name = "New World Discovery (c)", volume = 0.45 },
+		{ id = 1841593944, name = "Enchanted Kingdom a", volume = 0.45 },
 	},
 	-- Night anywhere without its own night music.
 	Night = {
@@ -42,23 +59,31 @@ Sounds.Music = {
 		{ id = 9043326223, name = "Exploration (Alternate) B", volume = 0.4 },
 		{ id = 94194106798335, name = "Call of the Canyon (No Percussion)", volume = 0.4 },
 		{ id = 9040437938, name = "Ancient Mystical Oasis A", volume = 0.4 },
+		{ id = 9045933593, name = "The Night Sky", volume = 0.45 },
+		{ id = 9048135297, name = "Night Sky (b)", volume = 0.45 },
+		{ id = 1840201434, name = "Crystal Forest", volume = 0.45 },
+		{ id = 1839883317, name = "Mystical Nature", volume = 0.45 },
 	},
 	Frost = {
 		{ id = 137903174969334, name = "Frozen Landscape C", volume = 0.45 },
 		{ id = 1844634116, name = "Frozen Planet", volume = 0.45 },
+		{ id = 1837101228, name = "Aurora", volume = 0.45 },
 	},
 	Ember = {
 		{ id = 1836031777, name = "Volcano", volume = 0.4 },
 		{ id = 1836855069, name = "Blue Volcano", volume = 0.4 },
 		{ id = 1843349274, name = "Volcano (alt)", volume = 0.4 },
+		{ id = 1847008221, name = "Volcanic Lava B", volume = 0.45 },
 	},
 	Marsh = {
 		{ id = 1840347319, name = "Swamp Heat", volume = 0.4 },
 		{ id = 1847455564, name = "Swamp Fever", volume = 0.4 },
+		{ id = 1841595283, name = "Haunted Forest d", volume = 0.45 },
 	},
 	Cave = {
 		{ id = 1847608911, name = "Crystal Cave", volume = 0.45 },
 		{ id = 1844613568, name = "Cave Ghost", volume = 0.45 },
+		{ id = 1841594242, name = "Lair of the Wizard a", volume = 0.45 },
 	},
 	-- Fighting (you're combat-tagged).
 	Combat = {
@@ -66,17 +91,32 @@ Sounds.Music = {
 		{ id = 1840000617, name = "Danger in the Woods (a 60)", volume = 0.45 },
 		{ id = 1839999280, name = "Jungle Chase (b)", volume = 0.45 },
 		{ id = 1836923513, name = "Struggle for Survival", volume = 0.45 },
+		{ id = 1838617399, name = "Drums Of War", volume = 0.45 },
+		{ id = 1843011412, name = "War Drums Of The North (Loop)", volume = 0.45 },
+		{ id = 1847683499, name = "Running Faster A", volume = 0.45 },
+		{ id = 1837222909, name = "Heroic Battle", volume = 0.45 },
 	},
 	-- Near a living boss.
 	Boss = {
 		{ id = 9047427003, name = "Drums of Battle (Alternate 1)", volume = 0.5 },
 		{ id = 1837301451, name = "Epic Battle Simulator", volume = 0.5 },
 		{ id = 136589058650858, name = "Last Judgment", volume = 0.5 },
+		{ id = 1843379790, name = "Dragons", volume = 0.5 },
+		{ id = 1845108839, name = "Battle Of Wonderland", volume = 0.5 },
+		{ id = 1838617255, name = "Final Destruction", volume = 0.5 },
 	},
-	-- An eruption or a meteor shower.
-	Event = {
+	-- World events: each has its own music while it lasts.
+	EventEruption = {
+		{ id = 1837843851, name = "Eruption", volume = 0.5 },
+		{ id = 1837843587, name = "Fuel to the Fire", volume = 0.5 },
+		{ id = 1841041703, name = "Impending Disaster (a)", volume = 0.5 },
+		{ id = 135452325199113, name = "Inferno Fantastical A", volume = 0.5 },
 		{ id = 1847792341, name = "Fight For Survival A", volume = 0.45 },
-		{ id = 9048537964, name = "Ultimate Survival", volume = 0.45 },
+	},
+	EventMeteor = {
+		{ id = 1841460294, name = "Celestial Aurora", volume = 0.5 },
+		{ id = 140608090409101, name = "Gathering Of The Cosmic Swarm", volume = 0.5 },
+		{ id = 9045934037, name = "The Night Sky (Underscore)", volume = 0.5 },
 	},
 } :: { [string]: { Track } }
 
@@ -85,7 +125,6 @@ Sounds.MusicFallback = {
 	FrostNight = "Frost",
 	EmberNight = "Ember",
 	MarshNight = "Marsh",
-	Event = "Combat",
 	Title = "Tropical",
 } :: { [string]: string }
 
@@ -129,11 +168,16 @@ Sounds.Ambience = {
 	-- Ore auras: loop around a special ore while you're near it (OreAuras below).
 	MoonstoneAura = { id = 9116390863, name = "Magic Glow Constant Distant Ringing Chimes 1", volume = 0.45 },
 	ObsidianAura = { id = 9119807688, name = "Synthesized Tones Energy Hum Undulating 1 (slowed)", volume = 0.4, speed = 0.6 },
+	-- World events (loud on the island it's on, quieter everywhere else).
+	EventEruption = { id = 9112795571, name = "Hollow Rumble 2", volume = 0.6 },
+	EventMeteor = { id = 9125986076, name = "Sparkle Tone Constant High End Shimmer Spark 2", volume = 0.25 },
+	AmethystAura = { id = 9125636599, name = "Magic Glow Constant Pulsing Warbled Hum Ring 2", volume = 0.4 },
+	SunstoneAura = { id = 9119807687, name = "Synthesized Tones Energy Hum 2", volume = 0.3 },
 	-- Not a bed: loops while your health is under a quarter.
 	Heartbeat = { id = 9043365727, name = "HEARTBEAT 01 96BPM", volume = 0.5 },
 } :: { [string]: Bed }
 -- Loops that aren't world beds (Audio.lua plays these itself).
-Sounds.AmbienceIsLoopOnly = { Heartbeat = true, MoonstoneAura = true, ObsidianAura = true } :: { [string]: boolean }
+Sounds.AmbienceIsLoopOnly = { Heartbeat = true, MoonstoneAura = true, ObsidianAura = true, AmethystAura = true, SunstoneAura = true } :: { [string]: boolean }
 
 -- Structures that hum where they stand: StructureType -> an Ambience key.
 -- (No campfire crackle in the licensed libraries yet; add one here when found.)
@@ -154,6 +198,7 @@ type Sfx = {
 	length: number?,
 	start: number?,
 	group: string?,
+	layer: string?,
 }
 Sounds.Sfx = {
 	-- Gathering
@@ -194,6 +239,10 @@ Sounds.Sfx = {
 	LevelUp = { ids = { 9116395089 }, volume = 0.6, pitch = { 1, 1 }, gap = 1 },
 	TribeFounded = { ids = { 85130118995016 }, volume = 0.55, pitch = { 1, 1 }, gap = 2 },
 	OreSparkle = { ids = { 9116420454, 9116420641, 9116420445 }, volume = 0.35, pitch = { 0.95, 1.15 }, range = 60, stopAfter = 2.5, gap = 1 },
+	TribeJoin = { ids = { 9113892365 }, volume = 0.6, pitch = { 1, 1 }, gap = 2 },
+	EruptionWarning = { ids = { 9048840285 }, volume = 0.7, pitch = { 1, 1 }, length = 14, gap = 5 },
+	MeteorShower = { ids = { 9119447936 }, volume = 0.6, pitch = { 1, 1 }, gap = 5 },
+	BossHorn = { ids = { 1845411462 }, volume = 0.6, pitch = { 1, 1 }, length = 12, gap = 5 },
 	QuestComplete = { ids = { 1836473422 }, volume = 0.5, pitch = { 1, 1 }, stopAfter = 6, gap = 1 },
 
 	-- Interface
@@ -203,6 +252,11 @@ Sounds.Sfx = {
 	NotifyGood = { ids = { 17208361335 }, volume = 0.4, pitch = { 1, 1 }, gap = 0.3 }, -- green notification
 	NotifyInfo = { ids = { 17208372272 }, volume = 0.35, pitch = { 1, 1 }, gap = 0.3 }, -- plain notification
 	WorldNews = { ids = { 17208372272 }, volume = 0.4, pitch = { 0.85, 0.85 }, gap = 0.5 }, -- a server-wide announcement
+	BagFull = { ids = { 9113822335, 9113822269 }, volume = 0.5, gap = 0.4, layer = "Error" },
+	Locked = { ids = { 9116324156 }, volume = 0.45, stopAfter = 0.7, gap = 0.4, layer = "Error" },
+	NotEnough = { ids = { 17208353912 }, volume = 0.5, pitch = { 0.8, 0.85 }, gap = 0.3 },
+	TribeLeave = { ids = { 17208353912 }, volume = 0.45, pitch = { 0.75, 0.8 }, gap = 0.5 },
+	TribeInvite = { ids = { 17208361335 }, volume = 0.45, pitch = { 1.1, 1.15 }, gap = 0.5 },
 	-- An NPC greets you: a few quick babble blips, pitched to that NPC (Audio.greet).
 	NpcBlip = { ids = { 15675055424 }, volume = 0.4, pitch = { 1, 1 }, gap = 0.04, stopAfter = 0.25 },
 
@@ -249,8 +303,22 @@ Sounds.NodeHits = {
 Sounds.OreAuras = {
 	{ "Moonstone", "MoonstoneAura" },
 	{ "Obsidian", "ObsidianAura" },
+	{ "Amethyst", "AmethystAura" },
+	{ "Sunstone", "SunstoneAura" },
 }
 Sounds.OreAuraRange = 45
+
+-- Notices: the first rule whose words appear in the message (and whose style
+-- matches, if it has one) picks the sound. Anything else: Error / NotifyGood / NotifyInfo.
+Sounds.NoticeSounds = {
+	{ match = "too full", sound = "BagFull" },
+	{ match = "bag", style = "warn", sound = "BagFull" },
+	{ match = "reach level", sound = "Locked" },
+	{ match = "level", style = "warn", sound = "Locked" },
+	{ match = "locked", sound = "Locked" },
+	{ match = "not enough", sound = "NotEnough" },
+	{ match = "can't afford", sound = "NotEnough" },
+} :: { { match: string, style: string?, sound: string } }
 
 -- Animal noises now and then when one is near you (AnimalType -> Sfx).
 Sounds.AnimalCalls = {

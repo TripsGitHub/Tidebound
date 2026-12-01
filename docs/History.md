@@ -7,6 +7,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-01
+- Sound extras: F7 sound board, eruption and meteor music and beds, loudness levelling, notice variants, tribe join/leave/invite, Amethyst and Sunstone auras, longer music lists (see [[Audio]]).
 - Obsidian vault in `docs/`, linked into Miles's vault; every note rebuilt from the code with exact numbers.
 - CLAUDE.md rule 7: Codex for coding jobs, keep the vault current.
 - Codex plugin set up; Codex fixed: gate fill restores its own CanQuery, only tools count as brought out, totems restore only for a chief with no other totem, hotbar unlock steps capped at MaxLevel.
