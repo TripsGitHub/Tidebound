@@ -29,7 +29,7 @@ Original Roblox survival game: islands, tribes, caves, bosses, PvP. This vault i
 - [[Admin]]
 - [[Audio]]
 - [[Mobile]]
-- [[Map]]
+- [[Map]]: corner map, big map, pings and notes
 - [[Models]]: Blender sets, how meshes build, the model review
 
 ## Keeping the vault current (every session, every change)
