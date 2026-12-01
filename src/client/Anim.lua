@@ -91,9 +91,11 @@ local ANIMS: { [string]: { Key } } = {
 	-- Bow: raise it level, draw the string back to the cheek, loose.
 	shoot = {
 		{ t = 0 },
-		{ t = 0.12, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(10, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
-		{ t = 0.3, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(18, 0, 0), Waist = V(0, -34, 0), Neck = V(0, 28, 0), RootPos = V(0, 0, 0.06) } },
-		{ t = 0.36, pose = { RightShoulder = V(96, 0, 0), RightElbow = V(4, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
+		-- The left hand comes up to the string beside the bow, draws it back to the cheek,
+		-- and flicks open on the release.
+		{ t = 0.12, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(10, 0, 0), LeftShoulder = V(88, 0, 22), LeftElbow = V(24, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(18, 0, 0), LeftShoulder = V(84, 0, 34), LeftElbow = V(120, 0, 0), Waist = V(0, -34, 0), Neck = V(0, 28, 0), RootPos = V(0, 0, 0.06) } },
+		{ t = 0.36, pose = { RightShoulder = V(96, 0, 0), RightElbow = V(4, 0, 0), LeftShoulder = V(76, 0, 12), LeftElbow = V(70, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
 		{ t = 0.6 },
 	},
 	-- Bring food to the mouth and chew twice.
@@ -616,7 +618,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	if RunService:IsStudio() then
 		local preview = character:GetAttribute("PosePreview")
 		if type(preview) == "string" then
-			local name, t = string.match(preview, "^(%w+)@([%d%.]+)$")
+			local name, t = string.match(preview, "^([%w_]+)@([%d%.]+)$")
 			if name and ANIMS[name] then
 				pose = (sample(ANIMS[name], pose, tonumber(t) :: number))
 			end
