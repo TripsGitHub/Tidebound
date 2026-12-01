@@ -396,7 +396,29 @@ function WorldSettle.fillCracks(extent: number, keep: { Vector3 }?): number
 						if m == Enum.Material.Water or m == Enum.Material.Air then
 							m = Enum.Material.Sand
 						end
-						terrain:FillBlock(CFrame.new(i * ST, (y - 2 + top) / 2, j * ST), Vector3.new(ST + 2, top - y + 2, ST + 2), m)
+						-- Write the voxels straight in (FillBlock leaves partly covered water
+						-- voxels as they were): the 2 x 2 cells round the sample, solid from
+						-- just under the slot's bottom up to under the rim, then a partial top.
+						local y0 = math.floor((y - 4) / ST) * ST
+						local y1 = math.floor(top / ST) * ST
+						if y1 > y0 then
+							local region = Region3.new(Vector3.new(i * ST - ST, y0, j * ST - ST), Vector3.new(i * ST + ST, y1 + ST, j * ST + ST))
+							local vm, vo = terrain:ReadVoxels(region, ST)
+							local sz = vm.Size
+							for a = 1, sz.X do
+								for c = 1, sz.Z do
+									for b = 1, sz.Y do
+										local vy = y0 + (b - 1) * ST
+										local want = math.clamp((top - vy) / ST, 0, 1)
+										if want > 0 and (vm[a][b][c] == Enum.Material.Water or vm[a][b][c] == Enum.Material.Air or vo[a][b][c] < want) then
+											vm[a][b][c] = m
+											vo[a][b][c] = math.max(want, 0.1)
+										end
+									end
+								end
+							end
+							terrain:WriteVoxels(region, ST, vm, vo)
+						end
 						row(i)[j] = top
 						filled += 1
 						break
