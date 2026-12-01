@@ -8,4 +8,4 @@ Token budget matters more than thoroughness. Follow these rules:
 4. Make the edit, run the syntax check, commit, push. Do not re-read files you just edited.
 5. Keep replies short. The owner tests in Studio himself.
 6. Never use emojis in game text or UI. Never copy Island Tribes assets.
-7. Coding jobs go to Codex through the installed plugin (`/codex:rescue`), small and file-specific, low reasoning. Current state, owner preferences and Studio steps are in `docs/HANDOFF.md`; read it at the start of a session.
+7. Coding jobs go to Codex through the installed plugin (`/codex:rescue`), small and file-specific, low reasoning. `docs/` is an Obsidian vault and the shared memory: read `docs/Home.md` and `docs/HANDOFF.md` at the start of a session, and after every change update the system note it touches and add a line to `docs/History.md`.

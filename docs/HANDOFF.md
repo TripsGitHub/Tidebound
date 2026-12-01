@@ -1,4 +1,4 @@
-# Handoff: where Tidebound stands (read after CLAUDE.md)
+# HANDOFF: current state in one page (see also [[Home]])
 
 ## Owner (Miles) preferences
 - Wants things done, not explained. Short replies, no emojis anywhere.
