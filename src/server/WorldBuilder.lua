@@ -246,7 +246,6 @@ local NODE_MESHES = {
 	Pine = { mesh = "pine", scale = { 1.25, 1.7 } },
 	Palm = { mesh = "palm", scale = { 1.2, 1.6 } },
 	FruitPalm = { mesh = "palm", scale = { 1.3, 1.7 } },
-	BananaPalm = { mesh = "palm", scale = { 1.2, 1.6 } },
 	Boulder = { mesh = "boulder", scale = { 1.1, 1.6 } },
 	Bush = { mesh = "bush", scale = { 0.7, 1.6 } },
 	SlimePool = { mesh = "slimepool", scale = { 1, 1 } },
@@ -465,6 +464,15 @@ local function fruitModel(model: Model, itemId: string, cf: CFrame, size: number
 	end
 	fruit.Name = "Fruit"
 	fruit.Parent = model
+end
+
+-- Banana trees: built as real banana plants (BananaPlant.lua), not palms.
+makers.BananaPalm = function(cf: CFrame): Model
+	local m = Instance.new("Model")
+	local trunk = require(script.Parent.BananaPlant).build(m, cf, rng:NextNumber(1.05, 1.35), { hands = rng:NextInteger(3, 4), seed = rng:NextInteger(1, 1e6) })
+	m.PrimaryPart = trunk
+	trunk.PivotOffset = trunk.CFrame:Inverse() * cf
+	return m
 end
 
 function dressFruit(model: Model, nodeType: string, tint: string?)

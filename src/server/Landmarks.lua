@@ -307,44 +307,17 @@ function BUILDERS.skull(m: Model, c: Vector3, groundAt)
 	return "Skull Rock", 40
 end
 
--- Banana Isle: the Banana Giant, a palm ten times the size of any other, bent over
--- the island with a crown of huge fronds and great hanging hands of bananas.
+-- Banana Isle: the Banana Giant, a banana plant five times the size of any other,
+-- with leaves like sails and a great hanging bunch. It can be chopped down for a
+-- pile of bananas (WorldBuilder turns its Trunk, Frond and Banana parts into a node).
 function BUILDERS.fruit(m: Model, c: Vector3, groundAt)
-	local bark, barkDark = Color3.fromRGB(176, 124, 70), Color3.fromRGB(140, 96, 54)
 	local base = c + Vector3.new(14, 0, 0)
-	local p = base
-	local dir = Vector3.new(-0.25, 1, 0).Unit
-	for k = 0, 13 do
-		local w = 5.5 - k * 0.22
-		local seg = Props.part(m, { Name = "Trunk", Size = Vector3.new(w, 4.2, w), CFrame = CFrame.lookAt(p, p + Vector3.new(1, 0, 0), dir) * CFrame.Angles(0, k * 0.3, 0), Color = if k % 2 == 0 then bark else barkDark, Material = Enum.Material.Wood })
-		seg.CFrame = CFrame.fromMatrix(p + dir * 2, dir:Cross(Vector3.zAxis).Unit, dir) * CFrame.Angles(0, k * 0.3, 0)
-		p = p + dir * 4
-		dir = (dir + Vector3.new(-0.06, -0.01, 0)).Unit
+	local hit = groundAt and groundAt(base.X, base.Z)
+	if hit then
+		base = Vector3.new(base.X, hit.Position.Y - 1, base.Z)
 	end
-	local top = p
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2
-		local out = Vector3.new(math.cos(a), 0, math.sin(a))
-		local tip = top + out * 22 + Vector3.new(0, -7, 0)
-		local mid = (top + tip) / 2
-		Props.part(m, { Class = "WedgePart", Name = "Frond", Size = Vector3.new(0.6, 3, (tip - top).Magnitude), CFrame = CFrame.lookAt(mid, tip) * CFrame.Angles(0, 0, math.pi / 2), Color = if i % 2 == 0 then Color3.fromRGB(110, 180, 60) else Color3.fromRGB(140, 200, 70), Material = Enum.Material.Grass, CanCollide = false })
-	end
-	-- Three hands of bananas hanging under the crown: rings of curved fingers.
-	for h = 0, 2 do
-		local a = h / 3 * math.pi * 2 + 0.4
-		local hang = top + Vector3.new(math.cos(a) * 3, -4 - h * 0.8, math.sin(a) * 3)
-		Props.part(m, { Name = "Trunk", Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(hang + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(110, 140, 60), Material = Enum.Material.Wood, CanCollide = false })
-		for row = 0, 2 do
-			for k = 0, 7 do
-				local b = k / 8 * math.pi * 2
-				local out = Vector3.new(math.cos(b), 0, math.sin(b))
-				local at = hang + Vector3.new(0, -row * 1.3, 0) + out * 1.2
-				local ripe = (h + row + k) % 5 ~= 0
-				Props.part(m, { Name = "Banana", Size = Vector3.new(0.7, 2.6, 0.7), CFrame = CFrame.lookAt(at, at + out) * CFrame.Angles(-0.9, 0, 0), Color = if ripe then Color3.fromRGB(250, 214, 70) else Color3.fromRGB(170, 200, 70), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-			end
-		end
-	end
-	return "The Banana Giant", (top - c).Y + 6
+	require(script.Parent.BananaPlant).build(m, CFrame.new(base), 5, { hands = 6, seed = 4242 })
+	return "The Banana Giant", 8 * 5 + 6
 end
 
 -- Maw Rock: a broken stone shrine round a dark hollow, the sign that the

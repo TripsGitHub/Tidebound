@@ -145,9 +145,9 @@ local Nodes = {
 			{ item = "sunfruit", min = 2, max = 3 },
 		},
 	},
-	-- Banana Isle's palms: heavy bunches of bananas.
+	-- Banana Isle's banana trees: a heavy bunch on each.
 	BananaPalm = {
-		name = "Banana Palm",
+		name = "Banana Tree",
 		material = "wood",
 		hp = 12,
 		respawn = 90,
