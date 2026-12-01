@@ -228,24 +228,24 @@ function Inventory.setEquipped(player: Player, itemId: string?)
 	if not d then
 		return
 	end
-	-- In combat you may switch freely, but every weapon and tool you bring out is
-	-- at stake: die before the fight ends and you drop all of them (Death.lua).
-	if Inventory.inCombat(player) then
-		d.combatOut = d.combatOut or {}
-		if d.equipped and d.equipped ~= "rock" then
-			d.combatOut[d.equipped] = true
-		end
-		if itemId and itemId ~= "rock" then
-			d.combatOut[itemId] = true
-		end
-	else
-		d.combatOut = nil
-	end
 	if itemId ~= nil then
 		local item = Items[itemId]
 		if not item or (d.items[itemId] or 0) <= 0 or item.kind == "resource" or item.kind == "armour" then
 			return
 		end
+	end
+	-- In combat you may switch freely, but every weapon and tool you bring out is
+	-- at stake: die before the fight ends and you drop all of them (Death.lua).
+	if Inventory.inCombat(player) then
+		d.combatOut = d.combatOut or {}
+		if d.equipped and d.equipped ~= "rock" and Items[d.equipped].kind == "tool" then
+			d.combatOut[d.equipped] = true
+		end
+		if itemId and itemId ~= "rock" and Items[itemId].kind == "tool" then
+			d.combatOut[itemId] = true
+		end
+	else
+		d.combatOut = nil
 	end
 	d.equipped = itemId
 	Appearance.setTool(player, itemId)

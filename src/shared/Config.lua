@@ -135,7 +135,7 @@ Config.HotbarSlots = { { 1, 5 }, { 25, 6 }, { 60, 7 }, { 100, 8 }, { 150, 9 }, {
 function Config.hotbarSlotsFor(level: number): number
 	local n = 5
 	for _, step in Config.HotbarSlots do
-		if level >= step[1] then
+		if level >= math.min(step[1], Config.MaxLevel) then
 			n = step[2]
 		end
 	end

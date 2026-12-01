@@ -504,10 +504,10 @@ local function setupGate(model: Model, core: BasePart)
 	if not fill or typeof(closed) ~= "CFrame" then
 		return
 	end
-	local parts: { [BasePart]: { t: number, c: boolean } } = {}
+	local parts: { [BasePart]: { t: number, c: boolean, q: boolean } } = {}
 	for _, p in fill:GetDescendants() do
 		if p:IsA("BasePart") then
-			parts[p] = { t = p.Transparency, c = p.CanCollide }
+			parts[p] = { t = p.Transparency, c = p.CanCollide, q = p.CanQuery }
 		end
 	end
 	local at = Instance.new("Attachment")
@@ -534,7 +534,7 @@ local function setupGate(model: Model, core: BasePart)
 			if p.Parent then
 				p.Transparency = if v then 1 else was.t
 				p.CanCollide = if v then false else was.c
-				p.CanQuery = not v
+				p.CanQuery = if v then false else was.q
 			end
 		end
 	end
@@ -819,6 +819,15 @@ local baseOf: (userId: number) -> Model?
 local rebuildOn: (player: Player, base: Model) -> ()
 local countPieces: (player: Player, at: Vector3) -> (number, number, boolean)
 
+local function hasTotem(tribe: string): boolean
+	for _, m in workspace.Structures:GetChildren() do
+		if m:GetAttribute("TotemTribe") == tribe then
+			return true
+		end
+	end
+	return false
+end
+
 function Building.onPlace(player: Player, itemId: unknown, position: unknown, rotation: unknown, tiles: unknown)
 	if type(itemId) ~= "string" or typeof(position) ~= "Vector3" or type(rotation) ~= "number" then
 		return
@@ -861,11 +870,9 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 			Remotes.Notify:FireClient(player, "Only a tribe chief can place a Tribe Totem", "warn")
 			return
 		end
-		for _, m in workspace.Structures:GetChildren() do
-			if m:GetAttribute("TotemTribe") == tribeName then
-				Remotes.Notify:FireClient(player, "Your tribe already has a totem standing", "warn")
-				return
-			end
+		if hasTotem(tribeName) then
+			Remotes.Notify:FireClient(player, "Your tribe already has a totem standing", "warn")
+			return
 		end
 	end
 	local size = Structures.sizeFor(item.structure, n)
@@ -1038,12 +1045,17 @@ function rebuildOn(player: Player, base: Model)
 	for _, e in saved.builds do
 		local item = type(e) == "table" and Items[e.i]
 		if item and item.kind == "placeable" and Structures[item.structure] and not Structures.isBase(item.structure) and type(e.x) == "number" then
+			local def = Structures[item.structure]
+			local tribe = player:GetAttribute("Tribe")
 			local size = Structures.sizeFor(item.structure)
 			local cf = frame * CFrame.new(e.x, e.y, e.z) * CFrame.Angles(0, math.rad(tonumber(e.r) or 0), 0)
-			if not onBase(frame, plate, cf.Position) then
-				table.insert(leftover, e) -- needs a bigger plate; kept for next time
+			if not onBase(frame, plate, cf.Position) or (def.totem and (not tribe or player:GetAttribute("TribeChief") ~= true or hasTotem(tribe))) then
+				table.insert(leftover, e) -- cannot restore yet; kept for next time
 			elseif count < Config.MaxStructures and not blocked(cf, size, false, Structures[item.structure].wall == true or Structures[item.structure].gate == true) then
 				local m = construct(player.UserId, player, e.i, cf, 1, if (tonumber(e.hp) or 0) > 0 then e.hp else nil, e.c)
+				if def.totem then
+					m:SetAttribute("PlacedAt", os.time() - math.max(0, tonumber(e.a) or 0))
+				end
 				if e.l == true and m:GetAttribute("Lockable") then
 					m:SetAttribute("Locked", true)
 				end
@@ -1057,7 +1069,7 @@ function rebuildOn(player: Player, base: Model)
 		-- Remember what didn't fit, so a bigger plate later still brings it back.
 		pending[player] = { itemId = saved.itemId, builds = leftover }
 	end
-	Remotes.Notify:FireClient(player, "Your base is back" .. (if count > 0 then " with " .. count .. " pieces" else "") .. (if #leftover > 0 then " (" .. #leftover .. " need a bigger base)" elseif skipped > 0 then " (" .. skipped .. " were blocked)" else ""), "good")
+	Remotes.Notify:FireClient(player, "Your base is back" .. (if count > 0 then " with " .. count .. " pieces" else "") .. (if #leftover > 0 then " (" .. #leftover .. " could not be restored yet)" elseif skipped > 0 then " (" .. skipped .. " were blocked)" else ""), "good")
 end
 
 -- What to save: your base and everything on it. nil when you have no base.
@@ -1085,6 +1097,7 @@ function Building.export(player: Player): any
 					r = Structures.snapRotation(math.deg(ry)),
 					hp = math.floor(m:GetAttribute("HP") or 0),
 					l = if m:GetAttribute("Locked") then true else nil,
+					a = if Structures[st] and Structures[st].totem then math.max(0, os.time() - (m:GetAttribute("PlacedAt") or os.time())) else nil,
 					c = if Structures[st] and Structures[st].chest then Chests.export(m) elseif Structures[st] and Structures[st].planter then Farming.export(m) else nil,
 				})
 				if #list >= Config.MaxStructures then
@@ -1092,6 +1105,13 @@ function Building.export(player: Player): any
 				end
 			end
 		end
+	end
+	local waiting = pending[player]
+	for _, e in if waiting then waiting.builds else {} do
+		if #list >= Config.MaxStructures then
+			break
+		end
+		table.insert(list, e)
 	end
 	return { i = base:GetAttribute("ItemId"), hp = math.floor(base:GetAttribute("HP") or 0), builds = list }
 end

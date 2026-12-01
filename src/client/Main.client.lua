@@ -204,12 +204,11 @@ local function tryPickup()
 	-- Whatever's under the mouse always wins; only with no drop under the mouse at
 	-- all does the nearest thing in reach get picked up instead.
 	local info = Hover.get()
-	local target = Hover.dropUnderMouse()
-	if not target and info.kind == "drop" and info.target then
+	if info.kind == "drop" and info.target and not info.inRange then
 		-- Pointing at a drop that's a bit too far: pick nothing else up instead.
 		return
 	end
-	target = target or Hover.nearestDrop()
+	local target = Hover.dropUnderMouse() or Hover.nearestDrop()
 	if target then
 		Remotes.PickUp:FireServer(target)
 	end
