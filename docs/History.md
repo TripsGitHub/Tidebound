@@ -7,6 +7,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-01
+- Combat healing set to the same rate as out of combat (3 a second), as Miles asked.
 - Food heals 4x slower: 3 health a second out of combat (Config.HealChunk 1.5 per 0.5s, was 6), 1 a second in combat (CombatHealChunk 0.5, was 2).
 - Sound extras: F7 sound board, eruption and meteor music and beds, loudness levelling, notice variants, tribe join/leave/invite, Amethyst and Sunstone auras, longer music lists (see [[Audio]]).
 - Obsidian vault in `docs/`, linked into Miles's vault; every note rebuilt from the code with exact numbers.

@@ -8,7 +8,7 @@ Files: `src/server/Survival.lua` (hunger, eating, heal pool), `src/server/Oxygen
 
 ## Eating and healing
 - No passive regeneration. Food heals 1.5x its listed heal (Config.FoodHealScale) into a heal pool (HealPool attribute, capped at max health).
-- The pool pays out every 0.5s: 1.5 health a tick out of combat (Config.HealChunk, 3 a second), 0.5 in combat (Config.CombatHealChunk, 1 a second). A Soul doubles it. A full health bar stops the trickle and the rest of the pool is wasted.
+- The pool pays out every 0.5s: 1.5 health a tick (Config.HealChunk), 3 a second, the same in and out of combat (Config.CombatHealChunk = HealChunk). A Soul doubles it. A full health bar stops the trickle and the rest of the pool is wasted.
 - 0.5s minimum between bites. Some food hurts (item.hurt).
 - Souls: see [[Combat and PvP]].
 
