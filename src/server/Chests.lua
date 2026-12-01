@@ -101,6 +101,22 @@ function Chests.setup(model: Model, saved: any)
 	end)
 end
 
+-- Empties a chest (or cart) and returns what was in it, closing it for anyone
+-- looking in. Used when a cart is packed up.
+function Chests.takeAll(model: Model): { [string]: number }
+	local box = contents[model] or {}
+	contents[model] = {}
+	for p in viewers[model] or {} do
+		if p.Parent then
+			Remotes.ChestState:FireClient(p, nil)
+		end
+	end
+	if viewers[model] then
+		table.clear(viewers[model])
+	end
+	return box
+end
+
 function Chests.export(model: Model): { [string]: number }?
 	local box = contents[model]
 	if not box or next(box) == nil then

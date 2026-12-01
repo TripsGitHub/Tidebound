@@ -207,8 +207,20 @@ function Survival.start()
 					end
 				end
 				if humanoid and humanoid.Health > 0 then
-					local hunger = math.max(0, (player:GetAttribute("Hunger") or 0) - Config.HungerDrainPerSecond * dt)
+					local before = player:GetAttribute("Hunger") or 0
+					local hunger = math.max(0, before - Config.HungerDrainPerSecond * dt)
 					player:SetAttribute("Hunger", hunger)
+					-- Warnings on the way down: getting hungry, then starving.
+					local low = Config.MaxHunger * 0.2
+					if before > low and hunger <= low then
+						Remotes.Notify:FireClient(player, "You're getting hungry. Eat something soon.", "warn")
+					end
+					if before > 0 and hunger <= 0 then
+						Remotes.Notify:FireClient(player, "You're starving! Eat now or you'll start losing health in " .. Config.StarveGrace .. " seconds.", "warn")
+					end
+					if (starvingSince[player] or 0) <= Config.StarveGrace and (starvingSince[player] or 0) + dt > Config.StarveGrace and hunger <= 0 then
+						Remotes.Notify:FireClient(player, "Starving: you're losing health. Eat something!", "warn")
+					end
 					if hunger <= 0 then
 						-- A slow, steady drain, after a short grace, so an empty bar is a
 						-- warning to go and eat rather than a quick death.

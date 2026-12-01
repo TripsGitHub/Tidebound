@@ -467,7 +467,13 @@ local function rebuildHotbar()
 			-- Long names shrink to fit the slot so neighbours never overlap.
 			local name = label({ Parent = holder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1, -2, 0, 16), ZIndex = if selected then 3 else 1, Text = Items[id].name, TextScaled = true, TextStrokeTransparency = 0.4, TextColor3 = if selected then C.star else C.text })
 			new("UITextSizeConstraint", { Parent = name, MaxTextSize = 15 })
-			if (state.items[id] or 0) > 1 then
+			if item.ranged then
+				-- Bows and crossbows show how many Arrows you have: a small arrow and the count.
+				local arrows = state.items.arrow or 0
+				local tag = new("Frame", { Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(52, 18), BackgroundTransparency = 1, ZIndex = 3 })
+				Icons.make("arrow", tag, UDim2.fromOffset(18, 18), UDim2.fromOffset(0, 0))
+				label({ Parent = tag, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(34, 18), Text = tostring(arrows), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 15, TextColor3 = if arrows > 0 then C.text else C.bad, ZIndex = 3 })
+			elseif (state.items[id] or 0) > 1 then
 				label({ Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(44, 16), Text = tostring(state.items[id]), TextScaled = false, TextSize = 15, ZIndex = 3 })
 			end
 			if Favourites.has(id) then
@@ -608,9 +614,10 @@ local function updateStats()
 		UI.heart(math.floor(hunger - lastHunger + 0.5))
 	end
 	lastHunger = hunger
-	setBar("Hunger", hunger, Config.MaxHunger)
+	setBar("Hunger", hunger, Config.MaxHunger, if hunger <= 0 then "STARVING!" else nil)
 	local used, size = player:GetAttribute("BagUsed") or 0, player:GetAttribute("BagSize") or Config.BaseBagSize
-	setBar("Bag", used, size, if used >= size then "FULL!" else used .. "/" .. size)
+	local shown = if used % 1 == 0 then tostring(used) else string.format("%.1f", used)
+	setBar("Bag", used, size, if used >= size then "FULL!" else shown .. "/" .. size)
 	local level = player:GetAttribute("Level") or 1
 	local xp = player:GetAttribute("XP") or 0
 	local need = Config.XpForLevel(level)
@@ -1106,7 +1113,7 @@ local function rebuildWanderer()
 	end
 	local rarity = m:GetAttribute("Rarity") or "Common"
 	label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 22), Text = rarity .. " " .. tostring(m:GetAttribute("TraderKind")), TextScaled = false, TextSize = 18, TextColor3 = RARITY[rarity] or C.text })
-	label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 18), Text = "Here until " .. tostring(m:GetAttribute("Until") or "later"), TextScaled = false, TextSize = 14 })
+	label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 18), Text = "Here for " .. tostring(m:GetAttribute("Until") or "a while"), TextScaled = false, TextSize = 14 })
 	local shells = player:GetAttribute("Shells") or 0
 	local order = 2
 	local function section(title: string, side: string, list2)

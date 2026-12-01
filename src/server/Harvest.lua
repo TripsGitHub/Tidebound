@@ -131,7 +131,7 @@ local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
 	-- takes the sword's damage off the seal, so a better sword is just quicker.
 	if def.seal then
 		local held = Inventory.getEquipped(player) or ""
-		if item.swing ~= "slash" or not (string.find(held, "sword") or string.find(held, "blade")) then
+		if not item.ranged and (item.swing ~= "slash" or not (string.find(held, "sword") or string.find(held, "blade"))) then
 			Remotes.Notify:FireClient(player, "Cave seals can only be broken with a sword", "warn")
 			return
 		end
@@ -178,7 +178,7 @@ end
 
 local function hitStructure(player: Player, model: Model, item)
 	-- Bases are broken with weapons: harvesters and the rock can't damage them.
-	if item.swing ~= "slash" then
+	if item.swing ~= "slash" and not item.ranged then
 		Remotes.Notify:FireClient(player, "Use a weapon to break structures", "warn")
 		return false
 	end
@@ -211,7 +211,7 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 		return
 	end
 	local defense = Inventory.defense(victim, "player")
-	local dealt = (item.damage or Config.UnarmedDamage) * (1 - defense)
+	local dealt = Config.pvpDamage(item.damage or Config.UnarmedDamage) * (1 - defense)
 	humanoid:TakeDamage(dealt)
 	Combat.playerHit(attacker, victim, Inventory.getEquipped(attacker))
 	-- Tally who hurt whom, for loot priority when they die (see Death.lua).
@@ -223,7 +223,8 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 end
 
 -- Bows: each shot uses an Arrow and reaches item.range studs, if nothing's in the way.
--- Arrows hurt beasts, bosses and players, not nodes or buildings.
+-- An arrow hits whatever a sword can: beasts, bosses, players, buildings, cave seals,
+-- and trees and bushes (chopping them like a sword does).
 local function shoot(player: Player, itemId: string, item, target: unknown, aim: unknown)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -263,9 +264,16 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 	if hit then
 		local animals = workspace:FindFirstChild("Animals")
 		local inst: Instance? = hit.Instance
+		local nodes, structures = workspace:FindFirstChild("Nodes"), workspace:FindFirstChild("Structures")
 		while inst and inst ~= workspace do
 			if inst:IsA("Model") and inst.Parent == animals then
 				model, kind = inst, "animal"
+				break
+			elseif inst:IsA("Model") and nodes and inst.Parent == nodes then
+				model, kind = inst, "node"
+				break
+			elseif inst:IsA("Model") and structures and inst.Parent == structures then
+				model, kind = inst, "structure"
 				break
 			elseif inst:IsA("Model") and Players:GetPlayerFromCharacter(inst) then
 				model, kind = inst, "player"
@@ -288,6 +296,13 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 			Animals.damage(model, item.damage, player)
 			Remotes.Marker:FireClient(player, model:GetBoundingBox().Position, item.damage, "hit", itemId)
 			Remotes.HitFeedback:FireAllClients(model)
+		elseif kind == "node" then
+			hitNode(player, model, item, from)
+		elseif kind == "structure" then
+			local at = model:GetBoundingBox().Position
+			if hitStructure(player, model, item) then
+				Remotes.Marker:FireClient(player, at, item.damage, "hit", itemId)
+			end
 		else
 			hitPlayer(player, model, item)
 		end

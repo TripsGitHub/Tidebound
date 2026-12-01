@@ -40,9 +40,9 @@ function Inventory.used(player: Player): number
 		-- Worn armour and your bag don't take up bag space.
 		local item = Items[itemId]
 		local worn = item.kind == "armour" and d.armour[item.slot] == itemId
-		total += if worn then count - 1 else count
+		total += (if worn then count - 1 else count) * (item.weight or 1)
 	end
-	return total
+	return math.floor(total * 10 + 0.5) / 10
 end
 
 function Inventory.space(player: Player): number
@@ -86,7 +86,7 @@ function Inventory.add(player: Player, itemId: string, amount: number, ignoreSpa
 	if not d or amount <= 0 then
 		return 0
 	end
-	local n = if ignoreSpace then amount else math.min(amount, Inventory.space(player))
+	local n = if ignoreSpace then amount else math.min(amount, math.floor(Inventory.space(player) / (Items[itemId].weight or 1) + 1e-6))
 	if n > 0 then
 		d.items[itemId] = (d.items[itemId] or 0) + n
 		Inventory.sync(player)
@@ -258,7 +258,7 @@ function Inventory.defense(player: Player, vs: string?): number
 		local mult = if vs == "mob" then item.vsMob elseif vs == "player" then item.vsPlayer else 1
 		total += (item.defense or 0) * (mult or 1)
 	end
-	return math.min(total, 0.9)
+	return math.min(total, 0.92)
 end
 
 -- A copy of what the player has, for saving. Plain tables only (DataStore-safe).

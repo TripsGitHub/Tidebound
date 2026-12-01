@@ -1,8 +1,7 @@
 --!strict
 -- Melee reach, shared by the client (what you can hit) and the server (what it lets
--- you hit), so both agree. You reach a thing when the nearest solid bit of it (a
--- tree's trunk, a rock, a body) is within arm's length of you AND it is in front of
--- you. A tree's wide canopy or a player's swinging tool no longer counts as close.
+-- you hit), so both agree. Distances are to the nearest solid bit of the target (a
+-- tree's trunk, a rock, a body), so a wide canopy or a swinging tool doesn't count.
 local Config = require(script.Parent.Config)
 
 local Reach = {}
@@ -48,22 +47,30 @@ function Reach.facing(root: BasePart, point: Vector3): number
 	return root.CFrame.LookVector:Dot(to.Unit)
 end
 
--- The range for a kind of target.
-function Reach.range(kind: string?): number
-	if kind == "player" then
+-- The range for a kind of target. mode "contact" is what a swinging tool touches;
+-- anything else is a click on the target.
+function Reach.range(kind: string?, mode: string?): number
+	if mode == "contact" then
+		return Config.ContactRange
+	elseif kind == "player" then
 		return Config.PvpRange
 	end
 	return Config.HitRange
 end
 
--- Can root hit this model? slack adds a little room (the server allows for lag).
-function Reach.ok(root: BasePart, model: Model, kind: string?, slack: number?): boolean
+-- Can root hit this model? A click only needs reach (you turn to face it); a
+-- contact hit also has to be in front of you. slack adds a little room (the
+-- server allows for lag).
+function Reach.ok(root: BasePart, model: Model, kind: string?, slack: number?, mode: string?): boolean
 	local s = slack or 0
 	local dist, point = Reach.nearest(model, root.Position)
-	if dist > Reach.range(kind) + s then
+	if dist > Reach.range(kind, mode) + s then
 		return false
 	end
-	return Reach.facing(root, point) >= Config.AimDot - s * 0.1
+	if mode == "contact" then
+		return Reach.facing(root, point) >= Config.AimDot - s * 0.1
+	end
+	return true
 end
 
 return Reach

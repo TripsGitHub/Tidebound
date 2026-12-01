@@ -12,9 +12,15 @@ Config.FoodHealScale = 1.5 -- food heals this much more than its listed heal (no
 Config.BaseBagSize = 60 -- how many items you can carry with no bag equipped
 
 -- Reach
-Config.HitRange = 4.5 -- how far (studs) from the nearest solid part of a tree, rock or animal you can hit it
-Config.PvpRange = 4 -- how close (studs, to their body) another player has to be to hit them
-Config.AimDot = 0.45 -- what you hit has to be in front of you (about 60 degrees either side), trees and rocks too
+-- Two ways to hit, like Island Tribes:
+--  * Click: point at a tree, rock, animal or player and click. It lands as long as
+--    the nearest solid part of it is within reach; you turn to face it as you swing.
+--  * Contact: swing without pointing at anything and your tool hits whatever it
+--    touches: the nearest thing right in front of you.
+Config.HitRange = 10 -- click reach (studs) to a tree, rock or animal's nearest part
+Config.PvpRange = 9 -- click reach to another player's body
+Config.ContactRange = 4.5 -- what your swinging tool touches
+Config.AimDot = 0.2 -- contact hits only land in front of you (about 80 degrees either side)
 Config.HeldScale = 1.3 -- tools in your hand are drawn this much bigger
 Config.PickupRange = 18 -- how far you can pick up dropped items from
 Config.BuildRange = 36 -- how far away you can place a structure
@@ -31,10 +37,17 @@ Config.LootSackLifetime = 300
 
 -- Combat
 Config.UnarmedDamage = 5
+-- Against players, weapon damage is flattened so the best gear can't two-shot
+-- someone: weak weapons stay about the same, a 94-damage Lunar Crossbow does 41
+-- before armour. Beasts and bosses still take the full listed damage.
+function Config.pvpDamage(damage: number): number
+	return math.min(damage, 8 + damage * 0.35)
+end
 -- Combat (Island Tribes rules): hitting or being hit by a player tags you "in combat"
 -- for CombatTagSeconds. Leaving the game while tagged drops your held tool and armour
 -- where you stood.
 Config.CombatTagSeconds = 15
+Config.RespawnDelay = 6 -- seconds from dying to washing ashore (the screen circles shut meanwhile)
 -- Flat icons drawn for the damage markers and the in-combat badge (assets/icons,
 -- uploaded to Roblox). 0 = not uploaded yet: a drawn stand-in is used instead.
 Config.Icons = {
@@ -50,18 +63,14 @@ Config.DrownDamagePerSecond = 10
 -- Levels run to 250 on a slow curve: quick at first, then a long grind.
 Config.MaxLevel = 250
 function Config.XpForLevel(level: number): number
-	-- XP needed to go from `level` to `level + 1`. The first levels come quickly so
-	-- new players get going; the full curve kicks in by level 10.
-	local early = math.min(1, 0.45 + level * 0.055)
+	-- XP needed to go from `level` to `level + 1`. The first few levels are a little
+	-- cheaper so new players see a level-up soon, but no level comes for free.
+	local early = math.min(1, 0.8 + level * 0.04)
 	return math.floor((15 + level * 3 + level * level * 0.12) * early)
 end
--- Early levels earn extra XP so new players see the loop (gather, craft, level up,
--- unlock) within minutes: double XP to level 10, easing back to normal by level 30.
-function Config.XpBonus(level: number): number
-	if level <= 10 then
-		return 2
-	end
-	return math.max(1, 2 - (level - 10) / 20)
+-- No bonus XP: the early game is paced by gathering, not handed out.
+function Config.XpBonus(_level: number): number
+	return 1
 end
 -- XP for each piece a campfire smelts, by what goes in (rarer ore, more XP).
 Config.SmeltXp = { silver_ore = 10, gold_ore = 18, sunstone = 30, raw_meat = 3, raw_fish = 3, mushroom = 2, potato = 2 }
@@ -76,19 +85,13 @@ function Config.ScaleLevel(level: number): number
 	return math.floor(1 + (level - 1) ^ 1.75 * 1.15 + 0.5)
 end
 
--- Items you get for reaching a level, so the early game has something every step.
--- Past level 20: a Supply Crate every 5 levels, plus Shells every level.
+-- Items you get for reaching a level: a little help early on, no crates until 30.
+-- From level 30: a crate every 10 levels, plus a few Shells every level (Progression).
 Config.LevelRewards = {
-	[2] = { berries = 5, log = 5 },
-	[3] = { stick = 6, stone = 8, leather = 3 },
-	[4] = { cooked_meat = 3, leaves = 8 },
-	[5] = { stone = 12, supply_crate = 1 },
-	[7] = { log = 12, stone = 10 },
-	[9] = { leather = 5, cooked_meat = 3 },
-	[10] = { supply_crate = 1, sticky_slime = 4 },
-	[12] = { cooked_meat = 5, leather = 5 },
-	[15] = { aqua_mask = 1, supply_crate = 1 },
-	[20] = { supply_crate = 2 },
+	[3] = { berries = 3 },
+	[6] = { cooked_meat = 2 },
+	[10] = { leather = 2 },
+	[15] = { aqua_mask = 1 },
 }
 -- Which crate a level-up hands out: the loot matches the level you reached, so early
 -- crates hold early materials and late crates hold late ones.
@@ -110,11 +113,15 @@ function Config.rewardsFor(level: number): { [string]: number }
 		local key = if id == "supply_crate" then Config.crateForLevel(level) else id
 		r[key] = (r[key] or 0) + n
 	end
-	if level > 20 and level % 5 == 0 then
+	if level >= 30 and level % 10 == 0 then
 		local crate = Config.crateForLevel(level)
-		r[crate] = (r[crate] or 0) + 1 + math.floor(level / 100)
+		r[crate] = (r[crate] or 0) + 1
 	end
 	return r
+end
+-- Shells for reaching a level: none for the first few, then a quarter of the level.
+function Config.levelShells(level: number): number
+	return math.floor(level / 4)
 end
 -- Hotbar slots grow with your level: 5 to start, up to 10.
 Config.HotbarSlots = { { 1, 5 }, { 25, 6 }, { 60, 7 }, { 100, 8 }, { 150, 9 }, { 200, 10 } }
@@ -131,6 +138,7 @@ Config.XpPerCraft = 8
 
 -- World
 Config.DayLengthSeconds = 720 -- one full day/night cycle (12 minutes)
+Config.FreshDaySeconds = 480 -- a new server stays at 9 in the morning this long before time moves
 
 -- Optional assets. Paste an id like "rbxassetid://1234567890" to turn one on.
 -- Animations must be published from your own Roblox account (see README).

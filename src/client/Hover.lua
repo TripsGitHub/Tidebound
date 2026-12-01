@@ -62,9 +62,10 @@ local function distanceTo(model: Model): number
 	return (offset - closest).Magnitude
 end
 
--- Anything you swing at has to be close (its nearest solid part, not its box) and
--- in front of you: trees, rocks, animals and players alike. See Shared/Reach.
-local function aimOk(model: Model, kind: string?): boolean
+-- Clicking a tree, rock, animal or player hits it while its nearest solid part is
+-- within reach; a contact swing (mode "contact") only reaches what's touching
+-- distance in front of you. See Shared/Reach.
+local function aimOk(model: Model, kind: string?, mode: string?): boolean
 	if kind ~= "player" and kind ~= "animal" and kind ~= "node" then
 		return true
 	end
@@ -72,7 +73,7 @@ local function aimOk(model: Model, kind: string?): boolean
 	if not root then
 		return false
 	end
-	return Reach.ok(root, model, kind)
+	return Reach.ok(root, model, kind, 0, mode)
 end
 Hover.aimOk = aimOk
 
@@ -127,9 +128,9 @@ function Hover.dropUnderMouse(): Model?
 	return best
 end
 
--- The thing to hit when you swing without pointing at anything: the closest node,
--- animal or other player within hit range, favouring what's in front of you. Lets
--- you fight and harvest by just swinging next to something (handy on phones).
+-- The thing your tool touches when you swing without pointing at anything: the
+-- closest node, animal or other player right in front of you. Lets you fight and
+-- harvest by just swinging next to something (handy on phones).
 function Hover.nearestTarget(): (Model?, string?)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -143,7 +144,7 @@ function Hover.nearestTarget(): (Model?, string?)
 	local best, bestScore = nil, math.huge
 	local bestKind = nil
 	local facing = root.CFrame.LookVector
-	for _, part in workspace:GetPartBoundsInRadius(root.Position, Config.HitRange + 6, params) do
+	for _, part in workspace:GetPartBoundsInRadius(root.Position, Config.ContactRange + 8, params) do
 		local model, kind = classify(part)
 		if model and not seen[model] and (kind == "node" or kind == "animal" or kind == "player") then
 			seen[model] = true
@@ -153,7 +154,7 @@ function Hover.nearestTarget(): (Model?, string?)
 				ok = ok and (kind == "animal" or (hum ~= nil and hum.Health > 0))
 			end
 			local d = distanceTo(model)
-			if ok and aimOk(model, kind) then
+			if ok and aimOk(model, kind, "contact") then
 				local to = model:GetPivot().Position - root.Position
 				to = Vector3.new(to.X, 0, to.Z)
 				local ahead = if to.Magnitude > 0.1 then facing:Dot(to.Unit) else 1

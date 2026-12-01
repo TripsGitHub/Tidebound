@@ -245,7 +245,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	-- Settle: once it lands, anchor it so hundreds of drops don't cost physics.
 	task.delay(2.5, function()
 		-- Souls stay unanchored: they keep floating and bobbing.
-		if model.Parent and itemId ~= "soul" then
+		if model.Parent and itemId ~= "soul" and not model:GetAttribute("Dragged") then
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") then
 					p.Anchored = true
@@ -254,38 +254,85 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 			primary.CanCollide = false
 		end
 	end)
-	-- Drag it about with the mouse (or a finger), a short way, along the ground.
+	-- Drag it about with the mouse (or a finger). It's pulled along by a soft force,
+	-- not teleported: it slides over the ground, bumps into rocks, trees and walls,
+	-- drops off ledges under its own weight, and never pushes you about (drops don't
+	-- collide with characters). The dragger's own client runs its physics while they
+	-- drag, so it follows the cursor smoothly; it settles and anchors again after.
 	if itemId ~= "soul" then
+		local mass = 0
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and not p.Massless then
+				mass += p:GetMass()
+			end
+		end
 		local drag = Instance.new("DragDetector")
 		drag.MaxActivationDistance = 16
 		drag.DragStyle = Enum.DragDetectorDragStyle.TranslatePlane
-		drag.ResponseStyle = Enum.DragDetectorResponseStyle.Geometric
+		drag.ResponseStyle = Enum.DragDetectorResponseStyle.Physical
 		drag.Axis = Vector3.yAxis -- the plane it slides in is flat
-		drag.MinDragTranslation = Vector3.new(-12, 0, -12)
-		drag.MaxDragTranslation = Vector3.new(12, 0, 12)
+		drag.MinDragTranslation = Vector3.new(-16, -4, -16)
+		drag.MaxDragTranslation = Vector3.new(16, 4, 16)
+		drag.ApplyAtCenterOfMass = true
+		-- Less than its weight: it can be pulled along and up a slope, but not lifted
+		-- into the air, so gravity still has it.
+		drag.MaxForce = math.max(1, mass * workspace.Gravity * 0.85)
+		drag.MaxTorque = math.max(1, mass * 40)
+		drag.Responsiveness = 30
 		drag.CursorIcon = ""
 		drag.Parent = model
-		drag.DragStart:Connect(function()
-			-- Still tumbling from being dropped: stop it so the drag has it.
+		local dragging = 0
+		local slick = PhysicalProperties.new(1, 0.15, 0.1)
+		local grip = PhysicalProperties.new(1, 0.6, 0.1)
+		drag.DragStart:Connect(function(who: Player)
+			dragging += 1
+			model:SetAttribute("Dragged", true)
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") then
-					p.Anchored = true
+					p.Anchored = false
 				end
 			end
+			primary.CanCollide = true
+			primary.CustomPhysicalProperties = slick
+			pcall(function()
+				primary:SetNetworkOwner(who)
+			end)
 		end)
 		drag.DragEnd:Connect(function()
-			-- Sit it back down on whatever is under it.
 			if not model.Parent then
 				return
 			end
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Exclude
-			params.FilterDescendantsInstances = { model, dropFolder() }
-			local cf, size = model:GetBoundingBox()
-			local hit = workspace:Raycast(cf.Position + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
-			if hit then
-				model:PivotTo(model:GetPivot() + Vector3.new(0, hit.Position.Y + size.Y / 2 - cf.Position.Y, 0))
-			end
+			primary.CustomPhysicalProperties = grip
+			local mine = dragging
+			-- Let it come to rest, then hand it back to the server and anchor it.
+			task.spawn(function()
+				local still = 0
+				for _ = 1, 40 do
+					task.wait(0.1)
+					if not model.Parent or dragging ~= mine then
+						return
+					end
+					if primary.AssemblyLinearVelocity.Magnitude < 0.6 then
+						still += 1
+						if still >= 4 then
+							break
+						end
+					else
+						still = 0
+					end
+				end
+				if model.Parent and dragging == mine then
+					pcall(function()
+						primary:SetNetworkOwner(nil)
+					end)
+					for _, p in model:GetDescendants() do
+						if p:IsA("BasePart") then
+							p.Anchored = true
+						end
+					end
+					primary.CanCollide = false
+				end
+			end)
 		end)
 	end
 	Debris:AddItem(model, Config.DropLifetime)

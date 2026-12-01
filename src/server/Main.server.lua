@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Items)
 local Remotes = require(Shared.Remotes)
+local Config = require(Shared.Config)
 
 local Systems = script.Parent
 local WorldBuilder = require(Systems.WorldBuilder)
@@ -112,7 +113,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
 		Death.onDied(player, character)
-		task.delay(Players.RespawnTime, function()
+		task.delay(Config.RespawnDelay, function()
 			if player.Parent and player.Character == character then
 				Avatar.load(player)
 			end

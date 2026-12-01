@@ -123,6 +123,7 @@ require(script.Parent.Mobile).start(UI.root :: ScreenGui)
 require(script.Parent.HudToggle).init(UI.root :: ScreenGui)
 require(script.Parent.CameraTurn).start()
 require(script.Parent.Culling).start()
+require(script.Parent.Respawn).start()
 require(script.Parent.Guide).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 
@@ -157,8 +158,19 @@ local function trySwing()
 	if not target and info.target and info.kind == "structure" and info.inRange then
 		target = info.target -- structures only when you point right at them
 	end
+	if target and info.kind ~= "structure" then
+		-- A click hit: turn to face what you clicked, so the swing reads right.
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local at = target:GetPivot().Position
+			local flat = Vector3.new(at.X, root.Position.Y, at.Z)
+			if (flat - root.Position).Magnitude > 0.5 then
+				root.CFrame = CFrame.lookAt(root.Position, flat)
+			end
+		end
+	end
 	if not target then
-		-- Not pointing at anything in reach: hit whatever is right next to you.
+		-- Not pointing at anything in reach: the tool hits whatever it touches.
 		target = Hover.nearestTarget()
 	end
 	if target then
@@ -407,7 +419,7 @@ task.spawn(function()
 		for _, m in folder:GetChildren() do
 			if m:GetAttribute("TraderKind") == name and m:GetAttribute("Place") then
 				task.wait(12) -- after the start screen
-				UI.notify("A " .. tostring(m:GetAttribute("Rarity")) .. " " .. name .. " is on " .. tostring(m:GetAttribute("Place")) .. " until " .. tostring(m:GetAttribute("Until")) .. " (see your map)", "good")
+				UI.notify("A " .. tostring(m:GetAttribute("Rarity")) .. " " .. name .. " is on " .. tostring(m:GetAttribute("Place")) .. " for " .. tostring(m:GetAttribute("Until")) .. " (see your map)", "good")
 				break
 			end
 		end

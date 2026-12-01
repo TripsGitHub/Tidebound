@@ -630,18 +630,117 @@ local function construct(ownerId: number, ownerPlayer: Player?, itemId: string, 
 		local skid = part(model, true, { Name = "Skid", Size = Vector3.new(size.X - 0.4, 0.6, size.Z), CFrame = cf * CFrame.new(0, -size.Y / 2 + 0.3, 0), Transparency = 1 })
 		skid.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.05, 0, 1, 1)
 		local seatCf = cf * CFrame.new(size.X / 2 - 1.3, size.Y / 2 + 0.25, 0) * CFrame.Angles(0, math.rad(90), 0)
-		Vehicles.rig(model, core, "cart", def.speed or 24, seatCf)
+		local rig = Vehicles.rig(model, core, "cart", def.speed or 24, seatCf)
 		model:SetAttribute("Forward", Vector3.new(-1, 0, 0))
+		-- Pack it up: its owner holds P to fold the cart back into their bag, with
+		-- everything that was in it.
+		local pack = Instance.new("ProximityPrompt")
+		pack.Name = "PackPrompt"
+		pack.ActionText = "Pack up"
+		pack.ObjectText = item.name
+		pack.KeyboardKeyCode = Enum.KeyCode.P
+		pack.GamepadKeyCode = Enum.KeyCode.ButtonB
+		pack.HoldDuration = 0.8
+		pack.MaxActivationDistance = 10
+		pack.RequiresLineOfSight = false
+		pack.Parent = core
+		pack.Triggered:Connect(function(player)
+			if model:GetAttribute("OwnerId") ~= player.UserId then
+				Remotes.Notify:FireClient(player, "Only its owner can pack this cart up", "warn")
+				return
+			end
+			if rig.seat.Occupant then
+				Remotes.Notify:FireClient(player, "Get off the cart first", "warn")
+				return
+			end
+			if not model.Parent then
+				return
+			end
+			local box = Chests.takeAll(model)
+			local at = core.Position + Vector3.new(0, 2, 0)
+			for id, n in box do
+				local got = Inventory.add(player, id, n)
+				if got < n then
+					require(script.Parent.Drops).spawn(id, n - got, at)
+				end
+			end
+			Inventory.add(player, itemId, 1, true)
+			model:SetAttribute("Despawn", true)
+			model:Destroy()
+			Remotes.Notify:FireClient(player, "Packed up your " .. item.name, "good")
+		end)
 	end
 	model.Parent = workspace.Structures
 	return model
 end
 
+-- Is anything in the way of a piece? Other builds anywhere in its box; trees, rocks
+-- and bushes only where they meet the ground (a trunk or a boulder), so a tree's
+-- canopy hanging over the base never stops a wall going up under it.
 local function blocked(cf: CFrame, size: Vector3, structuresOnly: boolean?): boolean
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
-	overlap.FilterDescendantsInstances = if structuresOnly then { workspace.Structures } else { workspace.Structures, workspace.Nodes }
-	return #workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlap) > 0
+	overlap.FilterDescendantsInstances = { workspace.Structures }
+	if #workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlap) > 0 then
+		return true
+	end
+	if structuresOnly then
+		return false
+	end
+	overlap.FilterDescendantsInstances = { workspace.Nodes }
+	local low = math.min(size.Y, 3)
+	local foot = cf * CFrame.new(0, -size.Y / 2 + low / 2, 0)
+	return #workspace:GetPartBoundsInBox(foot, Vector3.new(size.X, low, size.Z) - Vector3.new(0.6, 0.3, 0.6), overlap) > 0
+end
+
+-- The highest ground under a footprint (5 x 5 samples): a base plate sits on top of
+-- the terrain there, never sunk into a slope.
+local function highestGround(cf: CFrame, size: Vector3, from: number, params: RaycastParams): number?
+	local best: number? = nil
+	for i = 0, 4 do
+		for k = 0, 4 do
+			local p = cf:PointToWorldSpace(Vector3.new((i / 4 - 0.5) * size.X, 0, (k / 4 - 0.5) * size.Z))
+			local hit = workspace:Raycast(Vector3.new(p.X, from, p.Z), Vector3.new(0, -60, 0), params)
+			if hit and hit.Material ~= Enum.Material.Water then
+				best = if best then math.max(best, hit.Position.Y) else hit.Position.Y
+			end
+		end
+	end
+	return best
+end
+
+-- A new base: wooden posts down to the ground wherever the plate stands clear of a
+-- slope, and a lit torch on each corner so you can see your base at night. Both are
+-- part of the base itself (no build slots), and neither gets in the way of walls.
+local function dressBase(model: Model, params: RaycastParams)
+	local core = model.PrimaryPart :: BasePart
+	local half = core.Size / 2
+	local bottom = -half.Y
+	for i = 0, 4 do
+		for k = 0, 4 do
+			if i == 0 or i == 4 or k == 0 or k == 4 or (i == 2 and k == 2) then
+				local lx, lz = (i / 4 - 0.5) * (core.Size.X - 1.4), (k / 4 - 0.5) * (core.Size.Z - 1.4)
+				local top = core.CFrame:PointToWorldSpace(Vector3.new(lx, bottom, lz))
+				local hit = workspace:Raycast(top, Vector3.new(0, -40, 0), params)
+				local gap = if hit then top.Y - hit.Position.Y else 0
+				if gap > 0.3 then
+					local post = part(model, false, { Name = "Post", Size = Vector3.new(1.2, gap + 1, 1.2), CFrame = CFrame.new(top.X, top.Y - (gap + 1) / 2 + 0.5, top.Z), Color = WOOD_DARK, Material = Enum.Material.Wood })
+					post.CanCollide = true
+				end
+			end
+		end
+	end
+	for _, c in { Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1) } do
+		local at = core.CFrame * CFrame.new(c.X * (half.X - 0.8), half.Y + 2.2, c.Y * (half.Z - 0.8))
+		part(model, false, { Name = "CornerTorch", Size = Vector3.new(0.6, 4.4, 0.6), CFrame = at, Color = WOOD_DARK, Material = Enum.Material.Wood })
+		local head = part(model, false, { Name = "CornerTorchHead", Size = Vector3.new(0.95, 1, 0.95), CFrame = at * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(120, 86, 52), Material = Enum.Material.Fabric })
+		local fire = Instance.new("Fire")
+		fire.Size, fire.Heat = 3, 6
+		fire.Parent = head
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 170, 90), 30, 1.8, false
+		light.Parent = head
+	end
 end
 
 -- A base plate clears the ground it's laid on: trees, rocks and bushes under it go
@@ -775,8 +874,12 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		end
 	end
 	local rot = Structures.snapRotation(rotation :: number)
-	local cf = CFrame.new(snapped.X, groundY + size.Y / 2, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
 	local isBase = Structures.isBase(item.structure)
+	if isBase then
+		local flat = CFrame.new(snapped.X, 0, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
+		groundY = highestGround(flat, size, pos.Y + 30, params) or groundY
+	end
+	local cf = CFrame.new(snapped.X, groundY + size.Y / 2, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
 	if blocked(cf, size, isBase) then
 		Remotes.Notify:FireClient(player, if isBase then "Too close to someone else's build" else "Something is in the way", "warn")
 		return
@@ -791,6 +894,7 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 	local placed = construct(player.UserId, player, itemId, cf, n)
 	Crafting.placed(player, itemId)
 	if Structures.isBase(item.structure) then
+		dressBase(placed, params)
 		rebuildOn(player, placed)
 	end
 	Quests.record(player, "build", nil, 1)

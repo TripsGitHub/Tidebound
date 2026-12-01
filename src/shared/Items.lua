@@ -10,6 +10,7 @@
 -- damage: damage to players, animals and structures
 -- defense: armour damage reduction (0.05 = 5%)
 -- bagSize: for bags, how many items you can carry
+-- weight: bag space one takes (default 1)
 -- swing: "slash" for weapons (a sideways sweep); tools without it chop overhead
 
 local Items = {
@@ -26,18 +27,17 @@ local Items = {
 	wood_legs = { name = "Wood Leggings", kind = "armour", slot = "legs", order = 42, defense = 0.04 },
 	wood_boots = { name = "Wood Boots", kind = "armour", slot = "feet", order = 43, defense = 0.02 },
 	leather_bag = { name = "Leather Bag", kind = "armour", slot = "bag", order = 45, bagSize = 100 },
-	hide_pack = { name = "Hide Pack", kind = "armour", slot = "bag", order = 45.1, bagSize = 120 },
 	-- Diving gear: worn on the head, adds seconds of air under water.
 	aqua_mask = { name = "Diving Mask", kind = "armour", slot = "head", order = 44, defense = 0.02, air = 30 },
 	pearl_helm = { name = "Pearl Diving Helm", kind = "armour", slot = "head", order = 44.1, defense = 0.06, air = 75 },
 	explorer_pack = { name = "Explorer Pack", kind = "armour", slot = "bag", order = 45.2, bagSize = 160 },
 
 	-- Food -------------------------------------------------------------
-	berries = { name = "Berries", kind = "food", order = 20, hunger = 8 },
-	coconut = { name = "Coconut", kind = "food", order = 21, hunger = 14 },
-	sunfruit = { name = "Sunfruit", kind = "food", order = 21.5, hunger = 18, heal = 6 },
-	banana = { name = "Banana", kind = "food", order = 21.6, hunger = 14, heal = 5 },
-	mango = { name = "Mango", kind = "food", order = 21.7, hunger = 16, heal = 6 },
+	berries = { name = "Berries", kind = "food", order = 20, hunger = 8, heal = 4 },
+	coconut = { name = "Coconut", kind = "food", order = 21, hunger = 14, heal = 5 },
+	sunfruit = { name = "Sunfruit", kind = "food", order = 21.5, hunger = 18, heal = 8 },
+	banana = { name = "Banana", kind = "food", order = 21.6, hunger = 14, heal = 7 },
+	mango = { name = "Mango", kind = "food", order = 21.7, hunger = 16, heal = 8 },
 	mushroom = { name = "Mushroom", kind = "food", order = 21.8, hunger = 6, heal = 2 },
 	roast_mushroom = { name = "Roast Mushroom", kind = "food", order = 21.9, hunger = 14, heal = 8 },
 	raw_fish = { name = "Raw Fish", kind = "food", order = 22.1, hunger = 4, hurt = 3 },
@@ -212,18 +212,28 @@ local function round(x: number): number
 	return math.floor(x * 1000 + 0.5) / 1000
 end
 
+-- Damage taken off by a whole set (helmet, chestplate, leggings, boots and the
+-- tier's shield), against beasts and players alike: Lunar blocks 89%, and each tier
+-- below it about 9% less, down to 15% for wood. Pieces share it 3:5:4:2, shield 2.
+local SHIELD_SHARE = 2
+local SET_SHARES = 16
+function Items.setDefense(rank: number): number
+	if rank >= 10 then
+		return 0.91 -- Aqua (Mythic)
+	end
+	return 0.15 + (0.89 - 0.15) * (rank - 1) / 8
+end
 for _, tier in Tiers.list do
 	local r = tier.rank
-	-- Defence for the full set: 14% for wood, +5% per tier (59% for lunar).
-	local total = 0.14 + 0.05 * (r - 1)
+	local total = Items.setDefense(r)
 	for i, piece in ARMOUR do
 		local id = tier.id .. "_" .. piece.key
 		local item = Items[id] or {
 			name = tier.name .. " " .. piece.label,
 			kind = "armour",
 			slot = piece.slot,
-			defense = round(total * piece.share / 14),
 		}
+		item.defense = round(total * piece.share / SET_SHARES)
 		item.order = 40 + r * 0.1 + i * 0.01
 		Items[id] = item
 	end
@@ -262,18 +272,19 @@ end
 -- How well each set stands up to mobs and to other players (multipliers on its
 -- defence). Slime soaks up beasts but does little against a blade in a player's hand;
 -- obsidian is strong against both and best of all against players.
+-- Small leanings only, so no set below Lunar ever matches its 89%.
 Items.ARMOUR_VS = {
-	wood = { mob = 1.0, player = 0.9 },
-	stone = { mob = 1.1, player = 0.9 },
-	silver = { mob = 1.0, player = 1.05 },
-	gold = { mob = 0.9, player = 1.1 },
-	sunsteel = { mob = 1.15, player = 0.95 },
-	diamond = { mob = 1.05, player = 1.05 },
-	amethyst = { mob = 0.95, player = 1.2 },
-	obsidian = { mob = 1.2, player = 1.4 },
-	lunar = { mob = 1.15, player = 1.15 },
-	tidecaller = { mob = 1.6, player = 0.7 }, -- made for beasts and bosses, not for PvP
-	slime = { mob = 1.8, player = 0.45 },
+	wood = { mob = 1.0, player = 0.95 },
+	stone = { mob = 1.05, player = 0.95 },
+	silver = { mob = 1.0, player = 1.03 },
+	gold = { mob = 0.97, player = 1.05 },
+	sunsteel = { mob = 1.05, player = 0.97 },
+	diamond = { mob = 1.02, player = 1.02 },
+	amethyst = { mob = 0.97, player = 1.06 },
+	obsidian = { mob = 1.04, player = 1.06 },
+	lunar = { mob = 1.0, player = 1.0 },
+	tidecaller = { mob = 1.0, player = 0.92 }, -- made for beasts and bosses, not for PvP
+	slime = { mob = 1.6, player = 0.5 },
 }
 for _, tier in Tiers.extra do
 	for i, piece in ARMOUR do
@@ -281,7 +292,7 @@ for _, tier in Tiers.extra do
 			name = tier.name .. " " .. piece.label,
 			kind = "armour",
 			slot = piece.slot,
-			defense = round(0.22 * piece.share / 14),
+			defense = round(0.3 * piece.share / SET_SHARES),
 			order = 40 + tier.rank * 0.1 + 0.05 + i * 0.01,
 		}
 	end
@@ -367,13 +378,13 @@ end
 
 -- Shields: worn on the off arm, one for every tool tier.
 for _, tier in Tiers.list do
-	Items[tier.id .. "_shield"] = { name = tier.name .. " Shield", kind = "armour", slot = "shield", order = 44.5 + tier.rank * 0.01, defense = round(0.03 + 0.012 * tier.rank), tier = tier.id, description = "Blocks a share of every hit while you wear it." }
+	Items[tier.id .. "_shield"] = { name = tier.name .. " Shield", kind = "armour", slot = "shield", order = 44.5 + tier.rank * 0.01, defense = round(Items.setDefense(tier.rank) * SHIELD_SHARE / SET_SHARES), tier = tier.id, description = "Blocks a share of every hit while you wear it." }
 end
 
 -- Bows shoot arrows (each shot uses one). An arrow flies dead straight until it hits
 -- something or has gone `range` studs, where it fades out. Better bows shoot faster,
 -- harder arrows; from Diamond up they're crossbows.
-Items.arrow = { name = "Arrow", kind = "resource", order = 62, description = "Ammunition for bows and crossbows. Each shot uses one." }
+Items.arrow = { name = "Arrow", kind = "resource", order = 62, weight = 0.1, description = "Ammunition for bows and crossbows. Each shot uses one. Light: ten Arrows take one space in your bag." }
 -- tier = { damage, range (studs before it fades), arrow speed (studs/s), cooldown }
 Items.BOWS = {
 	wood = { 14, 160, 110, 0.9 },
@@ -391,11 +402,11 @@ for t, spec in Items.BOWS do
 	if tier then
 		local cross = tier.rank >= Items.CROSSBOW_FROM
 		local id = t .. (if cross then "_crossbow" else "_bow")
-		Items[id] = { name = tier.name .. (if cross then " Crossbow" else " Bow"), kind = "tool", swing = "shoot", ranged = true, crossbow = cross, range = spec[2], damage = spec[1], arrowSpeed = spec[3], cooldown = spec[4], gather = {}, order = 3.5 + tier.rank * 0.1, tier = t, description = "Shoots arrows dead straight for " .. spec[2] .. " studs at " .. spec[3] .. " studs/s, " .. spec[1] .. " damage. Each shot uses an Arrow." }
+		Items[id] = { name = tier.name .. (if cross then " Crossbow" else " Bow"), kind = "tool", swing = "shoot", ranged = true, crossbow = cross, range = spec[2], damage = spec[1], arrowSpeed = spec[3], cooldown = spec[4], gather = { wood = 1, plant = 1 }, order = 3.5 + tier.rank * 0.1, tier = t, description = "Shoots arrows dead straight for " .. spec[2] .. " studs at " .. spec[3] .. " studs/s, " .. spec[1] .. " damage. Each shot uses an Arrow." }
 	end
 end
 -- Old item ids that saved games may still hold, and what they turn into.
-Items.LEGACY = { diamond_bow = "diamond_crossbow" }
+Items.LEGACY = { diamond_bow = "diamond_crossbow", hide_pack = "explorer_pack" }
 
 -- Rafts: drop one in the water and ride it.
 Items.RAFTS = {
@@ -417,7 +428,7 @@ for id, item in Items do
 end
 
 -- A bag for every ore tier, each one bigger than the last (after the Leather Bag,
--- Hide Pack and Explorer Pack). Recipes are in Recipes.lua.
+-- Explorer Pack). Recipes are in Recipes.lua.
 Items.BAG_SIZES = { silver = 200, gold = 250, sunsteel = 310, diamond = 380, amethyst = 550, obsidian = 650, lunar = 800, tidecaller = 1200 }
 for _, tier in Tiers.list do
 	local size = Items.BAG_SIZES[tier.id]
@@ -427,7 +438,7 @@ for _, tier in Tiers.list do
 end
 
 -- Lunar gear is heavy (see Appearance.lua): each piece slows you and lowers your jump.
-for _, key in { "sword", "harvester", "helmet", "body", "legs", "boots", "shield", "bag", "crossbow" } do
+for _, key in { "sword", "harvester", "helmet", "body", "legs", "boots", "shield", "crossbow" } do
 	local item = Items["lunar_" .. key]
 	if item then
 		item.heavy = true

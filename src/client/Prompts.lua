@@ -289,6 +289,16 @@ end
 local function customise(inst: Instance)
 	if inst:IsA("ProximityPrompt") then
 		inst.Style = Enum.ProximityPromptStyle.Custom
+		-- A tuft of grass, a fence post or the lip of a slope between you and the
+		-- thing used to hide its prompt entirely: being close enough is enough.
+		inst.RequiresLineOfSight = false
+		-- Packing up a cart is for its owner only: nobody else sees that prompt.
+		if inst.Name == "PackPrompt" then
+			local model = inst:FindFirstAncestorWhichIsA("Model")
+			if model and model:GetAttribute("OwnerId") ~= Players.LocalPlayer.UserId then
+				inst.Enabled = false
+			end
+		end
 	end
 end
 
@@ -298,12 +308,43 @@ function Prompts.start()
 	local gui = Instance.new("Folder")
 	gui.Name = "Prompts"
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- Respawning can clear the PlayerGui: put the folder back whenever it's gone, so
+	-- prompts never just stop appearing after a death.
+	local function ensure(): Instance
+		if not gui.Parent then
+			gui = Instance.new("Folder")
+			gui.Name = "Prompts"
+			gui.Parent = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			for k in groups do
+				groups[k] = nil
+			end
+		end
+		return gui
+	end
 	for _, d in workspace:GetDescendants() do
 		customise(d)
 	end
 	workspace.DescendantAdded:Connect(customise)
+	ProximityPromptService.MaxPromptsVisible = 24
 
 	local open: { [ProximityPrompt]: () -> () } = {}
+	-- If the folder goes (a respawn), redraw every prompt that's still showing.
+	local function watchFolder(folder: Instance)
+		folder.AncestryChanged:Connect(function()
+			if folder.Parent then
+				return
+			end
+			task.defer(function()
+				local f = ensure()
+				watchFolder(f)
+				for prompt, close in open do
+					close()
+					open[prompt] = build(prompt, f)
+				end
+			end)
+		end)
+	end
+	watchFolder(gui)
 	ProximityPromptService.PromptShown:Connect(function(prompt, _inputType)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			return
@@ -311,7 +352,7 @@ function Prompts.start()
 		if open[prompt] then
 			open[prompt]()
 		end
-		open[prompt] = build(prompt, gui)
+		open[prompt] = build(prompt, ensure())
 		Prompts.shown[prompt] = true
 	end)
 	ProximityPromptService.PromptHidden:Connect(function(prompt)

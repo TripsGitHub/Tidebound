@@ -218,6 +218,111 @@ end
 --   holes: spots where there's no floor under the sea at all (or only far down),
 --          which is how you get under the map
 --   pools: water sitting above sea level (a pond left on a hill by a carve)
+-- Rocks and ores that grew into each other: two veins in one spot, an ore inside a
+-- boulder. Measures each node's footprint from its parts and removes the later of
+-- any two hard nodes (rocks, ores, crystals) whose footprints overlap, and any hard
+-- node sitting inside a tree's trunk. Returns how many went.
+local HARD = { stone = true }
+function WorldSettle.nodeOverlaps(fix: boolean): number
+	local folder = workspace:FindFirstChild("Nodes")
+	if not folder then
+		return 0
+	end
+	local Nodes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Nodes"))
+	type Entry = { model: Model, at: Vector3, r: number, hard: boolean, gone: boolean }
+	local CELL = 24
+	local grid: { [number]: { Entry } } = {}
+	local list: { Entry } = {}
+	for _, m in folder:GetChildren() do
+		if m:IsA("Model") and not m:GetAttribute("Temporary") then
+			local def = Nodes[m:GetAttribute("NodeType") or ""]
+			if def and not def.seal then
+				local cf, size = m:GetBoundingBox()
+				local hard = HARD[def.material] == true
+				-- Trees: only the trunk counts, not the canopy.
+				local r = if hard then math.max(size.X, size.Z) * 0.42 else 1.6
+				table.insert(list, { model = m, at = cf.Position, r = r, hard = hard, gone = false })
+			end
+		end
+	end
+	local removed = 0
+	for _, e in list do
+		local cx, cz = math.floor(e.at.X / CELL), math.floor(e.at.Z / CELL)
+		local clash = false
+		if e.hard then
+			for dx = -1, 1 do
+				for dz = -1, 1 do
+					for _, o in grid[(cx + dx) * 100003 + (cz + dz)] or {} do
+						if not o.gone and (o.at - e.at).Magnitude < (e.r + o.r) * 0.85 then
+							clash = true
+						end
+					end
+				end
+			end
+		end
+		if clash then
+			removed += 1
+			e.gone = true
+			if fix then
+				e.model:Destroy()
+			end
+		else
+			local k = cx * 100003 + cz
+			grid[k] = grid[k] or {}
+			table.insert(grid[k], e)
+		end
+	end
+	return removed
+end
+
+-- Cracks: narrow slots in the ground, land or sea floor. Samples the ground on a
+-- grid and flags a point that sits well below the ground a few studs either side of
+-- it (along x or along z) while those two sides are level with each other: a trench
+-- too narrow to be a valley. Returns a report with the worst spots and, for the sea
+-- floor, whether a ravine (SeaFloor.ravineAt) runs there.
+function WorldSettle.cracks(extent: number, step: number?, depth: number?): string
+	local st = step or 6
+	local need = depth or 4
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Include
+	p.FilterDescendantsInstances = { workspace.Terrain }
+	p.IgnoreWater = true
+	local function g(x: number, z: number): number?
+		local hit = workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -700, 0), p)
+		return hit and hit.Position.Y
+	end
+	local SeaFloor = require(script.Parent.SeaFloor)
+	local found = {}
+	local n = 0
+	for x = -extent, extent, st do
+		for z = -extent, extent, st do
+			local y = g(x, z)
+			if y then
+				for _, d in { Vector3.new(10, 0, 0), Vector3.new(0, 0, 10) } do
+					local a, b = g(x - d.X, z - d.Z), g(x + d.X, z + d.Z)
+					if a and b and a - y > need and b - y > need and math.abs(a - b) < need then
+						n += 1
+						table.insert(found, { at = Vector3.new(x, y, z), deep = math.min(a, b) - y, rv = SeaFloor.ravineAt(x, z) })
+						break
+					end
+				end
+			end
+		end
+		task.wait()
+	end
+	table.sort(found, function(a, b)
+		return a.deep > b.deep
+	end)
+	local lines = { string.format("[Settle] cracks: %d points narrower than 20 studs and %d+ deep", n, need) }
+	for i = 1, math.min(25, #found) do
+		local f = found[i]
+		table.insert(lines, string.format("  %.1f deep at (%d, %d, %d) ravine %.2f", f.deep, f.at.X, f.at.Y, f.at.Z, f.rv))
+	end
+	local report = table.concat(lines, "\n")
+	print(report)
+	return report
+end
+
 function WorldSettle.water(extent: number, step: number?): string
 	local s = step or 24
 	local any = RaycastParams.new()

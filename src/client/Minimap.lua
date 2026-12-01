@@ -243,7 +243,7 @@ local function drawMerchant()
 	if not folder then
 		return
 	end
-	local pins: { [Instance]: { pin: Frame, tag: TextLabel } } = {}
+	local pins: { [Instance]: { pin: Frame, tag: TextLabel, edge: Frame, at: Vector2 } } = {}
 	local function place(m: Instance)
 		local entry = pins[m]
 		if not entry then
@@ -253,11 +253,15 @@ local function drawMerchant()
 			local tag = new("TextLabel", { Parent = surfaceWorld, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = m.Name, TextSize = 11, TextColor3 = colour:Lerp(rgb(255, 255, 255), 0.4), TextStrokeTransparency = 0.2, ZIndex = 5 })
 			table.insert(pinned, new("UIScale", { Parent = pin, Scale = 1 / zoom }))
 			table.insert(pinned, new("UIScale", { Parent = tag, Scale = 1 / zoom }))
-			entry = { pin = pin, tag = tag }
+			-- Off the edge of the map: an arrow on the rim pointing the way to them.
+			local edge = Glyphs.holder({ Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), ZIndex = 11, Visible = false })
+			Glyphs.point(edge, colour)
+			entry = { pin = pin, tag = tag, edge = edge, at = Vector2.zero }
 			pins[m] = entry
 		end
 		local at = (m :: Model):GetPivot().Position
 		local p = surfacePixel(at.X, at.Z)
+		entry.at = p
 		entry.pin.Position = UDim2.fromOffset(p.X, p.Y)
 		entry.tag.Position = UDim2.fromOffset(p.X, p.Y + 8)
 	end
@@ -266,9 +270,27 @@ local function drawMerchant()
 		if entry then
 			entry.pin:Destroy()
 			entry.tag:Destroy()
+			entry.edge:Destroy()
 			pins[m] = nil
 		end
 	end
+	RunService.RenderStepped:Connect(function()
+		local off = surfaceWorld.Position
+		local half = SIZE / 2
+		local underground = caveLayer and caveLayer.Visible
+		for _, entry in pins do
+			local x = off.X.Offset + entry.at.X * zoom
+			local y = off.Y.Offset + entry.at.Y * zoom
+			local dx, dy = x - half, y - half
+			local inside = math.abs(dx) < half - 6 and math.abs(dy) < half - 6
+			entry.edge.Visible = not inside and not underground
+			if not inside then
+				local k = (half - 11) / math.max(math.abs(dx), math.abs(dy))
+				entry.edge.Position = UDim2.fromOffset(half + dx * k, half + dy * k)
+				entry.edge.Rotation = math.deg(math.atan2(dy, dx)) - 90
+			end
+		end
+	end)
 	folder.ChildAdded:Connect(function(m)
 		task.wait(0.5) -- let the model's parts and attributes arrive
 		if m.Parent == folder then

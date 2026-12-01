@@ -1958,7 +1958,7 @@ local function setLighting()
 	Lighting.ExposureCompensation = 0.1
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.25
-	Lighting.ClockTime = 15.5
+	Lighting.ClockTime = 9
 	Lighting.GeographicLatitude = 30
 	lightingEffect("Atmosphere", {
 		Density = 0.26,
@@ -1981,10 +1981,16 @@ local function setLighting()
 	lightingEffect("DepthOfFieldEffect", { FarIntensity = 0.05, FocusDistance = 160, InFocusRadius = 220, NearIntensity = 0 })
 end
 
--- Day and night: a full cycle every Config.DayLengthSeconds.
+-- Day and night: a full cycle every Config.DayLengthSeconds. A fresh server opens
+-- in the morning and holds there for Config.FreshDaySeconds before the clock runs.
 local function startDayNight()
 	local pending = 0
+	Lighting.ClockTime = 9
+	local holdUntil = os.clock() + Config.FreshDaySeconds
 	RunService.Heartbeat:Connect(function(dt)
+		if os.clock() < holdUntil then
+			return
+		end
 		pending += dt
 		if pending >= 0.5 then
 			Lighting.ClockTime = (Lighting.ClockTime + pending * 24 / Config.DayLengthSeconds) % 24
@@ -3094,7 +3100,9 @@ function WorldBuilder.build(bakeOnly: boolean?)
 
 	stage("Setting everything on the ground")
 	pcall(function()
-		require(script.Parent.WorldSettle).run(true)
+		local settle = require(script.Parent.WorldSettle)
+		print("[World] rocks and ores grown into each other, removed: " .. settle.nodeOverlaps(true))
+		settle.run(true)
 	end)
 	stage("Almost there")
 	startDayNight()

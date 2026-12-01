@@ -2,9 +2,11 @@
 --  * "You are in combat! If you log out you will lose your equipped items!" in red
 --    over the hotbar while you're tagged (the InCombat attribute, set by the server).
 --  * The kill feed, middle left: "Killer(lvl) [weapon] Victim(lvl)".
---  * A combat overlay while you're tagged: a red, heartbeat-pulsing vignette, a
---    harsher, desaturated picture, a flash when you get hit, and both get stronger
---    the lower your health is. It eases off over the last seconds of the tag.
+--  * A combat overlay while you're tagged: a red, heartbeat-pulsing vignette and a
+--    harsher, desaturated picture, stronger the lower your health is. It eases off
+--    over the last seconds of the tag.
+--  * Whenever you take damage, in combat or not: a red punch at the screen edges
+--    and a quick jolt of the camera.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -124,6 +126,18 @@ local function startOverlay()
 	cc.Parent = workspace.CurrentCamera
 
 	local level, hitFlash, lastHealth = 0, 0, nil :: number?
+	local punch = 0
+	-- The jolt: a small kick of the camera that dies away in a fraction of a second.
+	RunService:BindToRenderStep("HitPunch", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		if punch <= 0.01 then
+			punch = 0
+			return
+		end
+		local cam = workspace.CurrentCamera
+		local a = punch * 0.035
+		cam.CFrame = cam.CFrame * CFrame.Angles((math.random() - 0.5) * a, (math.random() - 0.5) * a, (math.random() - 0.5) * a * 0.6)
+		punch = math.max(0, punch - dt * 4)
+	end)
 	local function watch(character: Model)
 		local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?
 		if not hum then
@@ -131,8 +145,12 @@ local function startOverlay()
 		end
 		lastHealth = hum.Health
 		hum.HealthChanged:Connect(function(h)
-			if lastHealth and h < lastHealth - 0.5 and player:GetAttribute("InCombat") then
-				hitFlash = math.min(1, hitFlash + 0.35 + (lastHealth - h) / hum.MaxHealth * 2)
+			-- Any hit (a player, a beast, a fall, starving): a red punch at the screen
+			-- edges and a quick jolt of the camera, harder for bigger hits.
+			if lastHealth and h < lastHealth - 0.5 and h > 0 then
+				local share = (lastHealth - h) / math.max(1, hum.MaxHealth)
+				hitFlash = math.min(1, hitFlash + 0.45 + share * 2)
+				punch = math.min(1, punch + 0.35 + share * 3)
 			end
 			lastHealth = h
 		end)
@@ -167,11 +185,11 @@ local function startOverlay()
 		local rate = 1.2 + 1.3 * low
 		local phase = (os.clock() * rate) % 1
 		local beat = math.max(math.exp(-((phase - 0.05) / 0.06) ^ 2), 0.6 * math.exp(-((phase - 0.3) / 0.07) ^ 2))
-		local strength = level * (0.55 + 0.45 * beat) + hitFlash * 0.4
+		local strength = level * (0.55 + 0.45 * beat) + hitFlash * 0.75
 		for _, f in edges do
 			f.BackgroundTransparency = 1 - math.clamp(strength, 0, 0.95)
 		end
-		flash.BackgroundTransparency = 1 - hitFlash * 0.28
+		flash.BackgroundTransparency = 1 - hitFlash * 0.22
 		cc.Saturation = -0.35 * level
 		cc.Contrast = 0.15 * level
 		cc.Brightness = -0.03 * level

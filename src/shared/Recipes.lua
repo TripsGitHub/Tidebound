@@ -16,10 +16,9 @@ local Recipes = {
 	{ id = "stone_boots", tab = "Armour", level = 4, cost = { stone = 6, leather = 2 } },
 	{ id = "stone_helmet", tab = "Armour", level = 5, cost = { stone = 10, leather = 2 } },
 	{ id = "stone_legs", tab = "Armour", level = 5, cost = { stone = 14, leather = 3 } },
-	{ id = "stone_body", tab = "Armour", level = 6, cost = { stone = 18, leather = 4, stick = 4 } },
+	{ id = "stone_body", tab = "Armour", level = 6, cost = { stone = 18, leather = 4 } },
 	{ id = "aqua_mask", tab = "Armour", level = 6, cost = { leather = 4, sticky_slime = 6, stone = 4 } },
 	{ id = "pearl_helm", tab = "Armour", level = 15, cost = { silver_bar = 8, sticky_slime = 10, leather = 6 } },
-	{ id = "hide_pack", tab = "Armour", level = 8, cost = { leather = 10, sticky_slime = 3 } },
 	{ id = "explorer_pack", tab = "Armour", level = 14, cost = { leather = 16, gold_bar = 4, sticky_slime = 4 } },
 
 
@@ -81,7 +80,7 @@ local Recipes = {
 	{ id = "sail_raft", tab = "Buildables", level = 8, cost = { log = 14, leather = 6, sticky_slime = 3 } },
 	{ id = "gold_raft", tab = "Buildables", level = 12, cost = { log = 18, leather = 8, gold_bar = 6 } },
 	{ id = "wood_shield", tab = "Armour", level = 2, cost = { log = 6, leather = 1 } },
-	{ id = "stone_shield", tab = "Armour", level = 4, cost = { stone = 10, log = 4, leather = 2 } },
+	{ id = "stone_shield", tab = "Armour", level = 4, cost = { stone = 12, leather = 3 } },
 	{ id = "wood_bow", tab = "Tools", level = 3, cost = { log = 3, stick = 4, leather = 1 } },
 	{ id = "arrow", tab = "Tools", level = 3, amount = 10, cost = { stick = 3, stone = 2, leaves = 2 } },
 }
@@ -115,7 +114,7 @@ for i, ore in Ores do
 	table.insert(Recipes, { id = t .. "_legs", tab = "Armour", level = L2, cost = cost(12, { leather = 3 }, 4) })
 	table.insert(Recipes, { id = t .. "_body", tab = "Armour", level = L2, cost = cost(15, { leather = 4 }, 6) })
 	table.insert(Recipes, { id = t .. "_bag", tab = "Armour", level = L2, cost = cost(10, { leather = 6, sticky_slime = 2 }, 4) })
-	table.insert(Recipes, { id = t .. "_shield", tab = "Armour", level = L, cost = cost(9, { leather = 2, log = 2 }, 3) })
+	table.insert(Recipes, { id = t .. "_shield", tab = "Armour", level = L, cost = cost(9, { leather = 3 }, 3) })
 	table.insert(Recipes, { id = t .. "_wall", tab = "Buildables", level = L, cost = cost(10, { stone = 6 }) })
 	table.insert(Recipes, { id = t .. "_gate", tab = "Buildables", level = L, cost = cost(10, { stone = 6, log = 4 }) })
 	table.insert(Recipes, { id = t .. "_floor", tab = "Buildables", level = L, cost = cost(6, { stone = 4 }) })
@@ -172,10 +171,17 @@ do
 	end
 end
 
--- Cheaper crafting: bags are small early on, so the first levels' recipes cost about
--- a third less, and everything else a little less.
+-- Wood is for Wood gear only: no other armour, shield or bag takes logs or sticks.
 for _, r in Recipes do
-	local k = if r.level <= 6 then 0.65 else 0.85
+	if r.tab == "Armour" and not string.match(r.id, "^wood_") then
+		r.cost.log, r.cost.stick = nil, nil
+	end
+end
+
+-- Slightly cheaper crafting across the board (early recipes are no longer cut by a
+-- third: the start was too quick).
+for _, r in Recipes do
+	local k = 0.85
 	for id, n in r.cost do
 		r.cost[id] = math.max(1, math.ceil(n * k))
 	end

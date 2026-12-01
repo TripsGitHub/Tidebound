@@ -49,6 +49,9 @@ local function updateWeight(player: Player)
 	local function add(id: string?)
 		local tier = id and string.match(id, "^(%a+)_")
 		local heavy = tier and HEAVY[tier]
+		if id and string.match(id, "_bag$") then
+			heavy = nil -- bags never weigh you down
+		end
 		if heavy then
 			walk += heavy.walk
 			jump += heavy.jump
