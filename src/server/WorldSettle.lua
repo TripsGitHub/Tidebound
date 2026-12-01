@@ -323,6 +323,95 @@ function WorldSettle.cracks(extent: number, step: number?, depth: number?): stri
 	return report
 end
 
+-- Fills every narrow slot in the ground: a strip no wider than about 20 studs that
+-- drops more than 5 studs below the ground on both sides. Whatever made it (a ravine
+-- edge, a cave roof step, two islands' slopes meeting), it reads as a crack, so the
+-- slot is filled back up to just under its rims with the ground beside it. Cave
+-- mouths, exits and ladder shafts (keep) are left alone. Returns how many columns.
+function WorldSettle.fillCracks(extent: number, keep: { Vector3 }?): number
+	local ST = 4
+	local n = math.floor(extent / ST)
+	local terrain = workspace.Terrain
+	local skip = keep or {}
+	local function kept(x: number, z: number): boolean
+		for _, at in skip do
+			if (at.X - x) ^ 2 + (at.Z - z) ^ 2 < 34 * 34 then
+				return true
+			end
+		end
+		return false
+	end
+	-- Heightfield, a strip of rows at a time (row i - 3 .. i + 3 kept).
+	local rows: { [number]: { [number]: number | false } } = {}
+	local mats: { [number]: { [number]: Enum.Material } } = {}
+	local function row(i: number)
+		if rows[i] then
+			return rows[i]
+		end
+		local r, m = {}, {}
+		local x = i * ST
+		for j = -n, n do
+			local hit = workspace:Raycast(Vector3.new(x, 400, j * ST), Vector3.new(0, -700, 0), params)
+			r[j] = if hit then hit.Position.Y else false
+			if hit then
+				m[j] = hit.Material
+			end
+		end
+		rows[i], mats[i] = r, m
+		return r
+	end
+	local function h(i: number, j: number): number?
+		if i < -n or i > n or j < -n or j > n then
+			return nil
+		end
+		local v = row(i)[j]
+		return if v then v else nil
+	end
+	local filled = 0
+	for i = -n, n do
+		rows[i - 5], mats[i - 5] = nil, nil
+		for j = -n, n do
+			local y = h(i, j)
+			if y and y < 120 then
+				-- Highest ground 4 to 12 studs away on each side, along x and along z.
+				for axis = 1, 2 do
+					local left, right = -math.huge, -math.huge
+					local lm: Enum.Material? = nil
+					for k = 1, 3 do
+						local a = if axis == 1 then h(i - k, j) else h(i, j - k)
+						local b = if axis == 1 then h(i + k, j) else h(i, j + k)
+						if a and a > left then
+							left = a
+							lm = if axis == 1 then mats[i - k][j] else mats[i][j - k]
+						end
+						if b and b > right then
+							right = b
+						end
+					end
+					local rim = math.min(left, right)
+					local deep = rim - y
+					if deep > 5 and deep < 40 and math.abs(left - right) < 14 and not kept(i * ST, j * ST) then
+						local top = rim - 1
+						local m = lm or Enum.Material.Sand
+						if m == Enum.Material.Water or m == Enum.Material.Air then
+							m = Enum.Material.Sand
+						end
+						terrain:FillBlock(CFrame.new(i * ST, (y - 2 + top) / 2, j * ST), Vector3.new(ST + 2, top - y + 2, ST + 2), m)
+						row(i)[j] = top
+						filled += 1
+						break
+					end
+				end
+			end
+		end
+		if i % 8 == 0 then
+			task.wait()
+		end
+	end
+	print("[Settle] filled " .. filled .. " cracked columns")
+	return filled
+end
+
 function WorldSettle.water(extent: number, step: number?): string
 	local s = step or 24
 	local any = RaycastParams.new()
