@@ -88,7 +88,7 @@ local function ravineAt(x: number, z: number): number
 		return 0
 	end
 	local n = math.noise(x / 760, z / 760, 11.3)
-	local v = 1 - math.abs(n) * 15
+	local v = 1 - math.abs(n) * 9 -- wide, sloping walls: a valley, not a slot
 	return math.clamp(v, 0, 1) * math.clamp((gate + 0.05) * 6, 0, 1)
 end
 SeaFloor.ravineAt = ravineAt
@@ -103,9 +103,11 @@ local function targetDepth(islands, grid, x: number, z: number): number?
 	local depth = SURFACE_FLOOR - math.min(shore / 3.4, 64)
 	depth += math.noise(x / 420, z / 420, 3.1) * 12 + math.noise(x / 160, z / 160, 7.7) * 3
 	-- Ravines cut down another 30-45 studs, fading in from the shelf.
+	-- Only out in open water, well clear of the shelves: near an island a ravine read
+	-- as a long narrow crack in the shallows.
 	local rv = ravineAt(x, z)
 	if rv > 0 then
-		depth -= (rv ^ 0.7) * 42 * math.clamp(shore / 220, 0, 1)
+		depth -= (rv ^ 0.7) * 42 * math.clamp((shore - 260) / 260, 0, 1)
 	end
 	depth = math.max(depth, DEEPEST - 10)
 	local roof = roofAt(grid, x, z)
@@ -427,7 +429,7 @@ function SeaFloor.ravineSpots(islands: { Island }, count: number): { Vector3 }
 			break
 		end
 		local x, z = rng:NextNumber(-extent, extent), rng:NextNumber(-extent, extent)
-		if ravineAt(x, z) > 0.85 and shoreDistance(islands, x, z) > 160 then
+		if ravineAt(x, z) > 0.85 and shoreDistance(islands, x, z) > 420 then
 			local hit = floorAt(x, z)
 			if hit and hit.Position.Y < SURFACE_FLOOR - 30 then
 				local ok = true

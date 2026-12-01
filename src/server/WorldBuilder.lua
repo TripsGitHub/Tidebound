@@ -3023,6 +3023,56 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		end
 		print("[World] cleared " .. cleared .. " nodes out of cave mouths")
 	end
+	-- Landmarks, camps and scenes reshape the ground after the shafts were opened and
+	-- could close a ladder's hole again: clear every shaft once more, last of all, so
+	-- nothing generated later ever sits in the way of a ladder out.
+	if not WorldBake.baked then
+		for _, sh in network.shafts do
+			local terrain = WorldBake.terrain
+			local x, z = sh.bottom.X, sh.bottom.Z
+			local h = sh.top.Y + 12 - sh.bottom.Y
+			terrain:FillCylinder(CFrame.new(x, sh.bottom.Y + h / 2, z), h, sh.r, Enum.Material.Air)
+			-- A clean mouth: a shallow round dip a little wider than the shaft.
+			terrain:FillCylinder(CFrame.new(x, sh.top.Y + 4, z), 8, sh.r + 2.5, Enum.Material.Air)
+		end
+	end
+	-- Anything else standing in a shaft (a prop, a rock, a tree) goes.
+	do
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Include
+		local folders = {}
+		for _, name in { "Nodes", "Decor", "Scenes", "Camps", "Landmarks", "Outposts" } do
+			local f = workspace:FindFirstChild(name)
+			if f then
+				table.insert(folders, f)
+			end
+		end
+		overlap.FilterDescendantsInstances = folders
+		local cleared = 0
+		for _, sh in network.shafts do
+			local h = sh.top.Y + 10 - sh.bottom.Y
+			local cf = CFrame.new(sh.bottom.X, sh.bottom.Y + h / 2, sh.bottom.Z)
+			for _, p in workspace:GetPartBoundsInBox(cf, Vector3.new(sh.r * 2 - 1, h, sh.r * 2 - 1), overlap) do
+				local top: Instance = p
+				while top.Parent and not table.find(folders, top.Parent) do
+					top = top.Parent
+				end
+				-- Trees, rocks and decoration go whole; from a landmark or camp only the
+				-- single part in the way goes, so the rest of it still stands.
+				local folder = top.Parent
+				local kind = tostring(top:GetAttribute("NodeType") or "")
+				if folder and not string.find(kind, "Seal") and not top:GetAttribute("Boss") then
+					if folder.Name == "Nodes" or folder.Name == "Decor" then
+						top:Destroy()
+					else
+						p:Destroy()
+					end
+					cleared += 1
+				end
+			end
+		end
+		print("[World] cleared " .. cleared .. " things out of ladder shafts")
+	end
 	stage("Drawing the map")
 	Minimap.publish(ISLANDS, network, groundAt)
 	if game:GetService("RunService"):IsStudio() and workspace:GetAttribute("VerifyCaves") ~= false then
