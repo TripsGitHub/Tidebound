@@ -471,9 +471,7 @@ for name, def in Structures do
 end
 
 -- Opening a gate: E at the doorway. The fill vanishes at once (no animation) and
--- comes straight back on the next E, or by itself after a while so a gate is never
--- left open by mistake. Only those who may use it (Access.canUse) can.
-local GATE_AUTO_CLOSE = 12
+-- comes straight back on the next E. It stays open until someone closes it. Only those who may use it (Access.canUse) can.
 local function setupGate(model: Model, core: BasePart)
 	local fill = model:FindFirstChild("GateFill") :: Model?
 	local closed = model:GetAttribute("DoorClosed")
@@ -512,14 +510,6 @@ local function setupGate(model: Model, core: BasePart)
 				p.CanCollide = if v then false else was.c
 				p.CanQuery = not v
 			end
-		end
-		if v then
-			local mine = token
-			task.delay(GATE_AUTO_CLOSE, function()
-				if open and token == mine and model.Parent then
-					setOpen(false)
-				end
-			end)
 		end
 	end
 	prompt.Triggered:Connect(function(player)
