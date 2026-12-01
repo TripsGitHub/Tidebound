@@ -27,6 +27,20 @@ local ITEM_MESHES: { [string]: { mesh: string, tool: boolean?, scale: number? } 
 	leather_bag = { mesh = "bag_satchel" },
 	hide_pack = { mesh = "bag_hide" },
 	explorer_pack = { mesh = "bag_explorer" },
+	-- Relics (Blender set 5): the held-back endgame gear and materials. The Bounds box
+	-- is centred on the grip, so they build centred like the tiered tools.
+	soul_sword = { mesh = "relic_soul_sword" },
+	soul_sword_2 = { mesh = "relic_soul_sword_2" },
+	soul_reaver = { mesh = "relic_soul_reaver" },
+	reaper_scythe = { mesh = "relic_reaper_scythe" },
+	ember_cleaver = { mesh = "relic_ember_cleaver" },
+	fang_blade = { mesh = "relic_fang_blade" },
+	titan_harvester = { mesh = "relic_titan_harvester" },
+	golem_harvester = { mesh = "relic_golem_harvester" },
+	warden_pack = { mesh = "relic_warden_pack" },
+	star_shard = { mesh = "relic_star_shard", scale = 0.8 },
+	abyss_pearl = { mesh = "relic_abyss_pearl", scale = 1.1 },
+	ancient_rune = { mesh = "relic_ancient_rune" },
 }
 
 -- Tiered swords and harvesters use their tier's style mesh, recoloured (see Tiers.lua).
@@ -38,7 +52,9 @@ local function tierTool(itemId: string): Model?
 	if not tier or kind ~= "harvester" then
 		return nil
 	end
-	local mesh = Meshes.build(kind .. "_" .. tier.style, { centre = true, collide = false })
+	local own = (tier :: any).meshStyle
+	local style = if own and Meshes.has(kind .. "_" .. own) then own else tier.style
+	local mesh = Meshes.build(kind .. "_" .. style, { centre = true, collide = false })
 	if mesh then
 		Tiers.paint(mesh, tier)
 	end

@@ -169,7 +169,10 @@ function Meshes.build(name: string, options: Options?): Model?
 		if colour then
 			p.Color = RECOLOUR[src.Name] or colour[1]
 			p:SetAttribute("Mat", colour[2]) -- the Blender material name, for tints
+			-- Relic materials (set 5) say how they look by name: "...Glow" is Neon,
+			-- "...Gem" is clear glass.
 			local look = LOOKS[colour[2]]
+				or (if colour[2]:match("Glow$") then { material = Enum.Material.Neon } elseif colour[2]:match("Gem$") then { material = Enum.Material.Glass, transparency = 0.12 } else nil)
 			if look then
 				p.Material = look.material or Enum.Material.SmoothPlastic
 				p.Transparency = look.transparency or 0

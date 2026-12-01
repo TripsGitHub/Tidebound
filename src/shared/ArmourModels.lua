@@ -65,17 +65,27 @@ local function parse(itemId: string): (Tiers.Tier?, string?)
 	return nil, nil
 end
 
+-- A tier with its own meshes (meshStyle, e.g. Aqua) uses them once they're in the
+-- place; until then it borrows its style's.
+local function meshStyle(tier: Tiers.Tier): string
+	local own = (tier :: any).meshStyle
+	if own and Meshes.has("armour_" .. own .. "_chest") then
+		return own
+	end
+	return tier.style
+end
+
 -- Whether this item has armour meshes in the place.
 function ArmourModels.has(itemId: string): boolean
 	local tier, slot = parse(itemId)
 	if not tier or not slot then
 		return false
 	end
-	return Meshes.has("armour_" .. tier.style .. "_" .. SLOTS[slot][1].piece)
+	return Meshes.has("armour_" .. meshStyle(tier) .. "_" .. SLOTS[slot][1].piece)
 end
 
 local function buildPiece(tier: Tiers.Tier, spec: Piece, partSize: Vector3): Model?
-	local name = "armour_" .. tier.style .. "_" .. spec.piece
+	local name = "armour_" .. meshStyle(tier) .. "_" .. spec.piece
 	local bounds = Meshes.size(name)
 	if not bounds then
 		return nil
