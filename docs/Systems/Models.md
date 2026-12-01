@@ -16,5 +16,5 @@ Files: `assets/models/` (OBJ sets and the Blender scripts in `blender/`, see its
 
 ## Review (model polish pass, 2026-12-01)
 - Rendered every mesh in `tidebound_models.obj` as a contact sheet and checked each.
-- Reworked so far: rock, stone, stick, leaves, leather, raw meat, cooked meat (set 6).
+- Reworked so far: rock, stone, stick, leaves, leather, raw meat, cooked meat (set 6). Imported and checked in Studio, published in v168.
 - Still to check in game: coconut and berries (block models), armour sets, creatures.
