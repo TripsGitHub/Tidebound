@@ -473,4 +473,108 @@ function WorldSettle.water(extent: number, step: number?): string
 	return text
 end
 
+-- Fills thin gaps under the sea: a slot of water or air at most MAX_GAP voxels tall
+-- with solid ground both above and below it (an overhang lying on the sea floor, a
+-- wedge where two slopes meet, a sliver between the floor and a cave roof). Seen from
+-- above these are hidden under the overhang, so fillCracks' height field misses them;
+-- here every column is read straight down. Cave paths (caveSamples) and the keep
+-- points (mouths, exits, shafts, ravines) are left alone. Returns voxels filled.
+function WorldSettle.fillSlivers(extent: number, keep: { Vector3 }?, caveSamples: { Vector3 }?, wideKeep: { Vector3 }?): number
+	local ST, BLOCK, MAX_GAP = 4, 64, 3
+	local Y0, Y1 = -200, 4 -- under the sea surface (y = 0) only
+	local terrain = workspace.Terrain
+	local M = Enum.Material
+	-- Spatial hash of cave samples (16-stud cells) so the check per column is cheap.
+	local CELL = 16
+	local near: { [string]: { Vector3 } } = {}
+	for _, p in caveSamples or {} do
+		local k = math.floor(p.X / CELL) .. "," .. math.floor(p.Z / CELL)
+		near[k] = near[k] or {}
+		table.insert(near[k], p)
+	end
+	local CLEAR = 11 + 6 -- a hall's radius plus a margin
+	local function nearCave(x: number, z: number, ylo: number, yhi: number): boolean
+		local cx, cz = math.floor(x / CELL), math.floor(z / CELL)
+		for dx = -2, 2 do
+			for dz = -2, 2 do
+				for _, p in near[(cx + dx) .. "," .. (cz + dz)] or {} do
+					if (p.X - x) ^ 2 + (p.Z - z) ^ 2 < CLEAR * CLEAR and p.Y + CLEAR > ylo and p.Y - CLEAR < yhi then
+						return true
+					end
+				end
+			end
+		end
+		for _, at in keep or {} do
+			if (at.X - x) ^ 2 + (at.Z - z) ^ 2 < 34 * 34 then
+				return true
+			end
+		end
+		for _, at in wideKeep or {} do -- grottos: a big chamber and its tunnels
+			if (at.X - x) ^ 2 + (at.Z - z) ^ 2 < 110 * 110 then
+				return true
+			end
+		end
+		return false
+	end
+	local function open(m: Enum.Material, o: number): boolean
+		return m == M.Water or m == M.Air or o < 0.5
+	end
+	local filled = 0
+	local e = math.ceil(extent / BLOCK) * BLOCK
+	local blocks = 0
+	for bx = -e, e - BLOCK, BLOCK do
+		for bz = -e, e - BLOCK, BLOCK do
+			local region = Region3.new(Vector3.new(bx, Y0, bz), Vector3.new(bx + BLOCK, Y1, bz + BLOCK))
+			local mats, occ = terrain:ReadVoxels(region, ST)
+			local sz = mats.Size
+			local changed = false
+			for a = 1, sz.X do
+				for c = 1, sz.Z do
+					local x, z = bx + (a - 0.5) * ST, bz + (c - 0.5) * ST
+					-- Walk down the column: solid, then a short open run, then solid.
+					local b = sz.Y
+					while b >= 1 do
+						if not open(mats[a][b][c], occ[a][b][c]) then
+							-- find the open run below this solid voxel
+							local top = b - 1
+							local bot = top
+							while bot >= 1 and open(mats[a][bot][c], occ[a][bot][c]) do
+								bot -= 1
+							end
+							local gap = top - bot
+							if gap >= 1 and gap <= MAX_GAP and bot >= 1 then
+								local ylo, yhi = Y0 + (bot - 1) * ST, Y0 + top * ST
+								if not nearCave(x, z, ylo, yhi) then
+									local fillM = mats[a][bot][c]
+									if fillM == M.Water or fillM == M.Air then
+										fillM = M.Sand
+									end
+									for k = bot + 1, top do
+										mats[a][k][c] = fillM
+										occ[a][k][c] = 1
+										filled += 1
+									end
+									changed = true
+								end
+							end
+							b = bot
+						else
+							b -= 1
+						end
+					end
+				end
+			end
+			if changed then
+				terrain:WriteVoxels(region, ST, mats, occ)
+			end
+			blocks += 1
+			if blocks % 8 == 0 then
+				task.wait()
+			end
+		end
+	end
+	print(string.format("[Settle] filled %d voxels of thin gaps under the sea", filled))
+	return filled
+end
+
 return WorldSettle

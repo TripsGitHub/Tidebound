@@ -22,6 +22,7 @@ local CloverIsland = require(script.Parent.CloverIsland)
 local IslandFields = require(script.Parent.IslandFields)
 local MapScale = require(script.Parent.MapScale)
 local Caves = require(script.Parent.Caves)
+
 local Landmarks = require(script.Parent.Landmarks)
 local Minimap = require(script.Parent.Minimap)
 local Props = require(script.Parent.Props)
@@ -30,6 +31,28 @@ local Outposts = require(script.Parent.Outposts)
 local Bosses = require(script.Parent.Bosses)
 local SeaFloor = require(script.Parent.SeaFloor)
 local WorldBake = require(script.Parent.WorldBake)
+
+-- Walks every cave path and opens any stretch that terrain filled back in (the same
+-- check Caves.verify reports on), so a way the minimap shows as open is open. Run
+-- after anything that writes terrain over the caves, the crack fill last of all.
+local function reopenCavePaths(network): number
+	local opened = 0
+	for n, path in network.paths or {} do
+		for _, pt in Caves.samples(path) do
+			local region = Region3.new(pt - Vector3.one * 2, pt + Vector3.one * 2):ExpandToGrid(4)
+			local mats, occ = workspace.Terrain:ReadVoxels(region, 4)
+			local m = mats[1][1][1]
+			if m ~= Enum.Material.Air and m ~= Enum.Material.Water and occ[1][1][1] > 0.5 then
+				WorldBake.terrain:FillBall(pt, Caves.HALL_R * 0.7, if pt.Y < -2 and m == Enum.Material.Sand then Enum.Material.Water else Enum.Material.Air)
+				opened += 1
+			end
+		end
+		if n % 4 == 0 then
+			task.wait()
+		end
+	end
+	return opened
+end
 
 local WorldBuilder = {}
 local rng = Random.new(1911)
@@ -2756,25 +2779,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 					task.wait()
 				end
 			end
-			-- Then walk every path once more and open any stretch something filled
-			-- back in (the same check Caves.verify reports on), so a way the minimap
-			-- shows as open is open.
-			local opened = 0
-			for n, path in network.paths or {} do
-				for _, pt in Caves.samples(path) do
-					local region = Region3.new(pt - Vector3.one * 2, pt + Vector3.one * 2):ExpandToGrid(4)
-					local mats, occ = workspace.Terrain:ReadVoxels(region, 4)
-					local m = mats[1][1][1]
-					if m ~= Enum.Material.Air and m ~= Enum.Material.Water and occ[1][1][1] > 0.5 then
-						WorldBake.terrain:FillBall(pt, Caves.HALL_R * 0.7, if pt.Y < -2 and m == Enum.Material.Sand then Enum.Material.Water else Enum.Material.Air)
-						opened += 1
-					end
-				end
-				if n % 4 == 0 then
-					task.wait()
-				end
-			end
-			print("[World] reopened " .. opened .. " blocked bits of cave path")
+			print("[World] reopened " .. reopenCavePaths(network) .. " blocked bits of cave path")
 		end
 	end
 	-- Everything made of terrain is done by here. Last of all, before the bake is
@@ -2782,7 +2787,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	if not WorldBake.baked then
 		-- Fill any narrow crack left in the ground (sea floor included) first, keeping
 		-- every cave mouth, exit and shaft open; the shafts are cleared again below.
-		pcall(function()
+		local okFill, errFill = pcall(function()
 			local keep = {}
 			for _, e in network.entrances or {} do
 				table.insert(keep, e.pos)
@@ -2793,13 +2798,56 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			for _, sh in network.shafts or {} do
 				table.insert(keep, sh.top)
 			end
+			-- Sea-floor ravines are cave exits too: keep their whole length open.
+			for _, rv in network.ravines or {} do
+				local len = (rv.b - rv.a).Magnitude
+				for k = 0, math.max(1, math.ceil(len / 24)) do
+					table.insert(keep, rv.a:Lerp(rv.b, math.min(1, k * 24 / math.max(len, 1))))
+				end
+				if rv.shaft then
+					table.insert(keep, rv.shaft)
+				end
+			end
 			local far = 0
 			for _, isl in ISLANDS do
 				far = math.max(far, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
 			end
 			stage("Smoothing the sea floor")
-			require(script.Parent.WorldSettle).fillCracks(far + 560, keep)
+			local WorldSettle = require(script.Parent.WorldSettle)
+			WorldSettle.fillCracks(far + 560, keep)
+			-- Thin gaps hidden under overhangs on the sea floor (the height field above
+			-- can't see them), keeping every cave path and grotto open.
+			local samples = {}
+			for _, path in network.paths or {} do
+				for _, pt in Caves.samples(path) do
+					table.insert(samples, pt)
+				end
+			end
+			-- Every tunnel (branches, crawls, squeezes) every few studs, and every room.
+			for _, t in network.tunnels or {} do
+				for k = 1, #t.points - 1 do
+					local a, b = t.points[k], t.points[k + 1]
+					local steps = math.max(1, math.ceil((b - a).Magnitude / 6))
+					for q = 0, steps do
+						table.insert(samples, a:Lerp(b, q / steps))
+					end
+				end
+			end
+			for _, list in { network.chambers, network.pockets, network.secretRooms, network.bossRooms, network.lobes } do
+				for _, room in list or {} do
+					table.insert(samples, room.pos)
+				end
+			end
+			for _, p in network.crystalCaves or {} do
+				table.insert(samples, p)
+			end
+			WorldSettle.fillSlivers(far + 560, keep, samples, Grottos.sites)
 		end)
+		if not okFill then
+			warn("[World] crack fill failed: " .. tostring(errFill))
+		end
+		-- The crack fill can seal narrow cave passages near the surface: open them again.
+		print("[World] reopened " .. reopenCavePaths(network) .. " cave path bits after the crack fill")
 		for _, sh in network.shafts do
 			local x, z = sh.bottom.X, sh.bottom.Z
 			local h = sh.top.Y + 12 - sh.bottom.Y

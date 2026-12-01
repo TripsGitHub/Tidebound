@@ -309,6 +309,7 @@ function Grottos.build(islands: { any }, avoid: { Vector3 }, nodes: Folder, help
 		task.wait()
 	end
 	print("[Grottos] " .. table.concat(built, ", "))
+	Grottos.sites = sites -- the crack and sliver fills keep clear of these
 	return folder
 end
 
