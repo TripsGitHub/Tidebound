@@ -39,6 +39,8 @@ local NAMES = {
 	"Launch", -- (itemId) put a raft in the water in front of you
 	"AdminRun", -- (commandText) a command from the admin menu, e.g. "tp Tide Isle"
 	"ToggleLock", -- (structureModel) the owner locks / unlocks their build
+	"MapPing", -- client -> server (x, z) drop a ping; server -> client (fromName, x, z, colour) show one (you and your tribe)
+	"MapNotes", -- client -> server (text) your map notes "x;z;text|..."; server -> client (text) them filtered, saved with your data
 	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
 	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
 	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)

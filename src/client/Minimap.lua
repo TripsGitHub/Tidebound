@@ -9,10 +9,21 @@
 -- drawn after, and a soft dark ring round the edge works like a flashlight, so the map
 -- helps you find your way back without giving the caves away. Coming back up plays the
 -- dive in reverse.
+--
+-- Tap the map (or the [ ] button) to open it big in the middle of the screen. Big, you
+-- can drag it to look around (it stops following you), scroll or pinch to zoom, and
+-- tap a spot to drop a ping or a note there:
+--   ping  a pulsing marker your whole tribe sees on the map and as a beacon in the
+--         world for 45 seconds (Remotes.MapPing; the server checks and relays it)
+--   note  your own label on the map, saved with your data (Remotes.MapNotes; the
+--         server filters the text). Tap a note to remove it.
+-- Close it with the X, Escape, or the [ ] button.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local UIKit = require(script.Parent.UIKit)
 local Glyphs = require(script.Parent.Glyphs)
 
@@ -23,7 +34,8 @@ local rgb = Color3.fromRGB
 local Minimap = {}
 
 local player = Players.LocalPlayer
-local SIZE = 210 -- on screen, pixels
+local SMALL = 210 -- on screen, pixels, as a minimap
+local SIZE = SMALL -- the size right now (bigger when the map is open big)
 local SURFACE_PX = 1.6 -- pixels per land cell above ground
 local CAVE_ZOOM = 0.55 -- pixels per stud underground
 local REVEAL = 90 -- studs: how far your light reaches on the cave map
@@ -69,6 +81,9 @@ local ZOOMS = { 0.5, 0.75, 1, 1.5, 2.25, 3.25 }
 local zoomIndex = 3
 local zoom = 1
 local pinned: { UIScale } = {} -- labels and dots that keep their size when you zoom
+local big = false -- open big in the middle of the screen
+local pan = Vector2.zero -- studs (X, Z) the big map has been dragged away from you
+local viewCentre = Vector3.zero -- the world point in the middle of the map
 
 local function surfacePixel(x: number, z: number): Vector2
 	return Vector2.new((x - x0) / cell * SURFACE_PX, (z - z0) / cell * SURFACE_PX)
@@ -465,7 +480,7 @@ placeMarks = function(pos: Vector3)
 			end
 			mk.icon = icon
 		end
-		local d = Vector2.new(mk.p.X - pos.X, mk.p.Z - pos.Z) * CAVE_ZOOM * zoom
+		local d = Vector2.new(mk.p.X - viewCentre.X, mk.p.Z - viewCentre.Z) * CAVE_ZOOM * zoom
 		local edge = half - style.size / 2 - 4
 		local pinned = d.Magnitude > edge
 		if pinned then
@@ -535,6 +550,382 @@ local function dive(down: boolean)
 	fromScale.Scale = 1
 	ripple.Visible = false
 	diving = false
+end
+
+-- Big map, pings and notes ------------------------------------------------------------
+
+local PING_LIFE = 45 -- seconds a ping stays up
+local MAX_NOTES = 20
+type Ping = { p: Vector3, from: string, colour: Color3, born: number, dot: Frame, tag: TextLabel, beacon: BasePart? }
+type Note = { p: Vector3, text: string, dot: Frame?, tag: TextLabel? }
+local pings: { Ping } = {}
+local notes: { Note } = {}
+local ownLayer: Frame
+
+-- Map pixels per stud right now (surface or caves).
+local function studScale(): number
+	return (if underground then CAVE_ZOOM else SURFACE_PX / cell) * zoom
+end
+
+-- Where a world point sits on the map, from its top-left corner.
+local function toMap(p: Vector3): Vector2
+	return Vector2.new(SIZE / 2 + (p.X - viewCentre.X) * studScale(), SIZE / 2 + (p.Z - viewCentre.Z) * studScale())
+end
+
+-- The world point under a spot on the map (map pixels from its top-left corner).
+local function toWorld(m: Vector2): Vector3
+	local s = studScale()
+	return Vector3.new(viewCentre.X + (m.X - SIZE / 2) / s, 0, viewCentre.Z + (m.Y - SIZE / 2) / s)
+end
+
+local function groundY(x: number, z: number): number
+	local hit = workspace:Raycast(Vector3.new(x, 700, z), Vector3.new(0, -1400, 0))
+	return if hit then hit.Position.Y else 0
+end
+
+-- A beacon in the world: a tall soft beam with the pinger's name and the distance.
+local function beacon(p: Vector3, from: string, colour: Color3): BasePart
+	local part = Instance.new("Part")
+	part.Name = "MapPing"
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part.Position = Vector3.new(p.X, groundY(p.X, p.Z) + 1, p.Z)
+	local a0 = Instance.new("Attachment")
+	a0.Parent = part
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 90, 0)
+	a1.Parent = part
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Color = ColorSequence.new(colour)
+	beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
+	beam.Width0, beam.Width1 = 2, 0.6
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	beam.Parent = part
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(140, 36)
+	gui.StudsOffset = Vector3.new(0, 7, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Parent = part
+	local text = UIKit.label({ Parent = gui, Size = UDim2.fromScale(1, 1), Text = from, TextScaled = false, TextSize = 15, TextColor3 = colour:Lerp(Color3.new(1, 1, 1), 0.45) })
+	task.spawn(function()
+		while part.Parent do
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				text.Text = from .. "  ·  " .. math.floor((hrp.Position - part.Position).Magnitude) .. "m"
+			end
+			task.wait(0.25)
+		end
+	end)
+	part.Parent = workspace
+	return part
+end
+
+local function addPing(from: string, p: Vector3, colour: Color3)
+	local dot = Glyphs.holder({ Parent = ownLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), ZIndex = 12 })
+	Glyphs.ring(dot, colour)
+	local tag = new("TextLabel", { Parent = ownLayer, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = from, TextSize = 11, TextColor3 = colour:Lerp(rgb(255, 255, 255), 0.4), TextStrokeTransparency = 0.2, ZIndex = 12 })
+	table.insert(pings, { p = p, from = from, colour = colour, born = os.clock(), dot = dot, tag = tag, beacon = beacon(p, from, colour) })
+end
+
+local function drawNote(n: Note)
+	n.dot = Glyphs.holder({ Parent = ownLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), ZIndex = 11 })
+	Glyphs.sack(n.dot :: Frame, rgb(250, 236, 170))
+	n.tag = new("TextLabel", { Parent = ownLayer, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(150, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = n.text, TextSize = 12, TextColor3 = rgb(255, 246, 200), TextStrokeTransparency = 0.2, ZIndex = 11 })
+end
+
+local function clearNotes()
+	for _, n in notes do
+		if n.dot then
+			n.dot:Destroy()
+		end
+		if n.tag then
+			n.tag:Destroy()
+		end
+	end
+	notes = {}
+end
+
+-- Notes come back from the server as "x;z;text|x;z;text" (already filtered).
+local function loadNotes(text: string?)
+	clearNotes()
+	for chunk in string.gmatch(text or "", "[^|]+") do
+		local bits = string.split(chunk, ";")
+		local x, z = tonumber(bits[1]), tonumber(bits[2])
+		if x and z and bits[3] and bits[3] ~= "" then
+			local n: Note = { p = Vector3.new(x, 0, z), text = bits[3] }
+			drawNote(n)
+			table.insert(notes, n)
+		end
+	end
+end
+
+local function sendNotes()
+	local parts = {}
+	for _, n in notes do
+		table.insert(parts, string.format("%d;%d;%s", math.floor(n.p.X), math.floor(n.p.Z), n.text))
+	end
+	Remotes.MapNotes:FireServer(table.concat(parts, "|"))
+end
+
+-- Every frame: pings and notes follow the map; old pings fade away.
+function Minimap.placeOwn()
+	if not ownLayer then
+		return
+	end
+	local now = os.clock()
+	for i = #pings, 1, -1 do
+		local pg = pings[i]
+		local age = now - pg.born
+		if age > PING_LIFE then
+			pg.dot:Destroy()
+			pg.tag:Destroy()
+			if pg.beacon then
+				pg.beacon:Destroy()
+			end
+			table.remove(pings, i)
+			continue
+		end
+		local m = toMap(pg.p)
+		local d = m - Vector2.new(SIZE / 2, SIZE / 2)
+		local rim = SIZE / 2 - 10
+		local inside = math.abs(d.X) < rim and math.abs(d.Y) < rim
+		if not inside then
+			d = d * (rim / math.max(math.abs(d.X), math.abs(d.Y)))
+		end
+		local pulse = 16 + 6 * math.abs(math.sin(age * 4))
+		pg.dot.Size = UDim2.fromOffset(pulse, pulse)
+		pg.dot.Position = UDim2.fromOffset(SIZE / 2 + d.X, SIZE / 2 + d.Y)
+		pg.tag.Visible = inside
+		pg.tag.Position = UDim2.fromOffset(SIZE / 2 + d.X, SIZE / 2 + d.Y + 10)
+	end
+	for _, n in notes do
+		local m = toMap(n.p)
+		local inside = m.X > 4 and m.Y > 4 and m.X < SIZE - 4 and m.Y < SIZE - 4
+		if n.dot and n.tag then
+			n.dot.Visible, n.tag.Visible = inside, inside and (big or zoom >= 1)
+			n.dot.Position = UDim2.fromOffset(m.X, m.Y)
+			n.tag.Position = UDim2.fromOffset(m.X, m.Y + 7)
+		end
+	end
+end
+
+function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
+	ownLayer = new("Frame", { Parent = root, Name = "Own", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11 })
+	local backdrop = new("TextButton", { Parent = parent, Name = "MapBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 0 })
+	local closeBig = new("TextButton", { Parent = frame, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 52), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = rgb(40, 30, 20), BackgroundTransparency = 0.35, Text = "[ ]", TextColor3 = rgb(255, 250, 235), TextSize = 12, FontFace = UIKit.FontFace, ZIndex = 12 }, {
+		new("UICorner", { CornerRadius = UDim.new(0, 5) }),
+	})
+	local hint = UIKit.label({ Parent = frame, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.new(1, 0, 0, 18), Text = "Drag to look around  ·  tap a spot to ping or leave a note", TextScaled = false, TextSize = 15, Visible = false })
+	local recentre = new("TextButton", { Parent = frame, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -4), Size = UDim2.fromOffset(84, 24), BackgroundColor3 = rgb(40, 30, 20), BackgroundTransparency = 0.25, Text = "Back to me", TextColor3 = rgb(255, 250, 235), TextSize = 14, FontFace = UIKit.FontFace, ZIndex = 12, Visible = false }, {
+		new("UICorner", { CornerRadius = UDim.new(0, 5) }),
+	})
+	recentre.MouseButton1Click:Connect(function()
+		pan = Vector2.zero
+	end)
+
+	-- The little menu for a tapped spot.
+	local menu = new("Frame", { Parent = frame, Size = UDim2.fromOffset(150, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = rgb(40, 30, 20), BackgroundTransparency = 0.1, Visible = false, ZIndex = 20 }, {
+		new("UICorner", { CornerRadius = UDim.new(0, 6) }),
+		new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+		new("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+	})
+	local menuAt = Vector3.zero
+	local menuNote: Note? = nil
+	local function menuButton(order: number, text: string, colour: Color3): TextButton
+		return new("TextButton", { Parent = menu, LayoutOrder = order, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = colour, Text = text, TextColor3 = rgb(255, 250, 235), TextSize = 15, FontFace = UIKit.FontFace, ZIndex = 21 }, {
+			new("UICorner", { CornerRadius = UDim.new(0, 5) }),
+		})
+	end
+	local pingButton = menuButton(1, "Ping here", rgb(70, 130, 190))
+	local noteBox = new("TextBox", { Parent = menu, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = rgb(250, 244, 226), PlaceholderText = "Write a note...", Text = "", ClearTextOnFocus = false, TextColor3 = rgb(40, 30, 20), TextSize = 14, FontFace = UIKit.FontFace, ZIndex = 21 }, {
+		new("UICorner", { CornerRadius = UDim.new(0, 5) }),
+	})
+	local noteButton = menuButton(3, "Save note", rgb(120, 150, 70))
+	local removeButton = menuButton(4, "Remove note", rgb(170, 70, 60))
+	local cancelButton = menuButton(5, "Cancel", rgb(90, 80, 70))
+	local function closeMenu()
+		menu.Visible = false
+		menuNote = nil
+	end
+	local function openMenu(at: Vector2)
+		menuAt = toWorld(at)
+		menuNote = nil
+		local s = studScale()
+		for _, n in notes do
+			if (Vector2.new(n.p.X - menuAt.X, n.p.Z - menuAt.Z) * s).Magnitude < 14 then
+				menuNote = n
+				break
+			end
+		end
+		noteBox.Text = if menuNote then menuNote.text else ""
+		removeButton.Visible = menuNote ~= nil
+		noteButton.Text = if menuNote then "Change note" else "Save note"
+		menu.Position = UDim2.fromOffset(math.clamp(at.X + 8, 4, SIZE - 154), math.clamp(at.Y - 20, 4, SIZE - 170))
+		menu.Visible = true
+	end
+	pingButton.MouseButton1Click:Connect(function()
+		Remotes.MapPing:FireServer(menuAt.X, menuAt.Z)
+		closeMenu()
+	end)
+	noteButton.MouseButton1Click:Connect(function()
+		local text = string.sub((string.gsub(noteBox.Text, "[|;\n]", " ")), 1, 40)
+		if string.match(text, "%S") then
+			if menuNote then
+				menuNote.text = text
+			elseif #notes < MAX_NOTES then
+				local n: Note = { p = Vector3.new(math.floor(menuAt.X), 0, math.floor(menuAt.Z)), text = text }
+				drawNote(n)
+				table.insert(notes, n)
+			end
+			sendNotes()
+		end
+		closeMenu()
+	end)
+	removeButton.MouseButton1Click:Connect(function()
+		local gone = menuNote
+		if gone then
+			local i = table.find(notes, gone)
+			if i then
+				table.remove(notes, i)
+			end
+			if gone.dot then
+				gone.dot:Destroy()
+			end
+			if gone.tag then
+				gone.tag:Destroy()
+			end
+			sendNotes()
+		end
+		closeMenu()
+	end)
+	cancelButton.MouseButton1Click:Connect(closeMenu)
+
+	-- Open big / back to the corner.
+	local smallAnchor, smallPos = frame.AnchorPoint, frame.Position
+	local function setBig(on: boolean)
+		if on and not big then
+			-- Remember where the corner map sits (phones move it top right).
+			smallAnchor, smallPos = frame.AnchorPoint, frame.Position
+		end
+		big = on
+		closeMenu()
+		pan = Vector2.zero
+		local view = workspace.CurrentCamera.ViewportSize
+		SIZE = if on then math.floor(math.min(view.X, view.Y) * 0.82) else SMALL
+		frame.Size = UDim2.fromOffset(SIZE, SIZE)
+		root.Size = UDim2.fromOffset(SIZE, SIZE)
+		light.Size = UDim2.fromOffset(SIZE * 0.82, SIZE * 0.82)
+		depthLabel.Size = UDim2.fromOffset(SIZE, 18)
+		frame.AnchorPoint = if on then Vector2.new(0.5, 0.5) else smallAnchor
+		frame.Position = if on then UDim2.new(0.5, 0, 0.5, -10) else smallPos
+		frame.ZIndex = if on then 50 else 1
+		backdrop.Visible = on
+		hint.Visible = on
+		recentre.Visible = on
+		closeBig.Text = if on then "X" else "[ ]"
+	end
+	Minimap.setBig = setBig
+	Minimap.isBig = function()
+		return big
+	end
+	closeBig.MouseButton1Click:Connect(function()
+		setBig(not big)
+	end)
+	backdrop.MouseButton1Click:Connect(function()
+		setBig(false)
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if big and input.KeyCode == Enum.KeyCode.Escape then
+			setBig(false)
+		end
+	end)
+
+	-- Drag to pan (big only), tap to open big or drop a pin.
+	local downAt: Vector2? = nil
+	local dragging = false
+	local touches = 0
+	root.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if input.UserInputType == Enum.UserInputType.Touch then
+				touches += 1
+			end
+			downAt = Vector2.new(input.Position.X, input.Position.Y)
+			dragging = false
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not downAt or touches > 1 then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local now = Vector2.new(input.Position.X, input.Position.Y)
+			if not dragging and (now - (downAt :: Vector2)).Magnitude > 8 then
+				dragging = true
+				closeMenu()
+			end
+			if dragging and big then
+				local delta = Vector2.new(input.Delta.X, input.Delta.Y)
+				if input.UserInputType == Enum.UserInputType.Touch and delta.Magnitude == 0 then
+					delta = now - (downAt :: Vector2)
+					downAt = now
+				end
+				pan -= delta / studScale()
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touches = math.max(0, touches - 1)
+		end
+		if not downAt or (input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch) then
+			return
+		end
+		local start = downAt :: Vector2
+		downAt = nil
+		if dragging then
+			dragging = false
+			return
+		end
+		local at = start - root.AbsolutePosition
+		if at.X < 0 or at.Y < 0 or at.X > SIZE or at.Y > SIZE then
+			return
+		end
+		if not big then
+			setBig(true)
+		elseif not menu.Visible then
+			openMenu(at)
+		end
+	end)
+	-- Pinch to zoom on the big map.
+	local pinchBase = 1
+	UserInputService.TouchPinch:Connect(function(_, scale, _, state)
+		if not big then
+			return
+		end
+		if state == Enum.UserInputState.Begin then
+			pinchBase = 1
+		end
+		if scale / pinchBase > 1.3 then
+			zoomIndex = math.min(zoomIndex + 1, #ZOOMS)
+			pinchBase = scale
+		elseif scale / pinchBase < 0.77 then
+			zoomIndex = math.max(zoomIndex - 1, 1)
+			pinchBase = scale
+		end
+	end)
+
+	-- Pings from you and your tribe; your saved notes.
+	Remotes.MapPing.OnClientEvent:Connect(function(from: string, x: number, z: number, colour: Color3?)
+		addPing(from, Vector3.new(x, 0, z), colour or rgb(255, 214, 90))
+	end)
+	Remotes.MapNotes.OnClientEvent:Connect(loadNotes)
+	player:GetAttributeChangedSignal("MapNotes"):Connect(function()
+		loadNotes(player:GetAttribute("MapNotes") :: string?)
+	end)
+	loadNotes(player:GetAttribute("MapNotes") :: string?)
 end
 
 local function layer(name: string): (Frame, Frame)
@@ -635,6 +1026,8 @@ function Minimap.init(parent: ScreenGui)
 	Glyphs.chevron(arrow, C.star)
 	depthLabel = UIKit.label({ Parent = frame, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(SIZE, 18), Text = "", TextScaled = false, TextSize = 15, Visible = false })
 
+	Minimap.initBig(parent, frame, light)
+
 	task.spawn(function()
 		local data = ReplicatedStorage:WaitForChild("MapData", 600)
 		if not data then
@@ -666,11 +1059,23 @@ function Minimap.init(parent: ScreenGui)
 		end
 		;(surfaceWorld:FindFirstChild("MapZoom") :: UIScale).Scale = zoom
 		;(caveWorld:FindFirstChild("MapZoom") :: UIScale).Scale = zoom
-		local p = surfacePixel(pos.X, pos.Z)
+		if not big then
+			pan = Vector2.zero
+		end
+		viewCentre = Vector3.new(pos.X + pan.X, pos.Y, pos.Z + pan.Y)
+		local p = surfacePixel(viewCentre.X, viewCentre.Z)
 		surfaceWorld.Position = UDim2.fromOffset(SIZE / 2 - p.X * zoom, SIZE / 2 - p.Y * zoom)
-		caveWorld.Position = UDim2.fromOffset(SIZE / 2 - pos.X * CAVE_ZOOM * zoom, SIZE / 2 - pos.Z * CAVE_ZOOM * zoom)
+		caveWorld.Position = UDim2.fromOffset(SIZE / 2 - viewCentre.X * CAVE_ZOOM * zoom, SIZE / 2 - viewCentre.Z * CAVE_ZOOM * zoom)
 		local look = workspace.CurrentCamera.CFrame.LookVector
 		arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+		-- You, wherever the view has been dragged to (kept on the rim when off the map).
+		local me = Vector2.new(-pan.X, -pan.Y) * (if underground then CAVE_ZOOM else SURFACE_PX / cell) * zoom
+		local rim = SIZE / 2 - 10
+		if me.Magnitude > rim then
+			me = me.Unit * rim
+		end
+		arrow.Position = UDim2.new(0.5, me.X, 0.5, me.Y)
+		Minimap.placeOwn()
 
 		check += dt
 		if check > 0.25 then

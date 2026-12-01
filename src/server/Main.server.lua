@@ -211,6 +211,7 @@ do
 	Remotes.StoreWear.OnServerEvent:Connect(Store.onWear)
 	Store.start()
 	require(script.Parent.Tribes).start()
+	require(script.Parent.MapMarks).start()
 end
 Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 1500 then

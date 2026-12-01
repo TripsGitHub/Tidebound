@@ -8,6 +8,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-01
+- Big map: tap the map to open it big, drag to look around, pinch or scroll to zoom; pings for your tribe (45s, with a world beacon) and saved, filtered notes. See [[Map]].
 - Held back for later (Release.lua): Aqua gear and its three materials, the Blacksmith's and Reaper's gear, and the deep grotto traders. Their traders only say a cryptic line in a speech bubble. As Miles asked.
 - NPCs stand on the real ground (they were sunk into sand or raised floors).
 - Traders restock on one shared 3 minute clock with limited stock per player, rare and night or day stock with banners, and item-for-item swaps. The spawn, dock and hill traders and the three grotto strangers (now Lv 60, 85, 100) are real traders. See [[Traders and shop]].

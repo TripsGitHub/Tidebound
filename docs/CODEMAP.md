@@ -16,7 +16,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Reach.lua` (77 lines): Melee reach, shared by the client (what you can hit) and the server (what it lets you hit), so both agree. Distances are to the nearest solid bit of the target (a
 - `Recipes.lua` (210 lines): Crafting recipes. tab: which crafting tab it shows in. level: level needed.
 - `Release.lua` (49 lines): What isn't out yet. The traders and gear here are in the game but held back: their items can't be found, rolled, made or traded, and their traders only say a cryptic
-- `Remotes.lua` (78 lines): The messages the client and server send each other.
+- `Remotes.lua` (80 lines): The messages the client and server send each other.
 - `Shop.lua` (10 lines): What the trader sells for Shells. (Rotating stock comes in a later milestone.)
 - `Sounds.lua` (343 lines): Every sound in the game: music, ambience and effects (played by client Audio.lua).  All of these come from Roblox's own licensed libraries in the Creator Store, free
 - `Store.lua` (36 lines): The Shop (menu button, key B): crates for Shells, and world events for Robux. Robux items need a developer product made on the Creator Dashboard: put its id in `product` below (0 = not set up yet, the
@@ -48,7 +48,8 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Inventory.lua` (352 lines): What every player carries, holds and wears. Lives on the server so it can't be faked.
 - `IslandFields.lua` (868 lines): Hand-designed shapes for the five islands around Clover Island. Each island is a height field plus a material rule, written into Smooth Terrain with WriteVoxels,
 - `Landmarks.lua` (724 lines): Landmarks: the big, memorable thing on each island, built round that island's second cave exit (Caves.lua carves a ramp from the Upper Chamber up to it), so the
-- `Main.server.lua` (242 lines): Server entry point. Builds the world and connects every system together.
+- `Main.server.lua` (243 lines): Server entry point. Builds the world and connects every system together.
+- `MapMarks.lua` (85 lines): Pings and notes on the map (the client side is in Minimap.lua). ping  (x, z): shown to you and everyone in your tribe for 45 seconds, in your tribe colour. One every 2 seconds at most.
 - `MapScale.lua` (78 lines): How much bigger the world is built than the hand-designed island shapes. CloverIsland.lua and IslandFields.lua (and the map previews) are drawn at 1x; every island is written into terrain H times wide
 - `Minimap.lua` (203 lines): Publishes what the client minimap draws, once the world is built: ReplicatedStorage.MapData.Land#    the surface: per cell a material letter and a height (or water depth), one row per line, split
 - `Outposts.lua` (675 lines): Outposts: the man-made places in the world, each built once, by hand, in its own style (Island Tribes' palisades, log cabins, teepees and gravel yards). Nothing here
@@ -59,7 +60,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Rafts.lua` (219 lines): Rafts: use a raft item at the shore to put it in the water, sit on it and sail. W/S row forward and back, A/D turn. The raft can't sail up onto land. One raft per player: launching another packs the o
 - `RemoveAnimateStub.server.lua` (15 lines): Older versions of the project put an empty "Animate" script in StarterCharacterScripts to switch off Roblox's default walk/idle/jump animations. The game uses the default animations again now, but a p
 - `Rugged.lua` (129 lines): Breaks up the smooth island shapes the way the Island Tribes footage looks: rock outcrops (tors) poking out of the grass, and stretches of rocky coast where the
-- `Save.lua` (323 lines): Saving: each player's bag, worn armour, held item, level, XP, Shells and quests are kept in a DataStore between visits.  * Loads when the player joins, before they can do anything.
+- `Save.lua` (327 lines): Saving: each player's bag, worn armour, held item, level, XP, Shells and quests are kept in a DataStore between visits.  * Loads when the player joins, before they can do anything.
 - `SeaFloor.lua` (466 lines): The open sea floor: deep, uneven and dressed, instead of one flat sand slab just under the surface.  1. WorldBuilder lays a thick sand bed under the whole sea (before the caves).
 - `Shop.lua` (35 lines): The trader: spend Shells on supplies.
 - `Smelting.lua` (209 lines): Smelting at campfires, the survival-tribe way: drop raw ore (or raw meat) into a lit fire and it comes back out as bars (or cooked meat) one at a time. Drop logs,
@@ -96,7 +97,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Locks.lua` (58 lines): Lock / Unlock: on each of your own lockable builds (chests, carts, gates, plant boxes) a prompt only you see. A locked build is yours alone, even to your tribe.
 - `Main.client.lua` (477 lines): Client entry point: input, and wiring the HUD, inventory screen, hover info, effects and build preview to the server.
 - `Markers.lua` (303 lines): Damage markers, like Island Tribes: every time something takes a hit a marker pops up and floats away. One colour: red crossed swords when you hit something, a red heart
-- `Minimap.lua` (693 lines): The minimap (bottom left).  Above ground it shows the islands drawn from ReplicatedStorage.MapData.Land, north up, with island and landmark names, and an arrow for you.
+- `Minimap.lua` (1098 lines): The minimap (bottom left).  Above ground it shows the islands drawn from ReplicatedStorage.MapData.Land, north up, with island and landmark names, and an arrow for you.
 - `Mobile.lua` (231 lines): Phones and tablets: a layout that keeps clear of the thumbstick and jump button, a big Pick up button (hold it to sweep up everything in reach), an Eat button for
 - `Nameplates.lua` (391 lines): Overhead nameplates: a lashed wooden plank, like a sign hammered together on the beach. The player's level sits on a carved bone token at the left end, the name is
 - `PlayerList.lua` (167 lines): Our own player list in place of Roblox's (which has an invite button we don't want). A driftwood-framed board in the top right: each islander's level badge, name and tribe, highest level first. Clicki

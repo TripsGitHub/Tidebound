@@ -95,6 +95,7 @@ local function snapshot(player: Player): { [string]: any }?
 		quests = Quests.export(player),
 		base = Building.export(player),
 		hotbar = player:GetAttribute("HotbarLayout"),
+		mapNotes = player:GetAttribute("MapNotes"),
 		settings = player:GetAttribute("Settings"),
 		cosmetics = player:GetAttribute("Cosmetics"),
 		trail = player:GetAttribute("Trail"),
@@ -160,6 +161,9 @@ function Save.load(player: Player): boolean
 		Inventory.load(player, data)
 		Progression.load(player, data)
 		Quests.load(player, data.quests)
+		if type(data.mapNotes) == "string" and #data.mapNotes < 2000 then
+			player:SetAttribute("MapNotes", data.mapNotes)
+		end
 		if type(data.hotbar) == "string" and #data.hotbar < 800 then
 			player:SetAttribute("HotbarLayout", data.hotbar)
 		end

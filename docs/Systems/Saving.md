@@ -11,3 +11,4 @@ Files: `src/server/Save.lua`, `src/server/Building.lua` (Building.export / load 
 - Studio: needs "Enable Studio Access to API Services" or nothing saves.
 
 Related: [[Building and gates]], [[Admin]]
+- `mapNotes`: your map notes, "x;z;text|..." (filtered), see [[Map]].
