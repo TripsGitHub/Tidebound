@@ -3,6 +3,7 @@
 Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` on `feature/volcano` (277+ commits since 2026-11-25).
 
 ## Published versions
+- 2026-12-01 10:51: bake 16 rebuilt with grounded NPCs; held-back lock and cryptic traders, big map with pings and notes, relic meshes and effects.
 - 2026-12-01 07:15: bake 16 (caves 2 of 33,930 path samples solid, was 204; sliver fill 1,165,395 voxels), slower healing and drowning, trader rework. No errors in a Play test.
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
