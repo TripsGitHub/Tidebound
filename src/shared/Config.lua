@@ -64,9 +64,9 @@ Config.Icons = {
 	hurtHeart = 71170189163229,
 	healHeart = 120268828857820,
 }
-Config.BaseAir = 15 -- seconds of air under water with no diving gear
+Config.BaseAir = 30 -- seconds of air under water with no diving gear (masks add more)
 Config.AirRefillRate = 6 -- air comes back this many times faster than it runs out
-Config.DrownDamagePerSecond = 10
+Config.DrownDamagePerSecond = 4 -- once air runs out: a full 100 health lasts 25s
 
 -- Progression
 -- Levels run to 100. Early levels come every minute or two, and the gaps grow

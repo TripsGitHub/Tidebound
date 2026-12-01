@@ -13,7 +13,7 @@ Files: `src/server/Survival.lua` (hunger, eating, heal pool), `src/server/Oxygen
 - Souls: see [[Combat and PvP]].
 
 ## Air
-- 15s of air under water with no gear (Config.BaseAir); refills 6x faster than it drains; drowning does 10 damage a second. A diving mask on your head adds air (Aqua Mask is the level 15 reward).
+- 30s of air under water with no gear (Config.BaseAir); refills 6x faster than it drains; once it's gone, drowning does 4 damage a second (Config.DrownDamagePerSecond), so a full 100 health lasts 25s more. Head gear adds air: Diving Mask (aqua_mask, the level 15 reward) +30s, Pearl Diving Helm +75s.
 
 ## Death and respawn
 - Respawn after 6s (Config.RespawnDelay): a sand-coloured circle closes in while the server respawns you.
