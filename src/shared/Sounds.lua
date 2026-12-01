@@ -1,0 +1,243 @@
+--!strict
+-- Every sound in the game: music, ambience and effects (played by client Audio.lua).
+--
+-- All of these come from Roblox's own licensed libraries in the Creator Store, free
+-- to use in any Roblox experience: APM Music (creator "APMOfficial"), Pro Sound
+-- Effects (creator "ProSoundEffects") and Roblox's own UI sounds (creator "Roblox").
+-- To swap one, find a sound in Studio's Toolbox > Audio, copy its id and paste it
+-- here. Several ids in a list = one is picked at random each time.
+--
+-- Volumes are 0..1 before the player's Music / Ambience / Sound effects sliders.
+
+local Sounds = {}
+
+-- Music -------------------------------------------------------------------------
+-- Calm moods play one piece, then a silence (MusicGap), then another, like a
+-- survival game. Combat, Boss and Event loop until the moment is over.
+Sounds.MusicVolume = 1
+Sounds.MusicGap = { 60, 150 } -- seconds of quiet between calm pieces
+Sounds.MusicMaxSeconds = 150 -- a calm piece fades out after this long at most
+Sounds.BossMusicRange = 170 -- studs from a living boss before its music starts
+
+type Track = { id: number, name: string, volume: number?, loop: boolean?, maxLength: number? }
+
+Sounds.Music = {
+	-- The start screen.
+	Title = {
+		{ id = 1837779548, name = "Ancient Myths", volume = 0.55, loop = true },
+	},
+	-- Daytime on the green and sandy islands.
+	Tropical = {
+		{ id = 1837879082, name = "Paradise Falls", volume = 0.4 },
+		{ id = 1837465295, name = "Marimba Paradise (no woodwind)", volume = 0.4 },
+		{ id = 9047880522, name = "Morning Spirit (Marimba Only)", volume = 0.45 },
+		{ id = 9047134387, name = "Tropical Breeze A", volume = 0.4 },
+	},
+	-- Night anywhere without its own night music.
+	Night = {
+		{ id = 73731220283940, name = "Mysterious Magic Underscore (Ambient Only)", volume = 0.45 },
+		{ id = 106152951949961, name = "Mysterious Endeavour Underscore (Ambient Only)", volume = 0.45 },
+		{ id = 9040437938, name = "Ancient Mystical Oasis A", volume = 0.4 },
+	},
+	Frost = {
+		{ id = 137903174969334, name = "Frozen Landscape C", volume = 0.45 },
+		{ id = 1844634116, name = "Frozen Planet", volume = 0.45 },
+	},
+	Ember = {
+		{ id = 1836031777, name = "Volcano", volume = 0.4 },
+		{ id = 1836855069, name = "Blue Volcano", volume = 0.4 },
+		{ id = 1843349274, name = "Volcano (alt)", volume = 0.4 },
+	},
+	Marsh = {
+		{ id = 1840347319, name = "Swamp Heat", volume = 0.4 },
+		{ id = 1847455564, name = "Swamp Fever", volume = 0.4 },
+	},
+	Cave = {
+		{ id = 1847608911, name = "Crystal Cave", volume = 0.45 },
+		{ id = 1844613568, name = "Cave Ghost", volume = 0.45 },
+	},
+	-- Fighting (you're combat-tagged).
+	Combat = {
+		{ id = 1839999913, name = "Jungle Drums (b)", volume = 0.45 },
+		{ id = 1840000617, name = "Danger in the Woods (a 60)", volume = 0.45 },
+		{ id = 1839999280, name = "Jungle Chase (b)", volume = 0.45 },
+		{ id = 1836923513, name = "Struggle for Survival", volume = 0.45 },
+	},
+	-- Near a living boss.
+	Boss = {
+		{ id = 9047427003, name = "Drums of Battle (Alternate 1)", volume = 0.5 },
+		{ id = 1837301451, name = "Epic Battle Simulator", volume = 0.5 },
+		{ id = 136589058650858, name = "Last Judgment", volume = 0.5 },
+	},
+	-- An eruption or a meteor shower.
+	Event = {
+		{ id = 1847792341, name = "Fight For Survival A", volume = 0.45 },
+		{ id = 9048537964, name = "Ultimate Survival", volume = 0.45 },
+	},
+} :: { [string]: { Track } }
+
+-- A mood with no tracks of its own borrows these.
+Sounds.MusicFallback = {
+	FrostNight = "Frost",
+	EmberNight = "Ember",
+	MarshNight = "Marsh",
+	Event = "Combat",
+	Title = "Tropical",
+} :: { [string]: string }
+
+-- Which island you're nearest decides the biome (when the ground underfoot
+-- doesn't already: snow and ice = Frost, basalt and lava = Ember, mud = Marsh).
+-- Matched against the island names on the map, case-insensitive.
+Sounds.BiomeNames = {
+	{ "Frost", "Frost" },
+	{ "Snow", "Frost" },
+	{ "Ice", "Frost" },
+	{ "Ember", "Ember" },
+	{ "Volcan", "Ember" },
+	{ "Marsh", "Marsh" },
+	{ "Slime", "Marsh" },
+	{ "Bog", "Marsh" },
+	{ "Isle", "Tropical" },
+	{ "Island", "Tropical" },
+	{ "Hills", "Tropical" },
+	{ "Shelf", "Tropical" },
+	{ "Cay", "Tropical" },
+	{ "Atoll", "Tropical" },
+	{ "Key", "Tropical" },
+}
+Sounds.BiomeRadius = 700 -- further than this from any island: open sea (Tropical)
+
+-- Ambience ----------------------------------------------------------------------
+-- Looping beds. Audio.lua fades each between 0 and its volume here.
+type Bed = { id: number, name: string, volume: number?, speed: number? }
+Sounds.Ambience = {
+	Sea = { id = 9119677305, name = "Surf Ocean Wave Impact On Zuma Beach 4", volume = 0.35 },
+	Wind = { id = 9114057128, name = "Desert Wind Whistley Light Gusts 2", volume = 0.3 },
+	Trees = { id = 9116258071, name = "Leaves Rustle Wind Blowing Through Trees 1", volume = 0.18 },
+	Birds = { id = 9114892930, name = "Jungle Birds Ambience 3", volume = 0.25 },
+	Insects = { id = 9112764573, name = "Crickets Night 3", volume = 0.3 },
+	Frogs = { id = 9112786110, name = "Frogs And Insects 2", volume = 0.3 },
+	Lava = { id = 9112823197, name = "Lava Rumble 1", volume = 0.45 },
+	Blizzard = { id = 9114057128, name = "Desert Wind Whistley Light Gusts 2 (slowed)", volume = 0.5, speed = 0.8 },
+	Cave = { id = 9113731969, name = "Cave Presence Constant Eerie Musical Hum 4", volume = 0.3 },
+	CaveDrips = { id = 9126190860, name = "Water Drips Into Filled Bowl Cave Water Drop", volume = 0.25 },
+	Underwater = { id = 9112889917, name = "Underwater Ambience 1", volume = 0.5 },
+	-- Not a bed: loops while your health is under a quarter.
+	Heartbeat = { id = 9043365727, name = "HEARTBEAT 01 96BPM", volume = 0.5 },
+} :: { [string]: Bed }
+-- Loops that aren't world beds (Audio.lua plays these itself).
+Sounds.AmbienceIsLoopOnly = { Heartbeat = true } :: { [string]: boolean }
+
+-- Structures that hum where they stand: StructureType -> an Ambience key.
+-- (No campfire crackle in the licensed libraries yet; add one here when found.)
+Sounds.StructureLoops = {} :: { [string]: string }
+
+-- Effects -----------------------------------------------------------------------
+-- ids: picked at random. pitch: random playback speed range. range: studs before
+-- it fades out. gap: shortest time between two of the same. stopAfter: cut a long
+-- clip short (with a quick fade). group: "Effects" (default) or "Music".
+type Sfx = {
+	ids: { number },
+	volume: number?,
+	pitch: { number }?,
+	range: number?,
+	near: number?,
+	gap: number?,
+	stopAfter: number?,
+	length: number?,
+	start: number?,
+	group: string?,
+}
+Sounds.Sfx = {
+	-- Gathering
+	ChopWood = { ids = { 9113225979, 9113225986, 9113225985 }, volume = 0.55, pitch = { 0.9, 1.1 }, range = 120 },
+	HitStone = { ids = { 9125869504, 9125869495, 9125869138, 9125871199 }, volume = 0.55, pitch = { 0.9, 1.1 }, range = 120 },
+	HitBush = { ids = { 9113837381 }, volume = 0.5, pitch = { 0.9, 1.15 }, range = 80, stopAfter = 0.8 },
+	HitSlime = { ids = { 9125703162, 9125702439 }, volume = 0.5, range = 80 },
+	TreeFall = { ids = { 9117898125, 9117898308 }, volume = 0.6, pitch = { 0.95, 1.05 }, range = 220, stopAfter = 4, gap = 0.5 },
+	RockBreak = { ids = { 9125869797, 9118585978 }, volume = 0.65, pitch = { 0.85, 1 }, range = 180, gap = 0.3 },
+	Pickup = { ids = { 9113837381 }, volume = 0.35, pitch = { 1.05, 1.25 }, stopAfter = 0.6, gap = 0.08 },
+
+	-- Combat
+	Swing = { ids = { 12222200, 9126229255 }, volume = 0.35, pitch = { 0.9, 1.15 }, range = 60 },
+	HitFlesh = { ids = { 9113502506, 9113518407 }, volume = 0.55, pitch = { 0.9, 1.1 }, range = 100 },
+	HitWoodStructure = { ids = { 9120888980, 9120888847 }, volume = 0.55, range = 120 },
+	BowShot = { ids = { 9113161406, 9113160887 }, volume = 0.45, range = 100 },
+	Hurt = { ids = { 9114029789 }, volume = 0.4, pitch = { 0.95, 1.1 }, gap = 0.6 },
+	Kill = { ids = { 1840271220 }, volume = 0.5, stopAfter = 3, gap = 1 },
+	Death = { ids = { 1836741188 }, volume = 0.6, gap = 2, length = 14 },
+
+	-- Crafting, building and things
+	Craft = { ids = { 9120888847, 9120801590 }, volume = 0.5, pitch = { 0.95, 1.1 } },
+	BuildWood = { ids = { 9113225986, 9120888980 }, volume = 0.6, pitch = { 0.85, 1 }, range = 120 },
+	BuildStone = { ids = { 9118634451 }, volume = 0.6, pitch = { 0.85, 1 }, range = 120 },
+	Equip = { ids = { 9113837941 }, volume = 0.3, pitch = { 1, 1.2 }, stopAfter = 0.5, gap = 0.15 },
+	Eat = { ids = { 9113138343 }, volume = 0.5, pitch = { 0.95, 1.1 }, gap = 0.3 },
+	Splash = { ids = { 9125703162, 9125702439, 9125702803 }, volume = 0.5, range = 90, gap = 0.4 },
+	ChestOpen = { ids = { 9120873380, 9120873624 }, volume = 0.5 },
+	Hit = { ids = { 9120873199 }, volume = 0.5 }, -- the crate-opening screen
+	Coins = { ids = { 127645268874265 }, volume = 0.45, gap = 0.2 },
+	Buy = { ids = { 127645268874265 }, volume = 0.45, pitch = { 0.8, 0.85 }, gap = 0.2 },
+
+	-- Stings (played over the music)
+	LevelUp = { ids = { 9116395089 }, volume = 0.6, pitch = { 1, 1 }, gap = 1 },
+	QuestComplete = { ids = { 1836473422 }, volume = 0.5, pitch = { 1, 1 }, stopAfter = 6, gap = 1 },
+
+	-- Interface
+	Click = { ids = { 15675032796 }, volume = 0.35, pitch = { 0.97, 1.03 }, gap = 0.05 },
+	PanelOpen = { ids = { 15675037413 }, volume = 0.35, pitch = { 0.97, 1.03 } },
+	Error = { ids = { 15675059323 }, volume = 0.35, pitch = { 0.6, 0.65 }, gap = 0.3 },
+
+	-- World events
+	Rumble = { ids = { 9112795463 }, volume = 0.7, stopAfter = 6, gap = 2 },
+	Eruption = { ids = { 9120769331 }, volume = 1, pitch = { 0.7, 0.8 }, near = 80, range = 2500, gap = 1 },
+	Boom = { ids = { 9120769331 }, volume = 0.9, pitch = { 0.85, 1 }, near = 60, range = 1500, gap = 0.3 },
+	SmallImpact = { ids = { 9125869797 }, volume = 0.6, pitch = { 0.7, 0.9 }, range = 300 },
+	FireballWhoosh = { ids = { 12222095 }, volume = 0.5, range = 400, gap = 0.2 },
+	MeteorWhoosh = { ids = { 9120698415, 9120697823 }, volume = 0.6, pitch = { 0.7, 0.9 }, near = 60, range = 1500, gap = 0.3 },
+
+	-- Wildlife calls (AnimalCalls below)
+	BoarGrunt = { ids = { 9117344600, 9117352464 }, volume = 0.5, range = 70, gap = 1.5 },
+	BoarSqueal = { ids = { 9117369876 }, volume = 0.5, range = 90, stopAfter = 1.5, gap = 0.8 },
+	GoatBleat = { ids = { 9113443288, 9113443291 }, volume = 0.45, range = 70, gap = 2 },
+	GoatHurt = { ids = { 9113442867 }, volume = 0.5, range = 80, gap = 0.8 },
+	WolfHowl = { ids = { 9120789309, 9120789596 }, volume = 0.45, range = 200, gap = 30, length = 11 },
+	CrabClick = { ids = { 9113957586, 9125467664 }, volume = 0.4, range = 50, gap = 2 },
+	CrawlerHiss = { ids = { 9125471823 }, volume = 0.5, range = 80, gap = 3 },
+	BeetleBuzz = { ids = { 9113977177 }, volume = 0.4, range = 60, gap = 3 },
+	BossRoar = { ids = { 9113980319, 9113980480 }, volume = 0.8, pitch = { 0.7, 0.85 }, range = 250, gap = 8 },
+} :: { [string]: Sfx }
+
+-- What a node sounds like when hit, matched on its NodeType (first match wins).
+Sounds.NodeHits = {
+	{ "Pine", "ChopWood" },
+	{ "Palm", "ChopWood" },
+	{ "Tree", "ChopWood" },
+	{ "Sunfruit", "ChopWood" },
+	{ "Bush", "HitBush" },
+	{ "Crop", "HitBush" },
+	{ "Wild", "HitBush" },
+	{ "Slime", "HitSlime" },
+	-- everything else (boulders, veins, seals, crystals): HitStone
+}
+
+-- Animal noises now and then when one is near you (AnimalType -> Sfx).
+Sounds.AnimalCalls = {
+	Boar = "BoarGrunt",
+	Goat = "GoatBleat",
+	Wolf = "WolfHowl",
+	Crab = "CrabClick",
+	CaveCrawler = "CrawlerHiss",
+	CinderBeetle = "BeetleBuzz",
+	CrawlerQueen = "BossRoar",
+	CrystalWarden = "BossRoar",
+	MagmaGolem = "BossRoar",
+} :: { [string]: string }
+
+-- An extra yelp when you hit one (AnimalType -> Sfx), on top of the hit.
+Sounds.AnimalHurt = {
+	Boar = "BoarSqueal",
+	Goat = "GoatHurt",
+} :: { [string]: string }
+
+return Sounds
