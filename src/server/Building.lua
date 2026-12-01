@@ -103,8 +103,11 @@ function builders.StoneWall(model: Model, cf: CFrame, size: Vector3)
 	local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0.3, 0.3, 0.4), CFrame = cf, Color = STONE_DARK, Material = Enum.Material.Slate })
 	for row = 0, math.floor((size.Y - 1) / 2.2) - 1 do
 		local y = -size.Y / 2 + 1.1 + row * 2.2
-		for x = -size.X / 2 + 1, size.X / 2 - 1, 2 do
-			boulder(model, rng:NextNumber(2.1, 2.6), cf * CFrame.new(x + (row % 2), y, 0), if rng:NextNumber() < 0.5 then STONE else STONE_DARK)
+		-- Every other row is staggered, but no stone ever pokes past the wall's ends
+		-- (gate pillars are only 3 studs wide).
+		local shift = if row % 2 == 1 and size.X > 4 then 1 else 0
+		for x = -size.X / 2 + 1 + shift, size.X / 2 - 1, 2 do
+			boulder(model, math.min(rng:NextNumber(2.1, 2.6), size.X - 0.4), cf * CFrame.new(math.min(x, size.X / 2 - 1.1), y, 0), if rng:NextNumber() < 0.5 then STONE else STONE_DARK)
 		end
 	end
 	return core
@@ -307,12 +310,18 @@ for name, def in Structures do
 	if def.wall then
 		builders[name] = function(model: Model, cf: CFrame, size: Vector3)
 			local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0.3, 0.3, 0.4), CFrame = cf, Color = STONE_DARK, Material = Enum.Material.Slate })
-			for row = 0, 3 do
-				for col = 0, 1 do
-					local y = -size.Y / 2 + 2.3 + row * 4.4
-					local x = -size.X / 4 + col * size.X / 2 + (if row % 2 == 0 then 0 else 0.4)
+			-- Plates sized to the piece (gate pillars and lintels are smaller than a
+			-- wall): whole rows and columns that always stay inside the wall's face.
+			local rows = math.max(1, math.floor((size.Y - 1.2) / 4.4 + 0.5))
+			local cols = math.max(1, math.floor(size.X / 6 + 0.5))
+			local rowH = (size.Y - 1.2) / rows
+			local colW = size.X / cols
+			for row = 0, rows - 1 do
+				for col = 0, cols - 1 do
+					local y = -size.Y / 2 + 0.3 + (row + 0.5) * rowH
+					local x = -size.X / 2 + (col + 0.5) * colW
 					for side = -1, 1, 2 do
-						part(model, false, { Name = "Plate", Size = Vector3.new(size.X / 2 - 0.5, 4, 0.25), CFrame = cf * CFrame.new(x, y, side * (size.Z / 2 - 0.05)), Color = if (row + col) % 2 == 0 then tier.plate else tier.plate:Lerp(tier.trim, 0.3), Material = Enum.Material.Metal })
+						part(model, false, { Name = "Plate", Size = Vector3.new(math.max(0.4, colW - 0.5), math.max(0.4, rowH - 0.4), 0.25), CFrame = cf * CFrame.new(x, y, side * (size.Z / 2 - 0.05)), Color = if (row + col) % 2 == 0 then tier.plate else tier.plate:Lerp(tier.trim, 0.3), Material = Enum.Material.Metal })
 					end
 				end
 			end
@@ -400,29 +409,27 @@ local function gateBuilder(def)
 		end
 		local lintelH = size.Y - DOOR_H
 		wallPiece(model, def.wallOf, cf * CFrame.new(0, size.Y / 2 - lintelH / 2, 0), Vector3.new(DOOR_W, lintelH, size.Z))
-		-- The door: planks (or plates) with two bands and a ring handle. Wood and stone
-		-- gates get a wooden door bound in iron; ore gates a door of the ore.
-		local plate, trim, accent, mat, glow = tierLook(def.tier)
-		-- Darker than the wall round it, so the door reads as a door.
-		local doorColour = if def.tier == "wood" or def.tier == "stone" then WOOD_DARK else plate:Lerp(Color3.new(0, 0, 0), 0.4)
-		local doorMat = if def.tier == "wood" or def.tier == "stone" then Enum.Material.WoodPlanks else mat
-		local band = if def.tier == "wood" or def.tier == "stone" then Color3.fromRGB(70, 70, 76) else trim
-		local door = Instance.new("Model")
-		door.Name = "Door"
-		local dz = math.min(size.Z * 0.5, 1)
+		-- No door (as in Island Tribes): an open doorway with a framed edge and a
+		-- shimmering field across it. The field is solid to everyone, but each client
+		-- that may use the gate (client/Gates.lua) lets its own player walk straight
+		-- through, so there's nothing to open or close.
+		local plate, trim, accent, _, glow = tierLook(def.tier)
+		local frame = if def.tier == "wood" or def.tier == "stone" then WOOD_DARK else trim
+		local frameMat = if def.tier == "wood" or def.tier == "stone" then Enum.Material.Wood else Enum.Material.Metal
 		local doorCf = cf * CFrame.new(0, -size.Y / 2 + DOOR_H / 2, 0)
-		local panel = part(door, true, { Name = "DoorPanel", Size = Vector3.new(DOOR_W - 0.2, DOOR_H - 0.1, dz), CFrame = doorCf, Color = doorColour, Material = doorMat })
-		for _, y in { -DOOR_H * 0.3, DOOR_H * 0.3 } do
-			part(door, false, { Name = "Band", Size = Vector3.new(DOOR_W - 0.1, 0.5, dz + 0.2), CFrame = doorCf * CFrame.new(0, y, 0), Color = band, Material = Enum.Material.Metal })
+		local fz = size.Z + 0.3
+		for sx = -1, 1, 2 do
+			part(model, false, { Name = "Jamb", Size = Vector3.new(0.6, DOOR_H, fz), CFrame = doorCf * CFrame.new(sx * (DOOR_W / 2 - 0.3), 0, 0), Color = frame, Material = frameMat })
 		end
-		for sz = -1, 1, 2 do
-			part(door, false, { Name = "Handle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 0.8, 0.8), CFrame = doorCf * CFrame.new(DOOR_W / 2 - 1, 0, sz * (dz / 2 + 0.12)) * CFrame.Angles(0, math.rad(90), 0), Color = if glow then accent else Color3.fromRGB(200, 170, 80), Material = if glow then Enum.Material.Neon else Enum.Material.Metal })
+		part(model, false, { Name = "Header", Size = Vector3.new(DOOR_W + 0.4, 0.7, fz + 0.1), CFrame = doorCf * CFrame.new(0, DOOR_H / 2 - 0.35, 0), Color = frame, Material = frameMat })
+		part(model, false, { Name = "Sill", Size = Vector3.new(DOOR_W, 0.25, fz), CFrame = doorCf * CFrame.new(0, -DOOR_H / 2 + 0.12, 0), Color = frame, Material = frameMat })
+		if glow then
+			part(model, false, { Name = "Glow", Size = Vector3.new(DOOR_W - 1.2, 0.2, fz + 0.15), CFrame = doorCf * CFrame.new(0, DOOR_H / 2 - 0.85, 0), Color = accent, Material = Enum.Material.Neon })
 		end
-		if def.tier ~= "wood" and def.tier ~= "stone" then
-			part(door, false, { Name = "Trim", Size = Vector3.new(0.35, DOOR_H - 0.6, dz + 0.15), CFrame = doorCf, Color = trim, Material = Enum.Material.Metal })
-		end
-		door.PrimaryPart = panel
-		door.Parent = model
+		local field = if def.tier == "wood" or def.tier == "stone" then Color3.fromRGB(255, 196, 120) else plate:Lerp(accent, 0.5)
+		local barrier = part(model, true, { Name = "GateBarrier", Size = Vector3.new(DOOR_W - 1.2, DOOR_H - 0.95, 0.3), CFrame = doorCf * CFrame.new(0, -0.35, 0), Color = field, Material = Enum.Material.ForceField, Transparency = 0.2 })
+		barrier.CastShadow = false
+		barrier.CanQuery = false
 		model:SetAttribute("DoorClosed", doorCf)
 		return core
 	end
@@ -463,69 +470,19 @@ for name, def in Structures do
 	end
 end
 
--- Opening a gate: E at the door. It swings open away from you, stays open a few
--- seconds, then shuts. Only those who may use it (Access.canUse) can open it.
+-- Gates have no door: whoever may use one (Access.canUse) just walks through it
+-- (client/Gates.lua turns the barrier off for them alone). The attachment marks the
+-- doorway, where the owner's Lock / Unlock prompt sits.
 local function setupGate(model: Model, core: BasePart)
-	local door = model:FindFirstChild("Door") :: Model?
 	local closed = model:GetAttribute("DoorClosed")
-	if not door or typeof(closed) ~= "CFrame" then
+	if typeof(closed) ~= "CFrame" then
 		return
 	end
-	local hinge = closed * CFrame.new(-DOOR_W / 2, 0, 0)
-	local offset = hinge:ToObjectSpace(door:GetPivot())
-	local angle = Instance.new("NumberValue")
-	angle.Name = "DoorAngle"
-	angle.Parent = model
-	angle.Changed:Connect(function(a)
-		door:PivotTo(hinge * CFrame.Angles(0, math.rad(a), 0) * offset)
-	end)
 	local at = Instance.new("Attachment")
 	at.Name = "DoorPrompt"
 	at.Position = core.CFrame:PointToObjectSpace(closed.Position)
 	at.Parent = core
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "GatePrompt"
-	prompt.ActionText = "Open"
-	prompt.ObjectText = model:GetAttribute("DisplayName") or "Gate"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = at
-	local open = false
-	local token = 0
-	local function setOpen(v: boolean, towards: number)
-		open = v
-		token += 1
-		prompt.ActionText = if v then "Close" else "Open"
-		for _, p in door:GetDescendants() do
-			if p:IsA("BasePart") and p.Name == "DoorPanel" then
-				p.CanCollide = not v
-			end
-		end
-		TweenService:Create(angle, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Value = if v then 100 * towards else 0 }):Play()
-		if v then
-			local mine = token
-			task.delay(6, function()
-				if open and token == mine and model.Parent then
-					setOpen(false, 1)
-				end
-			end)
-		end
-	end
-	prompt.Triggered:Connect(function(player)
-		if not Access.canUse(player, model) then
-			Remotes.Notify:FireClient(player, if model:GetAttribute("Locked") then "That gate is locked" else "That gate isn't yours", "warn")
-			return
-		end
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		-- Swing away from whoever opens it.
-		local towards = 1
-		if root then
-			towards = if closed:PointToObjectSpace(root.Position).Z > 0 then 1 else -1
-		end
-		setOpen(not open, towards)
-	end)
+	model:SetAttribute("Gate", true)
 end
 
 -- Locking: the owner's client shows a Lock / Unlock prompt on each lockable build
