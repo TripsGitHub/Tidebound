@@ -7,6 +7,7 @@ Newest first. One line per change that matters.
 - v142/143: crack fill (bake 14), boss gate prompt, base corner walls; v143 had the forcefield gate (later replaced).
 
 ## Round 6 (Dec 2026)
+- Sound pass 2: melodic surface music, event music, per-material punchy hits, instant hit and eat sounds, notice and tribe sounds, NPC voices, ore auras, loudness levelling, F7 sound board (see [[Audio]]).
 - Levels: cap 100, gentle XP curve, double XP while new (see [[Progression]]).
 - More sticks from trees (3 to 5) and bushes (1 to 2).
 - PvP: armour counts 60% in PvP, softer damage flattening, slow healing in combat, swings a quarter faster, longer reach (see [[Combat and PvP]]).

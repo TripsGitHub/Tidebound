@@ -4,6 +4,6 @@
 - Cracks: bake 15 filled 4,227 cracked columns. If any remain, get the spot with /where and fix it.
 - Round 6 features are published (v150) but untested in play.
 - Test structures and items (wood base, gates, Maw Key) went into Miles's save during testing.
-- PR #18 (sound) merged; sounds were picked unheard, some may need swapping.
+- Sounds were picked unheard; owner vets them with the F7 sound board and names ones to swap.
 
 See [[History]] for what's done.
