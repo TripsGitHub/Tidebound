@@ -175,11 +175,11 @@ local ANIMS: { [string]: { Key } } = {
 		{ t = 0.48, pose = { RootPos = V(0, -0.14, 0), RightKnee = V(-10, 0, 0), LeftKnee = V(-10, 0, 0), RightShoulder = V(0, 0, 10), LeftShoulder = V(0, 0, -10) } },
 		{ t = 0.66 },
 	},
-	-- Bag: hitch it up onto the back with a shrug.
+	-- Bag: thumbs hook the straps at the chest, then hitch it up onto the back with a shrug.
 	dress_bag = {
 		{ t = 0 },
-		{ t = 0.14, pose = { RightShoulder = V(-20, 0, 18), RightElbow = V(70, 0, 0), LeftShoulder = V(-20, 0, -18), LeftElbow = V(70, 0, 0), Waist = V(-8, 0, 0) } },
-		{ t = 0.26, pose = { RightShoulder = V(-10, 0, 12), RightElbow = V(80, 0, 0), LeftShoulder = V(-10, 0, -12), LeftElbow = V(80, 0, 0), Waist = V(6, 0, 0), RootPos = V(0, 0.12, 0) } },
+		{ t = 0.14, pose = { RightShoulder = V(28, 0, -12), RightElbow = V(118, 0, 0), LeftShoulder = V(28, 0, 12), LeftElbow = V(118, 0, 0), Waist = V(-8, 0, 0), Neck = V(-6, 0, 0) } },
+		{ t = 0.26, pose = { RightShoulder = V(18, 0, -8), RightElbow = V(132, 0, 0), LeftShoulder = V(18, 0, 8), LeftElbow = V(132, 0, 0), Waist = V(6, 0, 0), Neck = V(4, 0, 0), RootPos = V(0, 0.12, 0) } },
 		{ t = 0.5 },
 	},
 }

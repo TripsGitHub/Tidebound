@@ -78,7 +78,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 ## src/client
 - `AdminMenu.lua` (549 lines): The admin menu: everything the chat commands do, as buttons, in the game's own tan and driftwood style. Only admins see it (the server sets the "Admin" attribute; see
 - `Ambience.lua` (414 lines): The look of the world through the day, on this client only.  The server only turns the clock (Lighting.ClockTime). Here the light, sky, haze, clouds and colour grading follow it through dawn, a contra
-- `Anim.lua` (665 lines): Code-driven character animation: no uploaded animation assets needed.  Every client animates every R15 character by setting each joint's Transform every frame, just before physics runs. That works for
+- `Anim.lua` (667 lines): Code-driven character animation: no uploaded animation assets needed.  Every client animates every R15 character by setting each joint's Transform every frame, just before physics runs. That works for
 - `Audio.lua` (1304 lines): Everything you hear, on this client: the music, the sound of the world round you and the sound effects. The ids, volumes and pitches all live in shared Sounds.lua;
 - `BossBar.lua` (107 lines): The boss bar: the same look as the target bar (what you're hitting), only wider and taller, with a colour gradient picked per boss. It shows while a living boss is within range, under the target bar.
 - `BuildMode.lua` (225 lines): While you hold a buildable: a see-through preview with a green (ok) or red (too far) outline that snaps to the grid. R rotates, click places.
