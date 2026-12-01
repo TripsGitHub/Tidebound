@@ -2777,7 +2777,36 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			print("[World] reopened " .. opened .. " blocked bits of cave path")
 		end
 	end
-	-- Everything made of terrain is done by here.
+	-- Everything made of terrain is done by here. Last of all, before the bake is
+	-- saved: fill narrow cracks and clear every ladder shaft once more.
+	if not WorldBake.baked then
+		-- Fill any narrow crack left in the ground (sea floor included) first, keeping
+		-- every cave mouth, exit and shaft open; the shafts are cleared again below.
+		pcall(function()
+			local keep = {}
+			for _, e in network.entrances or {} do
+				table.insert(keep, e.pos)
+			end
+			for _, e in network.exits or {} do
+				table.insert(keep, e.pos)
+			end
+			for _, sh in network.shafts or {} do
+				table.insert(keep, sh.top)
+			end
+			local far = 0
+			for _, isl in ISLANDS do
+				far = math.max(far, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
+			end
+			stage("Smoothing the sea floor")
+			require(script.Parent.WorldSettle).fillCracks(far + 560, keep)
+		end)
+		for _, sh in network.shafts do
+			local x, z = sh.bottom.X, sh.bottom.Z
+			local h = sh.top.Y + 12 - sh.bottom.Y
+			workspace.Terrain:FillCylinder(CFrame.new(x, sh.bottom.Y + h / 2, z), h, sh.r, Enum.Material.Air)
+			workspace.Terrain:FillCylinder(CFrame.new(x, sh.top.Y + 4, z), 8, sh.r + 2.5, Enum.Material.Air)
+		end
+	end
 	if bakeOnly then
 		WorldBake.save(network)
 		return
@@ -3035,26 +3064,6 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	-- could close a ladder's hole again: clear every shaft once more, last of all, so
 	-- nothing generated later ever sits in the way of a ladder out.
 	if not WorldBake.baked then
-		-- Fill any narrow crack left in the ground (sea floor included) first, keeping
-		-- every cave mouth, exit and shaft open; the shafts are cleared again below.
-		pcall(function()
-			local keep = {}
-			for _, e in network.entrances or {} do
-				table.insert(keep, e.pos)
-			end
-			for _, e in network.exits or {} do
-				table.insert(keep, e.pos)
-			end
-			for _, sh in network.shafts or {} do
-				table.insert(keep, sh.top)
-			end
-			local far = 0
-			for _, isl in ISLANDS do
-				far = math.max(far, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
-			end
-			stage("Smoothing the sea floor")
-			require(script.Parent.WorldSettle).fillCracks(far + 560, keep)
-		end)
 		for _, sh in network.shafts do
 			local terrain = WorldBake.terrain
 			local x, z = sh.bottom.X, sh.bottom.Z
