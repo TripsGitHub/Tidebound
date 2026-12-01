@@ -47,7 +47,11 @@ end
 Config.PvpArmourScale = 0.6
 -- Healing from food while in combat: a slow trickle, so eating can't out-heal a fight.
 Config.SoulCooldown = 90 -- seconds between eating Souls
-Config.CombatHealChunk = 2 -- health per heal tick in combat (out of combat: 6)
+-- Food heals over time from a pool, one chunk every 0.5s (Survival.lua). Out of combat
+-- 1.5 a tick is 3 health a second (an empty 100 bar takes about half a minute to fill);
+-- in combat 0.5 a tick is 1 a second.
+Config.HealChunk = 1.5
+Config.CombatHealChunk = 0.5
 -- Combat (Island Tribes rules): hitting or being hit by a player tags you "in combat"
 -- for CombatTagSeconds. Leaving the game while tagged drops your held tool and armour
 -- where you stood.

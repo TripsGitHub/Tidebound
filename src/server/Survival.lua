@@ -127,11 +127,11 @@ function Survival.removePlayer(player: Player)
 	lastEat[player] = nil
 end
 
--- Food heals in quick chunks: HEAL_CHUNK health every HEAL_TICK seconds until the
+-- Food heals in slow chunks: HEAL_CHUNK health every HEAL_TICK seconds until the
 -- eaten amount is used up. There is no passive regeneration at all (Roblox's default
 -- "Health" script is replaced by an empty one below), so running away doesn't heal
 -- you: eating does.
-local HEAL_CHUNK = 6
+local HEAL_CHUNK = Config.HealChunk
 local HEAL_TICK = 0.5
 
 function Survival.start()
