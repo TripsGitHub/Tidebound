@@ -50,6 +50,7 @@ local function equipSlot(index: number)
 		Remotes.Eat:FireServer(id)
 		Tutorial.flag("ate")
 		Anim.play(player.Character, "eat")
+		require(Client.Audio).eat()
 	else
 		hold(if id == equipped then nil else id)
 	end
@@ -79,6 +80,7 @@ UI.init({
 	onEatDrop = function(target)
 		Remotes.EatDrop:FireServer(target)
 		Anim.play(player.Character, "eat")
+		require(Client.Audio).eat()
 		UI.selectDrop(nil)
 	end,
 })
@@ -96,6 +98,7 @@ InventoryScreen.init(UI.root :: ScreenGui, {
 		if Items[id] and Items[id].kind ~= "raft" then
 			Tutorial.flag("ate")
 			Anim.play(player.Character, "eat")
+			require(Client.Audio).eat()
 		end
 	end,
 	onDrop = function(id)
@@ -151,6 +154,7 @@ local function trySwing()
 		local hit = Pointer.cast(exclude, 400)
 		local ray = Pointer.ray()
 		Remotes.Hit:FireServer(target, if hit then hit.Position else ray.Origin + ray.Direction * 400)
+		require(Client.Audio).play("BowShot")
 		if target then
 			UI.targetHit(target)
 		end
@@ -166,6 +170,7 @@ local function trySwing()
 	end
 	if target then
 		Remotes.Hit:FireServer(target)
+		require(Client.Audio).hitLocal(target)
 		UI.targetHit(target)
 	elseif player.Character then
 		-- Swinging at nothing still swings.
@@ -187,6 +192,7 @@ local function primaryAction()
 		Remotes.Eat:FireServer(equipped)
 		Tutorial.flag("ate")
 		Anim.play(player.Character, "eat")
+		require(Client.Audio).eat()
 	elseif item.kind == "placeable" then
 		BuildMode.tryPlace()
 		Tutorial.flag("placed")
@@ -221,6 +227,7 @@ local function tryEatDrop()
 		if Items[itemId] and Items[itemId].kind == "food" then
 			Remotes.EatDrop:FireServer(info.target)
 			Anim.play(player.Character, "eat")
+			require(Client.Audio).eat()
 		end
 	end
 end

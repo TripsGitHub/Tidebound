@@ -716,6 +716,7 @@ local function dismiss(holder: Frame)
 end
 
 function UI.notify(text: string, style: string?, iconItem: string?)
+	require(script.Parent.Audio).notify(text, style)
 	-- A small tan pill: a darker inner box with bold white words, and the item it's
 	-- about (or what you're holding) as an icon on the right. The same message again
 	-- just keeps the one already showing up for longer, with a little bump.
