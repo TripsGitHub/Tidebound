@@ -677,12 +677,22 @@ end
 -- Is anything in the way of a piece? Other builds anywhere in its box; trees, rocks
 -- and bushes only where they meet the ground (a trunk or a boulder), so a tree's
 -- canopy hanging over the base never stops a wall going up under it.
-local function blocked(cf: CFrame, size: Vector3, structuresOnly: boolean?): boolean
+-- Base dressing (corner torches, posts) never blocks a build.
+local DRESSING = { CornerTorch = true, CornerTorchHead = true, Post = true }
+local function blocked(cf: CFrame, size: Vector3, structuresOnly: boolean?, wallLike: boolean?): boolean
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = { workspace.Structures }
-	if #workspace:GetPartBoundsInBox(cf, size - Vector3.new(0.3, 0.3, 0.3), overlap) > 0 then
-		return true
+	-- Walls and gates meet at the corners of a base: two walls at right angles
+	-- overlap by their thickness there, so the ends of a wall don't count.
+	local box = size - Vector3.new(0.3, 0.3, 0.3)
+	if wallLike then
+		box = Vector3.new(math.max(1, size.X - size.Z * 2 - 0.3), box.Y, box.Z)
+	end
+	for _, p in workspace:GetPartBoundsInBox(cf, box, overlap) do
+		if not DRESSING[p.Name] then
+			return true
+		end
 	end
 	if structuresOnly then
 		return false
@@ -732,8 +742,10 @@ local function dressBase(model: Model, params: RaycastParams)
 	end
 	for _, c in { Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1) } do
 		local at = core.CFrame * CFrame.new(c.X * (half.X - 0.8), half.Y + 2.2, c.Y * (half.Z - 0.8))
-		part(model, false, { Name = "CornerTorch", Size = Vector3.new(0.6, 4.4, 0.6), CFrame = at, Color = WOOD_DARK, Material = Enum.Material.Wood })
+		local stick = part(model, false, { Name = "CornerTorch", Size = Vector3.new(0.6, 4.4, 0.6), CFrame = at, Color = WOOD_DARK, Material = Enum.Material.Wood })
+		stick.CanQuery = false
 		local head = part(model, false, { Name = "CornerTorchHead", Size = Vector3.new(0.95, 1, 0.95), CFrame = at * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(120, 86, 52), Material = Enum.Material.Fabric })
+		head.CanQuery = false
 		local fire = Instance.new("Fire")
 		fire.Size, fire.Heat = 3, 6
 		fire.Parent = head
@@ -880,7 +892,7 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		groundY = highestGround(flat, size, pos.Y + 30, params) or groundY
 	end
 	local cf = CFrame.new(snapped.X, groundY + size.Y / 2, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
-	if blocked(cf, size, isBase) then
+	if blocked(cf, size, isBase, def.wall == true or def.gate == true) then
 		Remotes.Notify:FireClient(player, if isBase then "Too close to someone else's build" else "Something is in the way", "warn")
 		return
 	end
@@ -989,7 +1001,7 @@ function rebuildOn(player: Player, base: Model)
 			local cf = frame * CFrame.new(e.x, e.y, e.z) * CFrame.Angles(0, math.rad(tonumber(e.r) or 0), 0)
 			if not onBase(frame, plate, cf.Position) then
 				table.insert(leftover, e) -- needs a bigger plate; kept for next time
-			elseif count < Config.MaxStructures and not blocked(cf, size) then
+			elseif count < Config.MaxStructures and not blocked(cf, size, false, Structures[item.structure].wall == true or Structures[item.structure].gate == true) then
 				local m = construct(player.UserId, player, e.i, cf, 1, if (tonumber(e.hp) or 0) > 0 then e.hp else nil, e.c)
 				if e.l == true and m:GetAttribute("Lockable") then
 					m:SetAttribute("Locked", true)
