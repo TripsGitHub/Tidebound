@@ -12,6 +12,7 @@ local Config = require(Shared.Config)
 local Items = require(Shared.Items)
 local QuestList = require(Shared.Quests)
 local Recipes = require(Shared.Recipes)
+local Release = require(Shared.Release)
 local ShopList = require(Shared.Shop)
 local StoreList = require(Shared.Store)
 local Remotes = require(Shared.Remotes)
@@ -1261,7 +1262,7 @@ local function traderRebuilder(kind: string)
 		label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 36), Text = TRADERS[kind].line, TextWrapped = true, TextScaled = false, TextSize = 15 })
 		local i = 0
 		for _, rc in Recipes do
-			if (rc.trader == kind or (kind == "merchant" and rc.trader == true)) and Items[rc.id] then
+			if (rc.trader == kind or (kind == "merchant" and rc.trader == true)) and Items[rc.id] and Release.item(rc.id) then
 				i += 1
 				recipeRow(list, i, rc)
 			end

@@ -15,6 +15,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Quests.lua` (55 lines): Quests.  The Tribe Path (Quests.PATH) is the route every new player follows: one step at a time, shown in the top-left. Each step pays XP and a few Shells the moment
 - `Reach.lua` (77 lines): Melee reach, shared by the client (what you can hit) and the server (what it lets you hit), so both agree. Distances are to the nearest solid bit of the target (a
 - `Recipes.lua` (210 lines): Crafting recipes. tab: which crafting tab it shows in. level: level needed.
+- `Release.lua` (49 lines): What isn't out yet. The traders and gear here are in the game but held back: their items can't be found, rolled, made or traded, and their traders only say a cryptic
 - `Remotes.lua` (78 lines): The messages the client and server send each other.
 - `Shop.lua` (10 lines): What the trader sells for Shells. (Rotating stock comes in a later milestone.)
 - `Sounds.lua` (343 lines): Every sound in the game: music, ambience and effects (played by client Audio.lua).  All of these come from Roblox's own licensed libraries in the Creator Store, free
@@ -63,13 +64,13 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Shop.lua` (35 lines): The trader: spend Shells on supplies.
 - `Smelting.lua` (209 lines): Smelting at campfires, the survival-tribe way: drop raw ore (or raw meat) into a lit fire and it comes back out as bars (or cooked meat) one at a time. Drop logs,
 - `Store.lua` (118 lines): The Shop: crates and cosmetics for Shells, world events for Robux (shared Store.lua). player attributes: Cosmetics ("id,id"), Trail (cosmetic id), Nameplate (style).
-- `Survival.lua` (254 lines): Hunger. It drains over time, food refills it, and an empty bar hurts.
-- `Traders.lua` (52 lines): The special traders. You bring every material; they do the work. They never move: each stands in a secret room (WorldBuilder puts them there), so they're worth finding once and easy to come back to.
+- `Survival.lua` (260 lines): Hunger. It drains over time, food refills it, and an empty bar hurts.
+- `Traders.lua` (56 lines): The special traders. You bring every material; they do the work. They never move: each stands in a secret room (WorldBuilder puts them there), so they're worth finding once and easy to come back to.
 - `Tribes.lua` (253 lines): Tribes, the Island Tribes way: start one with a name and a colour, invite players (they accept or decline), ask to join one, leave, and the chief can kick or hand
 - `Vehicles.lua` (170 lines): Driveable rafts and carts. The server rigs a vehicle (welds it to one root part, adds a seat and the movers) and hands physics to whoever sits in the seat; that
-- `Wanderers.lua` (613 lines): Every trader NPC who deals in Shells or goods: the wandering traders who move about, and the traders who stay put (the spawn Supply Trader, the Dock and Hill Traders at
+- `Wanderers.lua` (618 lines): Every trader NPC who deals in Shells or goods: the wandering traders who move about, and the traders who stay put (the spawn Supply Trader, the Dock and Hill Traders at
 - `WorldBake.lua` (235 lines): WorldBake: the map is baked once and saved in the place, so a server never has to raise the islands or carve the caves again. Everything made of terrain (islands, sea
-- `WorldBuilder.lua` (3271 lines): Builds the world when the server starts: a ring of five outer islands (one biome each, Clover Island as the spawn) around a late-game middle island, in Smooth Terrain, plus trees, rocks,
+- `WorldBuilder.lua` (3353 lines): Builds the world when the server starts: a ring of five outer islands (one biome each, Clover Island as the spawn) around a late-game middle island, in Smooth Terrain, plus trees, rocks,
 - `WorldSettle.lua` (581 lines): The last pass over the built world: everything is checked against the ground it ends up on. The terrain keeps changing while the world is built (caves, shafts, the sea floor and the grottos all carve 
 
 ## src/client
@@ -105,7 +106,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Sea.lua` (55 lines): Sea life that moves: the fish schools the server lays on the sea floor (SeaFloor.school) circle and bob here, only near the camera.
 - `Settings.lua` (230 lines): Your settings: sound, camera, visuals and the combat read-outs. Kept with your save (the server stores the JSON in the "Settings" attribute), applied here on the client.
 - `Tutorial.lua` (152 lines): The Tribe Path panel in the top-left: the one quest a player should do next (see Quests.PATH), its progress and what it pays. Steps are tracked and paid on the server; this only shows them. When a ste
-- `UI.lua` (2068 lines): The HUD: XP bar and compass (top), target bar (what you're hitting and its HP), menu buttons, hotbar, Health/Bag/Hunger, pickup prompt, notices, pickup feed, "+XP" popups, build bar, and the Quest Boa
+- `UI.lua` (2069 lines): The HUD: XP bar and compass (top), target bar (what you're hitting and its HP), menu buttons, hotbar, Health/Bag/Hunger, pickup prompt, notices, pickup feed, "+XP" popups, build bar, and the Quest Boa
 - `UIKit.lua` (389 lines): Shared look for all UI, taken from how Island Tribes-style survival games read in play: flat tan panels that let the world show through a little, a thin cream rim,
 - `Vehicles.lua` (148 lines): Drives the raft or cart you're sitting in. The server gives the driver's client physics ownership (server/Vehicles.lua), so we steer the movers right here every
 - `Wildlife.lua` (221 lines): Little bits of life around you, client-side only so they cost the server nothing: seagulls wheeling over the coast, fish leaping out of the sea, and butterflies

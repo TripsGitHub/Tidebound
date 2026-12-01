@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Recipes = require(Shared.Recipes)
+local Release = require(Shared.Release)
 
 local Traders = {}
 
@@ -37,6 +38,9 @@ function Traders.canCraft(player: Player, recipeId: string): (boolean, string?)
 	local kind = traderOf[recipeId]
 	if not kind then
 		return true, nil
+	end
+	if not Release.item(recipeId) then
+		return false, "Not yet"
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	for _, at in stations[kind] or {} do

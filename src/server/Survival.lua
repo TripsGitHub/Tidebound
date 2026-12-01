@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Release = require(Shared.Release)
 local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 local Drops = require(script.Parent.Drops)
@@ -78,15 +79,20 @@ local function openCrate(player: Player, crateId: string)
 	end
 	lastEat[player] = now
 	local total = 0
+	-- Held-back items (Release.lua) never come out of a crate.
+	local loot = {}
 	for _, e in crate.loot do
-		total += e[4]
+		if Release.item(e[1]) then
+			table.insert(loot, e)
+			total += e[4]
+		end
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local got: { [string]: number } = {}
 	local order = {}
 	for _ = 1, math.random(crate.rolls[1], crate.rolls[2]) do
 		local roll = math.random() * total
-		for _, e in crate.loot do
+		for _, e in loot do
 			roll -= e[4]
 			if roll <= 0 then
 				if not got[e[1]] then

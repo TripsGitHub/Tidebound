@@ -1914,7 +1914,26 @@ local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shir
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
-	model:PivotTo(cf * CFrame.new(0, 3, 0))
+	-- Stand on whatever is really underfoot: the spot we were given can sit a few
+	-- studs under settled sand or a raised floor, which left NPCs sunk to the knees.
+	-- Look from a little above (then lower, under a low ceiling) down to 6 below.
+	local feet = cf
+	do
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { model }
+		params.IgnoreWater = true
+		params.RespectCanCollide = true
+		for _, up in { 5, 2.5 } do
+			local from = cf.Position + Vector3.new(0, up, 0)
+			local hit = workspace:Raycast(from, Vector3.new(0, -(up + 6), 0), params)
+			if hit and hit.Position.Y < from.Y - 0.2 then
+				feet = cf + Vector3.new(0, hit.Position.Y - cf.Position.Y, 0)
+				break
+			end
+		end
+	end
+	model:PivotTo(feet * CFrame.new(0, 3, 0))
 	model.Parent = workspace
 	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
 	local anim = Instance.new("Animation")
@@ -1954,11 +1973,69 @@ end
 -- Traders who stay put (Wanderers.lua): sets the NPC up with its stock and a Trade
 -- prompt that opens the trader panel.
 -- (Skipped while baking in Studio: the bake only keeps terrain.)
+-- A held-back trader (Release.lua) only talks: a Talk prompt, a speech bubble over
+-- their head for a few seconds, and the line in your notices.
+local function crypticTalk(npc: Model, name: string, line: string)
+	local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local head = npc:FindFirstChild("Head") :: BasePart?
+	if not root then
+		return
+	end
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = "Talk"
+	p.ObjectText = name
+	p.MaxActivationDistance = 10
+	p.RequiresLineOfSight = false
+	p.Parent = root
+	local busyUntil = 0
+	p.Triggered:Connect(function(player)
+		Remotes.Notify:FireClient(player, name .. ": " .. line, "info")
+		if not head or os.clock() < busyUntil then
+			return
+		end
+		busyUntil = os.clock() + 6
+		local bubble = Instance.new("BillboardGui")
+		bubble.Name = "Speech"
+		bubble.Size = UDim2.fromOffset(260, 70)
+		bubble.StudsOffset = Vector3.new(0, 3.4, 0)
+		bubble.MaxDistance = 60
+		bubble.AlwaysOnTop = false
+		bubble.Parent = head
+		local box = Instance.new("TextLabel")
+		box.AnchorPoint = Vector2.new(0.5, 1)
+		box.Position = UDim2.fromScale(0.5, 1)
+		box.Size = UDim2.fromScale(1, 1)
+		box.AutomaticSize = Enum.AutomaticSize.None
+		box.BackgroundColor3 = Color3.fromRGB(24, 20, 30)
+		box.BackgroundTransparency = 0.2
+		box.TextColor3 = Color3.fromRGB(230, 220, 255)
+		box.TextWrapped = true
+		box.TextSize = 15
+		box.Font = Enum.Font.GothamMedium
+		box.Text = line
+		box.Parent = bubble
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = box
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+		pad.Parent = box
+		task.delay(5.5, function()
+			bubble:Destroy()
+		end)
+	end)
+end
+
 -- Name and level over their heads (their stock is in Wanderers.lua).
 local FIXED_TRADER = { supply = { "Supply Trader", 20 }, dock = { "Dock Trader", 35 }, hill = { "Hill Trader", 45 } }
 local function merchant(npc: Model?, kindId: string, place: string)
 	local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not npc or not root or not RunService:IsRunning() then
+		return
+	end
+	local Release = require(ReplicatedStorage.Shared.Release)
+	if not Release.trader(kindId) then
+		crypticTalk(npc, npc.Name, Release.CRYPTIC[kindId])
 		return
 	end
 	local name = require(script.Parent.Wanderers).addFixed(npc, kindId, place)
@@ -2987,7 +3064,12 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			end
 			local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				prompt(root, "Trade", title, kind)
+				local Release = require(ReplicatedStorage.Shared.Release)
+				if Release.trader(kind) then
+					prompt(root, "Trade", title, kind)
+				else
+					crypticTalk(npc :: Model, title, Release.CRYPTIC[kind])
+				end
 				Traders.addStation(kind, root)
 			end
 		end

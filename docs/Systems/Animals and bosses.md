@@ -29,3 +29,6 @@ Every attack is telegraphed by a dark red circle on the floor. Under half health
 - Maw Key: 3 Key Fragments + 4 Gold Bars (before the 0.85 multiplier), real level 24. Key Fragments drop from Cave Slimes, Cave Crawlers and bosses.
 
 Related: [[World and terrain]], [[Combat and PvP]]
+
+## NPC placement
+- Every NPC (WorldBuilder `npcAvatar`) is stood on whatever is really underfoot: a downward ray from 5 studs above the given spot (then 2.5, under a low ceiling) to 6 below, ignoring water, non-colliding parts and the NPC itself. This fixed NPCs sunk into settled sand or raised floors.

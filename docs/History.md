@@ -8,6 +8,8 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-01
+- Held back for later (Release.lua): Aqua gear and its three materials, the Blacksmith's and Reaper's gear, and the deep grotto traders. Their traders only say a cryptic line in a speech bubble. As Miles asked.
+- NPCs stand on the real ground (they were sunk into sand or raised floors).
 - Traders restock on one shared 3 minute clock with limited stock per player, rare and night or day stock with banners, and item-for-item swaps. The spawn, dock and hill traders and the three grotto strangers (now Lv 60, 85, 100) are real traders. See [[Traders and shop]].
 - Caves stay open: cave paths are reopened after the crack fill (it was sealing 204 of 33,930 path samples), and ravines are kept out of the crack fill. A sliver fill closes thin gaps under sea-floor overhangs. Bake 16, rebaked and published.
 - Drowning slower: 30s of air (was 15), 4 damage a second after (was 10).

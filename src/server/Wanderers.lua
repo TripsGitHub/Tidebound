@@ -42,6 +42,7 @@ local Lighting = game:GetService("Lighting")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Items)
 local Config = require(Shared.Config)
+local Release = require(Shared.Release)
 local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 local Progression = require(script.Parent.Progression)
@@ -273,6 +274,10 @@ local function roll(pool: { Offer }?, all: boolean): { Offer }
 	local base, rare = {}, {}
 	for _, of in pool or {} do
 		if not Items[of.item] or (of.give and not Items[of.give]) then
+			continue
+		end
+		-- Held-back items (Release.lua) aren't bought, sold or swapped yet.
+		if not Release.item(of.item) or (of.give and not Release.item(of.give)) then
 			continue
 		end
 		if of.when and (of.when == "night") ~= night then
