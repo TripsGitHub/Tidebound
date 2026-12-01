@@ -409,11 +409,10 @@ local function gateBuilder(def)
 		end
 		local lintelH = size.Y - DOOR_H
 		wallPiece(model, def.wallOf, cf * CFrame.new(0, size.Y / 2 - lintelH / 2, 0), Vector3.new(DOOR_W, lintelH, size.Z))
-		-- No door (as in Island Tribes): an open doorway with a framed edge and a
-		-- shimmering field across it. The field is solid to everyone, but each client
-		-- that may use the gate (client/Gates.lua) lets its own player walk straight
-		-- through, so there's nothing to open or close.
-		local plate, trim, accent, _, glow = tierLook(def.tier)
+		-- No separate door model: the doorway is filled with the gate's own wall,
+		-- framed so it reads as a gate. Opening it (E, see setupGate) makes the fill
+		-- vanish at once and closing brings it straight back, no animation.
+		local _, trim = tierLook(def.tier)
 		local frame = if def.tier == "wood" or def.tier == "stone" then WOOD_DARK else trim
 		local frameMat = if def.tier == "wood" or def.tier == "stone" then Enum.Material.Wood else Enum.Material.Metal
 		local doorCf = cf * CFrame.new(0, -size.Y / 2 + DOOR_H / 2, 0)
@@ -422,14 +421,15 @@ local function gateBuilder(def)
 			part(model, false, { Name = "Jamb", Size = Vector3.new(0.6, DOOR_H, fz), CFrame = doorCf * CFrame.new(sx * (DOOR_W / 2 - 0.3), 0, 0), Color = frame, Material = frameMat })
 		end
 		part(model, false, { Name = "Header", Size = Vector3.new(DOOR_W + 0.4, 0.7, fz + 0.1), CFrame = doorCf * CFrame.new(0, DOOR_H / 2 - 0.35, 0), Color = frame, Material = frameMat })
-		part(model, false, { Name = "Sill", Size = Vector3.new(DOOR_W, 0.25, fz), CFrame = doorCf * CFrame.new(0, -DOOR_H / 2 + 0.12, 0), Color = frame, Material = frameMat })
-		if glow then
-			part(model, false, { Name = "Glow", Size = Vector3.new(DOOR_W - 1.2, 0.2, fz + 0.15), CFrame = doorCf * CFrame.new(0, DOOR_H / 2 - 0.85, 0), Color = accent, Material = Enum.Material.Neon })
+		local fill = Instance.new("Model")
+		fill.Name = "GateFill"
+		local temp = Instance.new("Model")
+		wallPiece(temp, def.wallOf, doorCf * CFrame.new(0, -0.35, 0), Vector3.new(DOOR_W - 1.2, DOOR_H - 0.7, size.Z - 0.2))
+		for _, p in temp:GetChildren() do
+			p.Parent = fill
 		end
-		local field = if def.tier == "wood" or def.tier == "stone" then Color3.fromRGB(255, 196, 120) else plate:Lerp(accent, 0.5)
-		local barrier = part(model, true, { Name = "GateBarrier", Size = Vector3.new(DOOR_W - 1.2, DOOR_H - 0.95, 0.3), CFrame = doorCf * CFrame.new(0, -0.35, 0), Color = field, Material = Enum.Material.ForceField, Transparency = 0.2 })
-		barrier.CastShadow = false
-		barrier.CanQuery = false
+		temp:Destroy()
+		fill.Parent = model
 		model:SetAttribute("DoorClosed", doorCf)
 		return core
 	end
@@ -470,19 +470,65 @@ for name, def in Structures do
 	end
 end
 
--- Gates have no door: whoever may use one (Access.canUse) just walks through it
--- (client/Gates.lua turns the barrier off for them alone). The attachment marks the
--- doorway, where the owner's Lock / Unlock prompt sits.
+-- Opening a gate: E at the doorway. The fill vanishes at once (no animation) and
+-- comes straight back on the next E, or by itself after a while so a gate is never
+-- left open by mistake. Only those who may use it (Access.canUse) can.
+local GATE_AUTO_CLOSE = 12
 local function setupGate(model: Model, core: BasePart)
+	local fill = model:FindFirstChild("GateFill") :: Model?
 	local closed = model:GetAttribute("DoorClosed")
-	if typeof(closed) ~= "CFrame" then
+	if not fill or typeof(closed) ~= "CFrame" then
 		return
+	end
+	local parts: { [BasePart]: { t: number, c: boolean } } = {}
+	for _, p in fill:GetDescendants() do
+		if p:IsA("BasePart") then
+			parts[p] = { t = p.Transparency, c = p.CanCollide }
+		end
 	end
 	local at = Instance.new("Attachment")
 	at.Name = "DoorPrompt"
 	at.Position = core.CFrame:PointToObjectSpace(closed.Position)
 	at.Parent = core
-	model:SetAttribute("Gate", true)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "GatePrompt"
+	prompt.ActionText = "Open"
+	prompt.ObjectText = model:GetAttribute("DisplayName") or "Gate"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = at
+	local open = false
+	local token = 0
+	local function setOpen(v: boolean)
+		open = v
+		token += 1
+		model:SetAttribute("Open", v)
+		prompt.ActionText = if v then "Close" else "Open"
+		for p, was in parts do
+			if p.Parent then
+				p.Transparency = if v then 1 else was.t
+				p.CanCollide = if v then false else was.c
+				p.CanQuery = not v
+			end
+		end
+		if v then
+			local mine = token
+			task.delay(GATE_AUTO_CLOSE, function()
+				if open and token == mine and model.Parent then
+					setOpen(false)
+				end
+			end)
+		end
+	end
+	prompt.Triggered:Connect(function(player)
+		if not Access.canUse(player, model) then
+			Remotes.Notify:FireClient(player, if model:GetAttribute("Locked") then "That gate is locked" else "That gate isn't yours", "warn")
+			return
+		end
+		setOpen(not open)
+	end)
 end
 
 -- Locking: the owner's client shows a Lock / Unlock prompt on each lockable build

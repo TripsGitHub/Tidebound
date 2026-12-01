@@ -325,12 +325,12 @@ for _, tier in Tiers.list do
 		local wall, chest = tier.id .. "_wall", tier.id .. "_chest"
 		Items[wall] = { name = tier.name .. " Wall", kind = "placeable", order = 35 + tier.rank * 0.01, structure = (tier.name:gsub("%s", "")) .. "Wall", tier = tier.id, description = "A wall of " .. tier.name .. ". Much harder to break than stone." }
 		Items[chest] = { name = tier.name .. " Chest", kind = "placeable", order = 36 + tier.rank * 0.01, structure = (tier.name:gsub("%s", "")) .. "Chest", tier = tier.id, description = "A " .. tier.name .. "-bound chest: holds more and takes a beating." }
-		Items[tier.id .. "_gate"] = { name = tier.name .. " Gate", kind = "placeable", order = 35.5 + tier.rank * 0.01, structure = (tier.name:gsub("%s", "")) .. "Gate", tier = tier.id, description = "A " .. tier.name .. " wall with an open doorway. Only you (and your tribe, unless you lock it) can walk through it." }
+		Items[tier.id .. "_gate"] = { name = tier.name .. " Gate", kind = "placeable", order = 35.5 + tier.rank * 0.01, structure = (tier.name:gsub("%s", "")) .. "Gate", tier = tier.id, description = "A " .. tier.name .. " wall with a doorway. Press E to open or close it at once. Only you (and your tribe, unless you lock it) can." }
 		table.insert(Items.ORE_BUILD, tier.id)
 	end
 end
-Items.stone_gate = { name = "Stone Gate", kind = "placeable", order = 35.5, structure = "StoneGate", tier = "stone", description = "A stone wall with an open doorway. Only you (and your tribe, unless you lock it) can walk through it." }
-Items.wood_gate.description = "A wooden wall with an open doorway. Only you (and your tribe, unless you lock it) can walk through it."
+Items.stone_gate = { name = "Stone Gate", kind = "placeable", order = 35.5, structure = "StoneGate", tier = "stone", description = "A stone wall with a doorway. Press E to open or close it at once. Only you (and your tribe, unless you lock it) can." }
+Items.wood_gate.description = "A wooden wall with a doorway. Press E to open or close it at once. Only you (and your tribe, unless you lock it) can."
 -- Floor tiles and roofs for every building tier.
 Items.BUILD_TIERS = {}
 for _, tier in Tiers.list do
