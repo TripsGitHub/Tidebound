@@ -1,28 +1,37 @@
 # History
 
-Newest first. One line per change that matters.
+Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` on `feature/volcano` (277+ commits since 2026-11-25).
 
 ## Published versions
-- v150: round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
-- v142/143: crack fill (bake 14), boss gate prompt, base corner walls; v143 had the forcefield gate (later replaced).
+- v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
+- v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
-## Round 6 (Dec 2026)
-- Levels: cap 100, gentle XP curve, double XP while new (see [[Progression]]).
-- More sticks from trees (3 to 5) and bushes (1 to 2).
-- PvP: armour counts 60% in PvP, softer damage flattening, slow healing in combat, swings a quarter faster, longer reach (see [[Combat and PvP]]).
+## 2026-12-01
+- Obsidian vault in `docs/`, linked into Miles's vault; every note rebuilt from the code with exact numbers.
+- CLAUDE.md rule 7: Codex for coding jobs, keep the vault current.
+- Codex plugin set up; Codex fixed: gate fill restores its own CanQuery, only tools count as brought out, totems restore only for a chief with no other totem, hotbar unlock steps capped at MaxLevel.
+- Totem keeps its tribe tag when rebuilt from a save or base move.
+- Rebaked (bake 15) and published v150.
+
+## 2026-11-30 (round 6 and gates)
+- Levels: cap 100, `floor(10 + 4L + 0.06L^2)`, 2x XP below 10 easing to 1x by 30; rare/epic/mythic crates from 20/50/80.
+- More sticks: trees drop 3 to 5, bushes 1 to 2.
+- PvP: pvpDamage `min(d, 10 + 0.6d)`, armour counts 60% in PvP, combat heal 2 per tick, every tool a quarter faster, HitRange 12, PvpRange 11, ContactRange 5.5.
 - Combat: switch freely in combat, lose everything brought out on death; worn armour locked.
-- Hovered drop beats nearest pickup; hotbar no longer flickers; smaller drops; no drop dragging on phones.
-- Soul cooldown (90s) with a hotbar fill.
-- Tribe totems paying rising Shells (see [[Tribes and totems]]).
-- Crack fill reaches deeper slots (bake 15).
-- Token rules (CLAUDE.md, CODEMAP), Codex hooked up, this vault.
-- Codex fixes: gate parts restore CanQuery, only tools count as brought out, totems restore only for a chief, hotbar unlock cap.
+- Hover pickup beats nearest; hotbar ghost stops flicker; DropScale 1.3; no drop dragging on phones.
+- Soul cooldown 90s with hotbar fill.
+- Tribe Totem added.
+- Crack fill: deeper slots (4 to 90 studs), bake 15.
+- CLAUDE.md and CODEMAP for token savings.
+- Sound pass merged (PR #18): Audio.lua, Sounds.lua.
+- Gates: no door model; doorway filled with the gate's own wall; E toggles instantly; stays open until E again.
+- Click hits no longer turn the player (snap fix).
+- Boss gates: one prompt on the lock, free from the lair side. Base corner walls and torches no longer block each other.
+- Crack fill writes voxels directly; runs before the bake is saved (bakes 12 to 14).
 
-## Before round 6
-- Gates: no door model; the doorway is filled with the gate's own wall and E toggles it instantly; stays open until E again.
-- Click hits no longer turn the player to face the target (snap fix).
-- Boss gates: one prompt on the lock; free from the lair side.
-- Base walls: corner walls and torches don't block each other.
-- Sound pass (PR #18): Audio.lua and Sounds.lua, music per area, combat drums, ambience, effects, Music slider.
-- Round 5: click and contact hits, slower early game, themed traders, death circle, hunger.
-- Earlier: volcano and eruption, tribes, shop, settings, mobile HUD, soul drops, kill feed, loading and start screens, combat log drops.
+## 2026-11-25 to 2026-11-29 (earlier rounds)
+- Round 5: click and contact hits, slower early game, themed traders that stay longer, death circle, damage punch, hunger warning.
+- Guide: craft spotlight with hints for missing materials.
+- Volcano on Ember Isle with eruption plume; obsidian spires.
+- Tribes (T), Shop (B), Settings, mobile HUD, soul drops, kill feed, loading and start screens, combat-log drops, admin menu and /wipe.
+- Banana plants, ponds, decor settling, animal rigs, culling for frame rate.

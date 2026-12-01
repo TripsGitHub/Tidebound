@@ -1,30 +1,33 @@
 # Workflow
 
 ## Repo
-- GitHub `TripsGitHub/Tidebound`, branch `feature/volcano`, PR #17 open (don't merge unless asked).
-- Several sessions push: always `git pull --rebase` before pushing.
-- Commit, push, then pull on the PC so Rojo syncs to Studio.
+- GitHub `TripsGitHub/Tidebound`, branch `feature/volcano`, PR #17 open (don't merge unless asked). PR #18 (sound) is merged into it.
+- Several sessions push to the same branch: `git pull --rebase origin feature/volcano` before every push.
+- Commit, push, then pull on the PC so Rojo syncs the change into Studio.
 
 ## PC
-- Folder `C:\Users\Miles\Desktop\Tidebound`.
-- Never touch the untracked `aftman.toml` or `assets/models/Models.rbxm`. Never `git clean`.
-- `rojo serve` runs hidden (aftman rojo 7.7). Leave it alone. If Studio restarts, click Connect on the Rojo popup.
-- Opening "Roblox Studio" by name can launch the installer (updates Studio and closes the open window). Prefer switching to the already-open Studio window.
+- Repo folder `C:\Users\Miles\Desktop\Tidebound`. Never touch the untracked `aftman.toml` or `assets/models/Models.rbxm`; never `git clean`.
+- `rojo serve` (Rojo 7.7.1 via aftman) runs hidden on port 34872. Leave it running. After Studio restarts, click Connect on the Rojo popup.
+- Opening Studio by app name can start the Roblox Studio installer, which updates Studio and closes the open window. Switch to the open Studio window instead.
+- Obsidian vault: `C:\Users\Miles\Desktop\vault\tidebound\tidebound`. Its `Tidebound` folder is a junction to the repo's `docs` folder, so these notes are the same files git tracks.
 
 ## Studio
-- Command bar: bottom of the window. Dangerous Command popup: click Continue.
-- Rebake (edit mode, about 3 minutes, needed whenever WorldBake.VERSION changes):
+- Command bar at the bottom. A "Dangerous Command Detected" popup appears for these commands: click Continue.
+- Rebake the map (edit mode, about 172 seconds). Needed whenever `WorldBake.VERSION` changes:
   `local s = game.ServerScriptService.Server:Clone() s.Parent = game.ServerStorage require(s.WorldBake).bakeInStudio() s:Destroy()`
+  Output ends with "[WorldBake] baked version N".
 - Crack audit: same clone, then `require(s.WorldSettle).cracks(2600, 16, 4)`.
-- Publish: Alt+P. Output shows "Published new changes".
-- Play test: F5, Play button on the title screen, Shift+F5 to stop.
-- Test helpers in Play (client command bar): `require(game.ReplicatedStorage.Shared.Remotes).AdminRun:FireServer('give id n')`.
+- Publish: Alt+P. Output shows "Published new changes in Tidebound to Roblox". The current version was v150 on 2026-12-01.
+- Play test: F5, then Play on the title screen; Shift+F5 stops.
+- Give yourself items in Play (client command bar): `require(game.ReplicatedStorage.Shared.Remotes).AdminRun:FireServer('give <id> <n>')`. Chat commands are in [[Admin]].
+- Saving in Studio needs Game Settings > Security > Enable Studio Access to API Services.
 
 ## Codex
-- Codex CLI 0.172 and the `codex@openai-codex` Claude Code plugin are installed and signed in on the PC.
-- Hand jobs over with `/codex:rescue --wait <job>` from a Claude Code session on the PC (not Auto mode: Auto refuses to send code to Codex).
-- Small, file-specific jobs, `model_reasoning_effort = "low"`. One whole-branch review used half the Codex limit.
-- Check what Codex pushed before publishing.
+- Codex CLI 0.172 and the `codex@openai-codex` Claude Code plugin are installed and signed in (ChatGPT login) on the PC.
+- Send a job from a Claude Code session started on the PC (Code tab, Tidebound folder, not Auto mode): `/codex:rescue --wait <job>`. Remote Control sessions run in Auto mode, which refuses to send code to Codex.
+- Jobs must be small and name the files. One whole-branch review used half the Codex usage limit.
+- Reasoning: `model_reasoning_effort = "low"` in `C:\Users\Miles\.codex\config.toml`; medium only for bugs that can't be explained.
+- Check what Codex pushed (`git show --stat HEAD`) before publishing.
 
 ## Token rules (CLAUDE.md)
-Read [[CODEMAP]] first, grep for symbols, read only nearby lines, tuning lives in `src/shared/Config.lua`, no re-reading edited files, short replies.
+Read [[Home]] and [[HANDOFF]], use [[CODEMAP]] to find files, grep for symbols and read only nearby lines, tuning lives in `src/shared/Config.lua`, don't re-read edited files, short replies. Syntax check before committing (balanced brackets and `end`s).

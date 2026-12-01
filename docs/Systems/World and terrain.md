@@ -1,10 +1,27 @@
 # World and terrain
 
-Files: `src/server/WorldBuilder.lua`, `src/server/WorldBake.lua`, `src/server/WorldSettle.lua`, `src/server/Caves.lua`, `src/server/Grottos.lua`.
+Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/server/CloverIsland.lua`, `src/server/IslandFields.lua` (island shapes), `src/server/MapScale.lua`, `src/server/Caves.lua`, `src/server/Grottos.lua`, `src/server/SeaFloor.lua`, `src/server/Landmarks.lua`, `src/server/Camps.lua`, `src/server/Outposts.lua`, `src/server/Ambient.lua`, `src/server/Rugged.lua`, `src/server/WorldSettle.lua`, `src/server/WorldBake.lua`, `src/server/Minimap.lua`, `src/client/Ambience.lua` (lighting by time of day).
 
-- The map is baked in Studio and saved in the place; WorldBake.VERSION is 15. Changing it needs a rebake (see [[Workflow]]).
-- Islands, forests, caves (tunnels, pockets, secret rooms, ravines, shafts, crystal caves), grottos, camps and outposts, volcano on Ember Isle with eruption.
-- Crack fill (WorldSettle.fillCracks): heightfield at step 4; fills slots deeper than 4 and shallower than 90 studs with even sides; skips 34 studs around cave entrances, exits and shaft tops; writes voxels directly. Runs before the bake is saved.
-- Settle pass sets decor and nodes back on the ground after carving.
+## Map
+- Islands are drawn at 1x and built 4x wider and 1.5x taller (MapScale.H 4, V 1.5); Clover is about 880 studs across. Sea surface at y = 0.
+- Named islands (WorldBuilder island list, x/z before scale): Clover Island (spawn, south), Pine Hills, Stone Shelf (Deep Vault and Hollow caves), Frost Isle, Slime Marsh, Ember Isle (late game, volcano, far north-east), Driftwood Cay (food by spawn), Coral Atoll (palms round a lagoon), Silver Crags (silver, wolves), Gold Mesa (gold terraces), Old Ruins (far north), Skull Key, Gull Rock, Banana Isle (banana plants and ponds), Tide Isle (big middle island), Maw Rock (way down to the Maw boss lairs).
+- Nameless isles 1 to 8, each with one hand-built outpost: stone circle, ruined tower, dock market, hill trader, hermit, lighthouse, shipwreck, fishing hut. Plus wild islands (forest, lagoon, rock, meadow, mesa, crescent, lakes, jungle, dunes, highland).
+- Camps and outposts on: Pine Hills, Stone Shelf, Coral Atoll, Banana Isle, Tide Isle, Isles 1 to 8. Day and night: 12 minutes a cycle (Config.DayLengthSeconds 720); a new server holds 9 am for 480s.
 
-Related: [[Open issues]]
+## Caves (Caves.lua)
+- Every island has a cave mouth (ring of pale fang rocks). Upper Chamber about 32 studs down (silver, gold), Lower Chamber about 64 down (gold, sunstone, first crystals), Root Cavern about 100 down in the Deep Network linking every island.
+- Side branches: dead ends, crawlways to pockets with rare ore (diamond lower, amethyst deep only), secret rooms (special traders stand in some).
+- Other exits: a second exit inside each island's landmark, and ravines in the sea floor between islands (swim up the water shaft).
+- Latest bake log: 403 tunnels, 81 pockets, 8 secret rooms, 8 ravines, 7 landmark exits, 13 shafts, 4 crystal caves, 185 cave squeezes reopened.
+- Grottos under the open sea: Pearl Grotto, Drowned Hollow, Abyssal Vault.
+
+## Bake (WorldBake.lua)
+- All terrain (islands, sea floor, caves, grottos) is baked once in Studio and saved in the place; servers only lay parts (trees, ores, props, NPCs) on top. Current `WorldBake.VERSION` is 15 (baked and published in v150).
+- Bump VERSION whenever terrain code changes, then rebake (command in [[Workflow]]).
+
+## Settle and crack fill (WorldSettle.lua)
+- After carving, everything is set back on the ground (decor, nodes, landmarks).
+- `fillCracks(extent, keep)`: a height field every 4 studs from raycasts; a slot whose rim is 4 to 90 studs above the floor, with sides within 20 studs of each other, is filled solid by writing voxels directly. Skips 34 studs round cave mouths, exits and shaft tops. Runs before the bake is saved. Bake 15 filled 4,227 cracked columns.
+- Audit: `WorldSettle.cracks(2600, 16, 4)` lists what's left.
+
+Related: [[World events]], [[Animals and bosses]], [[Open issues]]
