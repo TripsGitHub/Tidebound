@@ -13,6 +13,8 @@
 --
 -- Effects listen to what the game already tells this client (hits, swings, pickups,
 -- crafting, level ups, world events and so on), so nothing on the server changes.
+local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -75,6 +77,12 @@ local lastVariant: { [string]: any } = {}
 
 -- Play a sound effect by name (a key of Sounds.Sfx). at: a part (the sound follows
 -- it), a position, or nil for a flat 2D sound (UI, your own body). Returns the Sound.
+Audio.ateAt = 0 -- when Main played the eat sound itself (on the click)
+function Audio.ate()
+	Audio.ateAt = os.clock()
+	Audio.play("Eat")
+end
+
 function Audio.play(name: string, at: (Instance | Vector3)?, volumeScale: number?): Sound?
 	local def = Sounds.Sfx[name]
 	local id: string?
@@ -628,6 +636,147 @@ local function onHit(target: Instance?)
 	end
 end
 
+-- Your own hits sound the moment you click; the server's echo of them is skipped.
+local ownHitAt: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+function Audio.localHit(target: Instance?)
+	if target then
+		ownHitAt[target] = os.clock()
+		onHit(target)
+	end
+end
+
+-- An NPC says hi: a few quick blips at that NPC's own pitch.
+local function nameHash(text: string): number
+	local h = 0
+	for i = 1, #text do
+		h = (h * 31 + string.byte(text, i)) % 100003
+	end
+	return h
+end
+function Audio.greet(npc: Instance?)
+	local name = "npc"
+	local at: Instance? = nil
+	if npc then
+		local n = npc:GetAttribute("NpcName")
+		name = if type(n) == "string" then n else npc.Name
+		if npc:IsA("Model") then
+			at = npc.PrimaryPart or npc:FindFirstChild("Head") or npc:FindFirstChildWhichIsA("BasePart", true)
+		elseif npc:IsA("BasePart") then
+			at = npc
+		end
+	end
+	local base = 0.75 + (nameHash(name) % 1000) / 1000 * 0.75
+	local count = math.random(3, 5)
+	local function blip(i: number)
+		local s = Audio.play("NpcBlip", at)
+		if s then
+			s.PlaybackSpeed = base + (math.random() - 0.5) * 0.1
+		end
+		if i < count then
+			task.delay(0.07 + math.random() * 0.03, blip, i + 1)
+		end
+	end
+	blip(1)
+end
+
+local function nearestNpc(within: number): Instance?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	local best, bestD = nil, within
+	for _, m in CollectionService:GetTagged("NPC") do
+		local part = if m:IsA("Model") then (m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)) elseif m:IsA("BasePart") then m else nil
+		if part then
+			local d = (part.Position - root.Position).Magnitude
+			if d < bestD then
+				best, bestD = m, d
+			end
+		end
+	end
+	return best
+end
+
+-- Special ores hum (and now and then sparkle) while you stand near one.
+local function oreAuras()
+	local candidates: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
+	local function consider(d: Instance)
+		if d:IsA("Model") then
+			local node = d:GetAttribute("NodeType")
+			if type(node) == "string" then
+				for _, rule in Sounds.OreAuras do
+					if string.find(node, rule[1], 1, true) then
+						candidates[d] = rule[2]
+						break
+					end
+				end
+			end
+		end
+	end
+	for _, d in workspace:GetDescendants() do
+		consider(d)
+	end
+	workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("Model") then
+			task.defer(consider, d) -- attributes land just after the model does
+		end
+	end)
+	local loops: { [string]: Sound } = {}
+	local nextSparkle = 0
+	local range = Sounds.OreAuraRange
+	while true do
+		task.wait(0.5)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local nearest: { [string]: number } = {}
+		local closestPart: BasePart? = nil
+		local closestD = range
+		if root then
+			for m, key in candidates do
+				if m.Parent and m:GetAttribute("Depleted") ~= true then
+					local part = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
+					if part then
+						local d = (part.Position - root.Position).Magnitude
+						if d < range and d < (nearest[key] or math.huge) then
+							nearest[key] = d
+						end
+						if d < closestD then
+							closestD, closestPart = d, part
+						end
+					end
+				end
+			end
+		end
+		for _, rule in Sounds.OreAuras do
+			local key = rule[2]
+			local def = Sounds.Ambience[key]
+			if def then
+				local d = nearest[key]
+				local s = loops[key]
+				if d and not s then
+					s = Instance.new("Sound")
+					s.Name = key
+					s.SoundId = "rbxassetid://" .. tostring(def.id)
+					s.Looped = true
+					s.Volume = 0
+					s.PlaybackSpeed = def.speed or 1
+					s.SoundGroup = group("Ambience")
+					s.Parent = SoundService
+					s:Play()
+					loops[key] = s
+				end
+				if s then
+					local target = if d then (def.volume or 0.4) * (1 - d / range) else 0
+					TweenService:Create(s, TweenInfo.new(0.5), { Volume = target }):Play()
+				end
+			end
+		end
+		if closestPart and os.clock() > nextSparkle then
+			nextSparkle = os.clock() + 6 + math.random() * 6
+			Audio.play("OreSparkle", closestPart)
+		end
+	end
+end
+
 -- Wildlife calls: now and then a creature near you makes its noise.
 local function animalCalls()
 	while true do
@@ -709,8 +858,31 @@ function Audio.start()
 
 	-- Hits, swings, pickups and the rest the server already tells us about.
 	Remotes.HitFeedback.OnClientEvent:Connect(function(target)
+		local mine = typeof(target) == "Instance" and ownHitAt[target]
+		if mine and os.clock() - mine < 0.5 then
+			return -- already played when you clicked
+		end
 		onHit(target)
 	end)
+	-- Load every effect now so none waits on its first play.
+	task.spawn(function()
+		local list: { Instance } = {}
+		local seen: { [any]: boolean } = {}
+		for _, def in Sounds.Sfx do
+			for _, id in def.ids do
+				if not seen[id] then
+					seen[id] = true
+					local s = Instance.new("Sound")
+					s.SoundId = "rbxassetid://" .. tostring(id)
+					table.insert(list, s)
+				end
+			end
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(list)
+		end)
+	end)
+	task.spawn(oreAuras)
 	Remotes.Arrow.OnClientEvent:Connect(function(character, from)
 		if typeof(from) == "Vector3" then
 			Audio.play("BowShot", if character == player.Character then nil else from)
@@ -724,6 +896,20 @@ function Audio.start()
 			Audio.play("Craft")
 		elseif style == "warn" then
 			Audio.play("Error")
+		elseif style == "good" then
+			Audio.play("NotifyGood")
+		else
+			Audio.play("NotifyInfo")
+		end
+	end)
+	Remotes.WorldEvent.OnClientEvent:Connect(function(text)
+		if type(text) ~= "string" then
+			return
+		end
+		if string.find(text, " founded the tribe ", 1, true) and string.sub(text, 1, #player.DisplayName) == player.DisplayName then
+			Audio.sting("TribeFounded")
+		else
+			Audio.play("WorldNews")
 		end
 	end)
 	local openChest: any = nil
@@ -734,8 +920,11 @@ function Audio.start()
 		end
 		openChest = now
 	end)
-	Remotes.OpenPanel.OnClientEvent:Connect(function()
+	Remotes.OpenPanel.OnClientEvent:Connect(function(name, model)
 		Audio.play("PanelOpen")
+		if name == "shop" or name == "quests" or name == "wanderer" then
+			Audio.greet(if typeof(model) == "Instance" then model else nearestNpc(20))
+		end
 	end)
 	Remotes.QuestState.OnClientEvent:Connect(function(_, claimed)
 		-- A quest claimed since last time: a little fanfare.
@@ -805,7 +994,7 @@ function Audio.start()
 	local lastHunger = player:GetAttribute("Hunger")
 	player:GetAttributeChangedSignal("Hunger"):Connect(function()
 		local h = player:GetAttribute("Hunger")
-		if type(h) == "number" and type(lastHunger) == "number" and h > lastHunger + 0.5 then
+		if type(h) == "number" and type(lastHunger) == "number" and h > lastHunger + 0.5 and os.clock() - Audio.ateAt > 1 then
 			Audio.play("Eat")
 		end
 		lastHunger = h

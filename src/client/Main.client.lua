@@ -18,6 +18,7 @@ local Tutorial = require(Client.Tutorial)
 local Pointer = require(Client.Pointer)
 local Hover = require(Client.Hover)
 local Anim = require(Client.Anim)
+local Audio = require(Client.Audio)
 local Locks = require(Client.Locks)
 local Nameplates = require(Client.Nameplates)
 local Minimap = require(Client.Minimap)
@@ -48,6 +49,9 @@ local function equipSlot(index: number)
 	elseif item.kind == "food" or item.kind == "crate" then
 		-- Food heals straight from the hotbar; crates open.
 		Remotes.Eat:FireServer(id)
+		if item.kind == "food" then
+			Audio.ate()
+		end
 		Tutorial.flag("ate")
 		Anim.play(player.Character, "eat")
 	else
@@ -78,6 +82,7 @@ UI.init({
 	end,
 	onEatDrop = function(target)
 		Remotes.EatDrop:FireServer(target)
+		Audio.ate()
 		Anim.play(player.Character, "eat")
 		UI.selectDrop(nil)
 	end,
@@ -93,6 +98,9 @@ InventoryScreen.init(UI.root :: ScreenGui, {
 	onHold = hold,
 	onEat = function(id)
 		Remotes.Eat:FireServer(id)
+		if Items[id] and Items[id].kind == "food" then
+			Audio.ate()
+		end
 		if Items[id] and Items[id].kind ~= "raft" then
 			Tutorial.flag("ate")
 			Anim.play(player.Character, "eat")
@@ -153,6 +161,7 @@ local function trySwing()
 		Remotes.Hit:FireServer(target, if hit then hit.Position else ray.Origin + ray.Direction * 400)
 		if target then
 			UI.targetHit(target)
+			Audio.localHit(target)
 		end
 		return
 	end
@@ -167,6 +176,7 @@ local function trySwing()
 	if target then
 		Remotes.Hit:FireServer(target)
 		UI.targetHit(target)
+		Audio.localHit(target)
 	elseif player.Character then
 		-- Swinging at nothing still swings.
 		task.spawn(Effects.swing, player.Character)
@@ -185,6 +195,9 @@ local function primaryAction()
 		Remotes.Eat:FireServer(equipped)
 	elseif item.kind == "food" or item.kind == "crate" then
 		Remotes.Eat:FireServer(equipped)
+		if item.kind == "food" then
+			Audio.ate()
+		end
 		Tutorial.flag("ate")
 		Anim.play(player.Character, "eat")
 	elseif item.kind == "placeable" then
@@ -220,6 +233,7 @@ local function tryEatDrop()
 		local itemId = info.target:GetAttribute("ItemId")
 		if Items[itemId] and Items[itemId].kind == "food" then
 			Remotes.EatDrop:FireServer(info.target)
+			Audio.ate()
 			Anim.play(player.Character, "eat")
 		end
 	end
