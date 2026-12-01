@@ -1,8 +1,11 @@
-# Set 5 only: combines /tmp/models/out5/*.obj (set5.py) into relics.obj, imported into
+# Set 5 and 6: combines /tmp/models/out5/*.obj (set5.py) into relics.obj, imported into
+# (SRC=/tmp/models/out6 DEST=/tmp/models/items6.obj for set 6), imported into
 # Studio on its own next to the main models (see README).
 import bpy, glob, os, math
+SRC = os.environ.get('SRC', '/tmp/models/out5')
+DEST = os.environ.get('DEST', '/tmp/models/relics.obj')
 bpy.ops.wm.read_factory_settings(use_empty=True)
-files = sorted(glob.glob('/tmp/models/out5/*.obj'))
+files = sorted(glob.glob(SRC + '/*.obj'))
 seen = set(); i = 0
 for f in files:
     name = os.path.splitext(os.path.basename(f))[0]
@@ -37,7 +40,7 @@ for o in bpy.data.objects:
 bpy.ops.object.select_all(action='SELECT')
 for o in bpy.data.objects:
     if o.type=='MESH': o.data.name = o.name
-bpy.ops.wm.obj_export(filepath='/tmp/models/relics.obj', export_materials=True, up_axis='Y', forward_axis='NEGATIVE_Z', export_object_groups=True)
+bpy.ops.wm.obj_export(filepath=DEST, export_materials=True, up_axis='Y', forward_axis='NEGATIVE_Z', export_object_groups=True)
 print("MODELS", i, sorted(o.name for o in bpy.data.objects))
 # Newer Blender writes groups as "<object>_<mesh>"; the game wants just the object name.
 path = '/tmp/models/relics.obj'
@@ -53,3 +56,7 @@ for i, l in enumerate(lines):
     if l.startswith('g '):
         lines[i] = _re.sub(r'\.\d+$', '', l)
 open(path, 'w').write('\n'.join(lines))
+# Blender writes groups as object_mesh ("a__B_a__B"); keep one copy of the name.
+import re
+txt = open(DEST).read()
+open(DEST, 'w').write(re.sub(r'^g ([A-Za-z0-9_]+__[A-Za-z0-9_]+?)_\1$', r'g \1', txt, flags=re.M))

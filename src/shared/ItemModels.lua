@@ -14,16 +14,17 @@ local Items = require(script.Parent.Items)
 -- Items that have a Blender mesh. Tools keep their grip at the origin (the bottom
 -- of the mesh); everything else is centred.
 -- `scale` evens out the sizes of the smallest items.
-local ITEM_MESHES: { [string]: { mesh: string, tool: boolean?, scale: number? } } = {
+-- old: the earlier mesh, used until the set 6 meshes (item_*) are imported into the place.
+local ITEM_MESHES: { [string]: { mesh: string, old: string?, tool: boolean?, scale: number? } } = {
 	wood_club = { mesh = "club", tool = true },
-	rock = { mesh = "rock" },
+	rock = { mesh = "item_rock", old = "rock" },
 	log = { mesh = "log" },
-	stick = { mesh = "stick", scale = 1.2 },
-	leaves = { mesh = "leaves", scale = 1.5 },
-	stone = { mesh = "stone", scale = 1.3 },
-	raw_meat = { mesh = "raw_meat" },
-	cooked_meat = { mesh = "cooked_meat" },
-	leather = { mesh = "leather" },
+	stick = { mesh = "item_stick", old = "stick", scale = 1.2 },
+	leaves = { mesh = "item_leaves", old = "leaves", scale = 1.3 },
+	stone = { mesh = "item_stone", old = "stone", scale = 1.3 },
+	raw_meat = { mesh = "item_raw_meat", old = "raw_meat" },
+	cooked_meat = { mesh = "item_cooked_meat", old = "cooked_meat" },
+	leather = { mesh = "item_leather", old = "leather" },
 	leather_bag = { mesh = "bag_satchel" },
 	hide_pack = { mesh = "bag_hide" },
 	explorer_pack = { mesh = "bag_explorer" },
@@ -1314,6 +1315,7 @@ function ItemModels.build(itemId: string): Model
 	local mesh = ArmourModels.build(itemId)
 		or tierTool(itemId)
 		or (spec and Meshes.build(spec.mesh, { centre = not spec.tool, collide = false, scale = spec.scale }))
+		or (spec and spec.old and Meshes.build(spec.old, { centre = not spec.tool, collide = false, scale = spec.scale }))
 	if mesh then
 		mesh.Name = itemId
 		for _, p in mesh:GetChildren() do

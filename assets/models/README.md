@@ -50,3 +50,13 @@ the three Aqua materials, and the Aqua (tidecaller) armour and harvester as thei
 Relic part materials ending in `Glow` become Neon in the game, `Gem` clear glass (Meshes.lua).
 Import `relics.obj` on its own (Home > Import), then move its MeshParts into ReplicatedStorage.Models.
 Until it is imported the game keeps the old block models.
+
+## Everyday items (set 6)
+`python3 blender/set6.py` (`PREVIEW=1` renders `/tmp/models/items6.png`, copied to `docs/previews/items6.png`), then
+`SRC=/tmp/models/out6 DEST=/tmp/models/items6.obj python3 blender/combine5.py`; copy `items6.obj` and `.mtl` here and run
+`colors.py` (it reads all three OBJ files). Polished replacements for the rough set 1 and 2 items, under new names so the
+old meshes stay: `item_rock` (a knapped hand-axe), `item_stone` (two river stones with moss), `item_stick` (a bent branch
+with a knot, a forked twig and leaves), `item_leaves` (three broad leaves with midribs), `item_leather` (a rolled hide
+tied with cord), `item_raw_meat` and `item_cooked_meat` (drumsticks: fat bands or grill marks). ItemModels uses them and
+falls back to the old mesh (`old`) until `items6.obj` is imported (Home > Import, then move its MeshParts into
+ReplicatedStorage.Models).

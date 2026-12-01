@@ -3,7 +3,7 @@
 # Run: python3 assets/models/blender/colors.py   (from the repo root)
 import re
 import os
-bases = [b for b in ('assets/models/tidebound_models', 'assets/models/relics') if os.path.exists(b + '.obj')]
+bases = [b for b in ('assets/models/tidebound_models', 'assets/models/relics', 'assets/models/items6') if os.path.exists(b + '.obj')]
 kd, cur = {}, None
 for base in bases:
     for l in open(base + '.mtl'):
