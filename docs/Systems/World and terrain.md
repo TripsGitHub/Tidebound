@@ -16,12 +16,14 @@ Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/serv
 - Grottos under the open sea: Pearl Grotto, Drowned Hollow, Abyssal Vault.
 
 ## Bake (WorldBake.lua)
-- All terrain (islands, sea floor, caves, grottos) is baked once in Studio and saved in the place; servers only lay parts (trees, ores, props, NPCs) on top. Current `WorldBake.VERSION` is 15 (baked and published in v150).
+- All terrain (islands, sea floor, caves, grottos) is baked once in Studio and saved in the place; servers only lay parts (trees, ores, props, NPCs) on top. Current `WorldBake.VERSION` is 16 (coded 2026-12-01, needs a rebake; v150 has bake 15).
 - Bump VERSION whenever terrain code changes, then rebake (command in [[Workflow]]).
 
 ## Settle and crack fill (WorldSettle.lua)
 - After carving, everything is set back on the ground (decor, nodes, landmarks).
 - `fillCracks(extent, keep)`: a height field every 4 studs from raycasts; a slot whose rim is 4 to 90 studs above the floor, with sides within 20 studs of each other, is filled solid by writing voxels directly. Skips 34 studs round cave mouths, exits and shaft tops. Runs before the bake is saved. Bake 15 filled 4,227 cracked columns.
+- After the crack fill, `reopenCavePaths(network)` in WorldBuilder digs open any cave path sample the fill sealed (the fill used to run after the reopen pass and sealed 204 of 33,930 samples). Ravines (points every 24 studs plus the shaft) are in the keep list.
+- `fillSlivers(extent, keep, caveSamples, wideKeep)`: reads 64 stud blocks of voxels (4 stud) from -200 to 4, and any 1 to 3 voxel open run with solid above and below is filled with the material below (sand if that is water or air). Stays 17 studs from cave samples, 34 from keep points and 110 from grottos (`Grottos.sites`). Prints "[Settle] filled N voxels of thin gaps under the sea". The crack fill and sliver fill run in a pcall that warns on failure.
 - Audit: `WorldSettle.cracks(2600, 16, 4)` lists what's left.
 
 Related: [[World events]], [[Animals and bosses]], [[Open issues]]

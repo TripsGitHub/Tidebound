@@ -1133,57 +1133,117 @@ local function recipeRow(list: Instance, i: number, recipe)
 	end)
 end
 
--- The wandering merchant: what they'll make this stop. You bring the materials.
--- A wandering trader (Wanderers.lua): what they sell and what they'll buy, read off
--- their model's attributes ("item:amount:price,...").
+-- A trader (Wanderers.lua): what they sell, what they buy and what they swap, read off
+-- their model's attributes ("item:amount:price:stock:give:giveAmount:rare,..."), with
+-- this player's deals used since the last restock in "Used_<UserId>" ("bu1:2,sw3:1").
 local wanderer: Model? = nil
-local function offers(text: string?): { { item: string, amount: number, price: number } }
+local wandererConn: RBXScriptConnection? = nil
+local restockLabel: TextLabel? = nil
+type TradeOffer = { item: string, amount: number, price: number, stock: number, give: string?, giveAmount: number, rare: boolean }
+local function offers(text: string?): { TradeOffer }
 	local out = {}
 	for chunk in string.gmatch(text or "", "[^,]+") do
 		local bits = string.split(chunk, ":")
-		if #bits == 3 and Items[bits[1]] then
-			table.insert(out, { item = bits[1], amount = tonumber(bits[2]) or 1, price = tonumber(bits[3]) or 0 })
+		if #bits >= 7 and Items[bits[1]] and (bits[5] == "" or Items[bits[5]]) then
+			table.insert(out, {
+				item = bits[1],
+				amount = tonumber(bits[2]) or 1,
+				price = tonumber(bits[3]) or 0,
+				stock = tonumber(bits[4]) or 1,
+				give = if bits[5] ~= "" then bits[5] else nil,
+				giveAmount = tonumber(bits[6]) or 0,
+				rare = bits[7] == "1",
+			})
 		end
 	end
 	return out
+end
+local function restockText(): string
+	local at = workspace:GetAttribute("TraderRestockAt")
+	if type(at) ~= "number" then
+		return ""
+	end
+	local left = math.max(0, math.floor(at - workspace:GetServerTimeNow()))
+	return string.format("Restocks in %d:%02d", left // 60, left % 60)
 end
 local RARITY = { Common = Color3.fromRGB(230, 230, 230), Uncommon = Color3.fromRGB(120, 220, 120), Rare = Color3.fromRGB(170, 150, 255), Legendary = Color3.fromRGB(255, 205, 70) }
 local function rebuildWanderer()
 	local list = panelLists.wanderer
 	clear(list)
+	restockLabel = nil
 	local m = wanderer
 	if not m or not m.Parent then
 		return
 	end
 	local rarity = m:GetAttribute("Rarity") or "Common"
-	label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 22), Text = rarity .. " " .. tostring(m:GetAttribute("TraderKind")), TextScaled = false, TextSize = 18, TextColor3 = RARITY[rarity] or C.text })
-	label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 18), Text = "Here for " .. tostring(m:GetAttribute("Until") or "a while"), TextScaled = false, TextSize = 14 })
+	local stays = m:GetAttribute("Stays") == true
+	local title = if stays then tostring(m:GetAttribute("TraderKind")) else rarity .. " " .. tostring(m:GetAttribute("TraderKind"))
+	label({ Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 22), Text = title, TextScaled = false, TextSize = 18, TextColor3 = RARITY[rarity] or C.text })
+	local line = m:GetAttribute("Line")
+	if type(line) == "string" then
+		label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 34), Text = line, TextWrapped = true, TextScaled = false, TextSize = 14 })
+	end
+	local when = if stays then "Always here" else "Here for " .. tostring(m:GetAttribute("Until") or "a while")
+	restockLabel = label({ Parent = list, LayoutOrder = 2, Size = UDim2.new(1, -8, 0, 18), Text = when .. "  ·  " .. restockText(), TextScaled = false, TextSize = 14, TextColor3 = C.gold })
+	local used: { [string]: number } = {}
+	for chunk in string.gmatch(tostring(m:GetAttribute("Used_" .. player.UserId) or ""), "[^,]+") do
+		local bits = string.split(chunk, ":")
+		used[bits[1]] = tonumber(bits[2]) or 0
+	end
 	local shells = player:GetAttribute("Shells") or 0
-	local order = 2
-	local function section(title: string, side: string, list2)
-		label({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 22), Text = title, TextScaled = false, TextSize = 18, TextColor3 = C.gold })
+	local order = 3
+	local function section(title2: string, side: string, list2: { TradeOffer })
+		if #list2 == 0 then
+			return
+		end
+		label({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 22), Text = title2, TextScaled = false, TextSize = 18, TextColor3 = C.gold })
 		order += 1
 		for i, of in list2 do
 			local row = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, 56) })
 			order += 1
 			local box = UIKit.block({ Parent = row, Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(48, 48), BackgroundColor3 = C.cardDark })
 			Icons.make(of.item, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
-			label({ Parent = row, Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -170, 0, 20), Text = of.amount .. " " .. Items[of.item].name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 16 })
-			local have = state.items[of.item] or 0
-			local ok = if side == "buy" then shells >= of.price else have >= of.amount
-			local sub = if side == "buy" then (of.price .. " Shells") else ("+" .. of.price .. " Shells  (have " .. have .. ")")
-			label({ Parent = row, Position = UDim2.fromOffset(62, 28), Size = UDim2.new(1, -170, 0, 18), Text = sub, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 14, TextColor3 = if ok then C.good else C.bad })
-			button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(84, 30), BackgroundColor3 = if ok then C.good else C.cardLocked, Text = if side == "buy" then "Buy" else "Sell", TextScaled = false, TextSize = 18 }, function()
-				Remotes.WandererTrade:FireServer(m, side, i)
+			local left = of.stock - (used[string.sub(side, 1, 2) .. i] or 0)
+			local name = of.amount .. " " .. Items[of.item].name .. (if of.rare then "  (rare)" else "")
+			label({ Parent = row, Position = UDim2.fromOffset(62, 4), Size = UDim2.new(1, -170, 0, 20), Text = name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 16, TextColor3 = if of.rare then C.gold else C.text })
+			local ok, sub
+			if side == "buy" then
+				ok, sub = shells >= of.price, of.price .. " Shells"
+			elseif side == "sell" then
+				local have = state.items[of.item] or 0
+				ok, sub = have >= of.amount, "+" .. of.price .. " Shells  (have " .. have .. ")"
+			else
+				local have = state.items[of.give :: string] or 0
+				ok, sub = have >= of.giveAmount, "for " .. of.giveAmount .. " " .. Items[of.give :: string].name .. "  (have " .. have .. ")"
+			end
+			label({ Parent = row, Position = UDim2.fromOffset(62, 23), Size = UDim2.new(1, -170, 0, 16), Text = sub, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 14, TextColor3 = if ok then C.good else C.bad })
+			label({ Parent = row, Position = UDim2.fromOffset(62, 39), Size = UDim2.new(1, -170, 0, 14), Text = if left > 0 then left .. " left" else "Sold out", TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 12 })
+			local can = ok and left > 0
+			local verb = if side == "buy" then "Buy" elseif side == "sell" then "Sell" else "Swap"
+			button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(84, 30), BackgroundColor3 = if can then C.good else C.cardLocked, Text = if left > 0 then verb else "Sold out", TextScaled = false, TextSize = if left > 0 then 18 else 14 }, function()
+				Remotes.WandererTrade:FireServer(m, side, i, of.item)
 			end)
 		end
 	end
 	section("For sale", "buy", offers(m:GetAttribute("Sells")))
 	section("Buying", "sell", offers(m:GetAttribute("Buys")))
+	section("Swaps", "swap", offers(m:GetAttribute("Swaps")))
 end
 
 function UI.openWanderer(model: Model?)
 	wanderer = model
+	if wandererConn then
+		wandererConn:Disconnect()
+		wandererConn = nil
+	end
+	if model then
+		-- Restocks and your own deals change these attributes: redraw while open.
+		wandererConn = model.AttributeChanged:Connect(function(name)
+			if openPanel == "wanderer" and wanderer == model and (name == "Sells" or name == "Buys" or name == "Swaps" or name == "Used_" .. player.UserId) then
+				rebuildWanderer()
+			end
+		end)
+	end
 	UI.openPanel("wanderer")
 end
 
@@ -1910,7 +1970,7 @@ function UI.init(cb)
 
 	makePanel("quests", "Quest Board")
 	makePanel("shop", "Trader")
-	makePanel("wanderer", "Wandering Trader")
+	makePanel("wanderer", "Trader")
 	panels.wanderer.Size = UDim2.fromOffset(440, 480)
 	-- Walk away from the trader (or they pack up) and the panel closes.
 	RunService.Heartbeat:Connect(function()
@@ -1918,6 +1978,10 @@ function UI.init(cb)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not root or not wanderer or not wanderer.Parent or (wanderer:GetPivot().Position - root.Position).Magnitude > 22 then
 				UI.closePanels()
+			elseif restockLabel and restockLabel.Parent then
+				local w = wanderer :: Model
+				local when = if w:GetAttribute("Stays") == true then "Always here" else "Here for " .. tostring(w:GetAttribute("Until") or "a while")
+				restockLabel.Text = when .. "  ·  " .. restockText()
 			end
 		end
 	end)

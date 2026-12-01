@@ -43,7 +43,7 @@ local NAMES = {
 	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
 	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)
 	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
-	"WandererTrade", -- (traderModel, "buy" | "sell", index) trade with a wandering trader (Wanderers.lua)
+	"WandererTrade", -- (traderModel, "buy" | "sell" | "swap", index, item) trade with a trader (Wanderers.lua)
 	"Play", -- () pressed Play on the start screen: spawn me (Main.server.lua)
 	"TribeAction", -- (action, a?, b?) create/invite/accept/decline/request/admit/leave/kick/chief (Tribes.lua)
 }

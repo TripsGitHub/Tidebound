@@ -7,6 +7,8 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-01
+- Traders restock on one shared 3 minute clock with limited stock per player, rare and night or day stock with banners, and item-for-item swaps. The spawn, dock and hill traders and the three grotto strangers (now Lv 60, 85, 100) are real traders. See [[Traders and shop]].
+- Caves stay open: cave paths are reopened after the crack fill (it was sealing 204 of 33,930 path samples), and ravines are kept out of the crack fill. A sliver fill closes thin gaps under sea-floor overhangs. Bake 16 (needs a rebake).
 - Drowning slower: 30s of air (was 15), 4 damage a second after (was 10).
 - Combat healing set to the same rate as out of combat (3 a second), as Miles asked.
 - Food heals 4x slower: 3 health a second out of combat (Config.HealChunk 1.5 per 0.5s, was 6), 1 a second in combat (CombatHealChunk 0.5, was 2).

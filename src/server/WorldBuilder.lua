@@ -1950,6 +1950,29 @@ local function makeQuestBoard(cf: CFrame)
 	end
 end
 
+
+-- Traders who stay put (Wanderers.lua): sets the NPC up with its stock and a Trade
+-- prompt that opens the trader panel.
+-- (Skipped while baking in Studio: the bake only keeps terrain.)
+-- Name and level over their heads (their stock is in Wanderers.lua).
+local FIXED_TRADER = { supply = { "Supply Trader", 20 }, dock = { "Dock Trader", 35 }, hill = { "Hill Trader", 45 } }
+local function merchant(npc: Model?, kindId: string, place: string)
+	local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not npc or not root or not RunService:IsRunning() then
+		return
+	end
+	local name = require(script.Parent.Wanderers).addFixed(npc, kindId, place)
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = "Trade"
+	p.ObjectText = name
+	p.MaxActivationDistance = 10
+	p.RequiresLineOfSight = false
+	p.Parent = root
+	p.Triggered:Connect(function(player)
+		Remotes.OpenPanel:FireClient(player, "wanderer", npc)
+	end)
+end
+
 local function makeTrader(cf: CFrame)
 	local m = Instance.new("Model")
 	m.Name = "Trader"
@@ -1961,9 +1984,9 @@ local function makeTrader(cf: CFrame)
 	for _, x in { -3.4, 3.4 } do
 		part(m, { Size = Vector3.new(0.45, 7.3, 0.45), CFrame = cf * CFrame.new(x, 3.65, -1.2), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
 	end
-	prompt(head, "Trade", "Trader", "shop")
 	m.Parent = workspace
-	npcAvatar(cf * CFrame.new(0, 0, 1.6), "Trader", 100, { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) })
+	local look = FIXED_TRADER.supply
+	merchant(npcAvatar(cf * CFrame.new(0, 0, 1.6), look[1], look[2], { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) }), "supply", "the spawn")
 end
 
 -- Island Tribes' look comes mostly from Roblox's own lighting: warm low sun, thick
@@ -2485,7 +2508,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		for _, isl in ISLANDS do
 			extent = math.max(extent, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
 		end
-		Grottos.build(ISLANDS, avoid, nodes, { spawnNode = spawnNode, crystal = crystal, makeSeal = makeSeal, npcAvatar = npcAvatar }, extent)
+		Grottos.build(ISLANDS, avoid, nodes, { spawnNode = spawnNode, crystal = crystal, makeSeal = makeSeal, npcAvatar = npcAvatar, merchant = merchant }, extent)
 	end
 	stage("Lighting the lava")
 	-- Glowing lava veins in the deep caves (painted by Caves.paint).
@@ -2695,11 +2718,8 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	end
 	local hooks = {
 		trader = function(cf: CFrame, name: string, outfit)
-			local npc = npcAvatar(cf, name, 100, outfit)
-			local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				prompt(root, "Trade", name, "shop")
-			end
+			local kindId = if name == "Dock Trader" then "dock" else "hill"
+			merchant(npcAvatar(cf, name, FIXED_TRADER[kindId][2], outfit), kindId, "the " .. (if kindId == "dock" then "dock" else "hill fort"))
 		end,
 	}
 	local CAMP_AT = {

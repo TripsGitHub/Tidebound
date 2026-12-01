@@ -15,7 +15,6 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Meshes = require(ReplicatedStorage:WaitForChild("Shared").Meshes)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local Grottos = {}
 
@@ -27,6 +26,7 @@ export type Helpers = {
 	crystal: (Instance, Vector3, Color3, boolean?, Vector3?) -> (),
 	makeSeal: (Folder, any) -> (),
 	npcAvatar: (CFrame, string, number, { shirt: Color3, pants: Color3, skin: Color3 }) -> Model?,
+	merchant: (Model?, string, string) -> (),
 }
 
 -- What each grotto holds. seal: the Tide Seal kind on its tunnel (nil = open).
@@ -36,21 +36,21 @@ local KINDS = {
 		seal = nil,
 		glow = Color3.fromRGB(120, 230, 255),
 		ores = { { "DiamondCluster", 2 }, { "SunstoneVein", 2 }, { "AmethystGeode", 1 } },
-		npc = { name = "Pearl Diver", level = 60, line = "Not many find their way down here. Mind your air on the way back up.", shirt = Color3.fromRGB(60, 120, 150), pants = Color3.fromRGB(50, 60, 80), skin = Color3.fromRGB(196, 150, 112) },
+		npc = { name = "Pearl Diver", level = 60, trader = "pearl", shirt = Color3.fromRGB(60, 120, 150), pants = Color3.fromRGB(50, 60, 80), skin = Color3.fromRGB(196, 150, 112) },
 	},
 	{
 		name = "Drowned Hollow",
 		seal = "tide",
 		glow = Color3.fromRGB(150, 255, 200),
 		ores = { { "AmethystGeode", 2 }, { "DiamondCluster", 1 }, { "DiamondCluster", 2 } },
-		npc = { name = "Drowned Hermit", level = 120, line = "The tide sealed this place long ago. You cracked it. Interesting...", shirt = Color3.fromRGB(70, 96, 80), pants = Color3.fromRGB(56, 50, 44), skin = Color3.fromRGB(160, 176, 160) },
+		npc = { name = "Drowned Hermit", level = 85, trader = "hermit", shirt = Color3.fromRGB(70, 96, 80), pants = Color3.fromRGB(56, 50, 44), skin = Color3.fromRGB(160, 176, 160) },
 	},
 	{
 		name = "Abyssal Vault",
 		seal = "abyss",
 		glow = Color3.fromRGB(190, 120, 255),
 		ores = { { "ObsidianSpire", 2 }, { "MoonstoneCluster", 1 }, { "AmethystGeode", 2 } },
-		npc = { name = "Vault Keeper", level = 250, line = "Few have the steel for the Abyss Seal. What lies deeper is not ready for you yet.", shirt = Color3.fromRGB(40, 30, 60), pants = Color3.fromRGB(30, 26, 40), skin = Color3.fromRGB(120, 110, 150) },
+		npc = { name = "Vault Keeper", level = 100, trader = "keeper", shirt = Color3.fromRGB(40, 30, 60), pants = Color3.fromRGB(30, 26, 40), skin = Color3.fromRGB(120, 110, 150) },
 	},
 }
 
@@ -264,25 +264,15 @@ local function build(site: Vector3, kind, folder: Folder, nodes: Folder, helpers
 		end
 	end
 
-	-- The stranger who lives here (a placeholder for now: one line of talk).
+	-- The stranger who lives here: a trader who stays put (their stock and greeting
+	-- are in Wanderers.lua, kind npc.trader).
 	local spot = centre + side * (CHAMBER_R * 0.55)
 	local standAt = Vector3.new(spot.X, floorY, spot.Z)
 	do
 		local npc = helpers.npcAvatar(CFrame.lookAt(standAt, Vector3.new(mouth.X, floorY, mouth.Z)), kind.npc.name, kind.npc.level, kind.npc)
 		if npc then
 			npc.Parent = model
-			local head = npc:FindFirstChild("Head") :: BasePart?
-			if head then
-				local prompt = Instance.new("ProximityPrompt")
-				prompt.ActionText = "Talk"
-				prompt.ObjectText = kind.npc.name
-				prompt.MaxActivationDistance = 10
-				prompt.RequiresLineOfSight = false
-				prompt.Parent = head
-				prompt.Triggered:Connect(function(player)
-					Remotes.Notify:FireClient(player, kind.npc.name .. ": " .. kind.npc.line, "info")
-				end)
-			end
+			helpers.merchant(npc, kind.npc.trader, "the " .. kind.name)
 		end
 	end
 

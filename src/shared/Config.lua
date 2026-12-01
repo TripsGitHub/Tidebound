@@ -149,6 +149,9 @@ Config.XpPerCraft = 8
 
 -- World
 Config.DayLengthSeconds = 720 -- one full day/night cycle (12 minutes)
+-- Every trader restocks at once on this clock (Wanderers.lua): 180s is four restocks a
+-- day, so at least one always lands at night (night-only stock).
+Config.TraderRestockSeconds = 180
 Config.FreshDaySeconds = 480 -- a new server stays at 9 in the morning this long before time moves
 
 -- Optional assets. Paste an id like "rbxassetid://1234567890" to turn one on.
