@@ -15,8 +15,8 @@ local Sounds = {}
 -- Calm moods play one piece, then a silence (MusicGap), then another, like a
 -- survival game. Combat, Boss and Event loop until the moment is over.
 Sounds.MusicVolume = 1
-Sounds.MusicGap = { 60, 150 } -- seconds of quiet between calm pieces
-Sounds.MusicMaxSeconds = 150 -- a calm piece fades out after this long at most
+Sounds.MusicGap = { 20, 45 } -- seconds of quiet between calm pieces
+Sounds.MusicMaxSeconds = 210 -- a calm piece fades out after this long at most
 Sounds.BossMusicRange = 170 -- studs from a living boss before its music starts
 
 type Track = { id: number, name: string, volume: number?, loop: boolean?, maxLength: number? }
@@ -28,15 +28,19 @@ Sounds.Music = {
 	},
 	-- Daytime on the green and sandy islands.
 	Tropical = {
-		{ id = 1837879082, name = "Paradise Falls", volume = 0.4 },
-		{ id = 1837465295, name = "Marimba Paradise (no woodwind)", volume = 0.4 },
-		{ id = 9047880522, name = "Morning Spirit (Marimba Only)", volume = 0.45 },
-		{ id = 9047134387, name = "Tropical Breeze A", volume = 0.4 },
+		-- Melodic adventure pieces (the marimba "tycoon" tracks are gone).
+		{ id = 9046772245, name = "Pirate Adventure", volume = 0.4 },
+		{ id = 9047993541, name = "At The Cliffs", volume = 0.4 },
+		{ id = 9047995127, name = "To The Summit", volume = 0.4 },
+		{ id = 9047992265, name = "Around The World", volume = 0.4 },
+		{ id = 9047995144, name = "Trace And Trail", volume = 0.4 },
+		{ id = 9047995965, name = "The Last Great Rush", volume = 0.4 },
 	},
 	-- Night anywhere without its own night music.
 	Night = {
-		{ id = 73731220283940, name = "Mysterious Magic Underscore (Ambient Only)", volume = 0.45 },
-		{ id = 106152951949961, name = "Mysterious Endeavour Underscore (Ambient Only)", volume = 0.45 },
+		{ id = 9043326195, name = "Exploration (Alternate) A", volume = 0.4 },
+		{ id = 9043326223, name = "Exploration (Alternate) B", volume = 0.4 },
+		{ id = 94194106798335, name = "Call of the Canyon (No Percussion)", volume = 0.4 },
 		{ id = 9040437938, name = "Ancient Mystical Oasis A", volume = 0.4 },
 	},
 	Frost = {
@@ -122,11 +126,14 @@ Sounds.Ambience = {
 	Cave = { id = 9113731969, name = "Cave Presence Constant Eerie Musical Hum 4", volume = 0.3 },
 	CaveDrips = { id = 9126190860, name = "Water Drips Into Filled Bowl Cave Water Drop", volume = 0.25 },
 	Underwater = { id = 9112889917, name = "Underwater Ambience 1", volume = 0.5 },
+	-- Ore auras: loop around a special ore while you're near it (OreAuras below).
+	MoonstoneAura = { id = 9116390863, name = "Magic Glow Constant Distant Ringing Chimes 1", volume = 0.45 },
+	ObsidianAura = { id = 9119807688, name = "Synthesized Tones Energy Hum Undulating 1 (slowed)", volume = 0.4, speed = 0.6 },
 	-- Not a bed: loops while your health is under a quarter.
 	Heartbeat = { id = 9043365727, name = "HEARTBEAT 01 96BPM", volume = 0.5 },
 } :: { [string]: Bed }
 -- Loops that aren't world beds (Audio.lua plays these itself).
-Sounds.AmbienceIsLoopOnly = { Heartbeat = true } :: { [string]: boolean }
+Sounds.AmbienceIsLoopOnly = { Heartbeat = true, MoonstoneAura = true, ObsidianAura = true } :: { [string]: boolean }
 
 -- Structures that hum where they stand: StructureType -> an Ambience key.
 -- (No campfire crackle in the licensed libraries yet; add one here when found.)
@@ -150,9 +157,12 @@ type Sfx = {
 }
 Sounds.Sfx = {
 	-- Gathering
-	ChopWood = { ids = { 9113225979, 9113225986, 9113225985 }, volume = 0.55, pitch = { 0.9, 1.1 }, range = 120 },
-	HitStone = { ids = { 9125869504, 9125869495, 9125869138, 9125871199 }, volume = 0.55, pitch = { 0.9, 1.1 }, range = 120 },
-	HitBush = { ids = { 9113837381 }, volume = 0.5, pitch = { 0.9, 1.15 }, range = 80, stopAfter = 0.8 },
+	ChopWood = { ids = { 9113225979, 9113225986, 9113225985 }, volume = 0.5, pitch = { 0.9, 1.1 }, range = 120 },
+	-- Hits are short and punchy, all at one loudness (0.5) so none jumps out.
+	HitStone = { ids = { 9118630399, 9118631050, 9118607563, 9125869504 }, volume = 0.5, pitch = { 0.95, 1.1 }, range = 120, gap = 0.05 },
+	HitMetal = { ids = { 9125362690, 9113133597, 9125672726 }, volume = 0.4, pitch = { 1, 1.15 }, range = 120, stopAfter = 0.7, gap = 0.05 },
+	HitCrystal = { ids = { 9116394545, 9116394876, 9116394756 }, volume = 0.5, pitch = { 0.95, 1.15 }, range = 120, stopAfter = 1.2, gap = 0.05 },
+	HitBush = { ids = { 9114515381, 9114515384, 9114515375 }, volume = 0.5, pitch = { 1, 1.2 }, range = 80, stopAfter = 0.5, gap = 0.05 },
 	HitSlime = { ids = { 9125703162, 9125702439 }, volume = 0.5, range = 80 },
 	TreeFall = { ids = { 9117898125, 9117898308 }, volume = 0.6, pitch = { 0.95, 1.05 }, range = 220, stopAfter = 4, gap = 0.5 },
 	RockBreak = { ids = { 9125869797, 9118585978 }, volume = 0.65, pitch = { 0.85, 1 }, range = 180, gap = 0.3 },
@@ -160,10 +170,11 @@ Sounds.Sfx = {
 
 	-- Combat
 	Swing = { ids = { 12222200, 9126229255 }, volume = 0.35, pitch = { 0.9, 1.15 }, range = 60 },
-	HitFlesh = { ids = { 9113502506, 9113518407 }, volume = 0.55, pitch = { 0.9, 1.1 }, range = 100 },
-	HitWoodStructure = { ids = { 9120888980, 9120888847 }, volume = 0.55, range = 120 },
+	-- Players and creatures: a cartoon punch, not a realistic body thud.
+	HitFlesh = { ids = { 9117969687, 9117969717, 9117970193, 9117969878, 9117969892, 9117969990 }, volume = 0.5, pitch = { 0.95, 1.1 }, range = 100, gap = 0.05 },
+	HitWoodStructure = { ids = { 9120888980, 9120888847 }, volume = 0.5, range = 120, gap = 0.05 },
 	BowShot = { ids = { 9113161406, 9113160887 }, volume = 0.45, range = 100 },
-	Hurt = { ids = { 9114029789 }, volume = 0.4, pitch = { 0.95, 1.1 }, gap = 0.6 },
+	Hurt = { ids = { 9117970227, 9117969584 }, volume = 0.45, pitch = { 0.7, 0.8 }, gap = 0.4 },
 	Kill = { ids = { 1840271220 }, volume = 0.5, stopAfter = 3, gap = 1 },
 	Death = { ids = { 1836741188 }, volume = 0.6, gap = 2, length = 14 },
 
@@ -172,7 +183,7 @@ Sounds.Sfx = {
 	BuildWood = { ids = { 9113225986, 9120888980 }, volume = 0.6, pitch = { 0.85, 1 }, range = 120 },
 	BuildStone = { ids = { 9118634451 }, volume = 0.6, pitch = { 0.85, 1 }, range = 120 },
 	Equip = { ids = { 9113837941 }, volume = 0.3, pitch = { 1, 1.2 }, stopAfter = 0.5, gap = 0.15 },
-	Eat = { ids = { 9113138343 }, volume = 0.5, pitch = { 0.95, 1.1 }, gap = 0.3 },
+	Eat = { ids = { 9113660664, 9113660780, 9113138343 }, volume = 0.5, pitch = { 1, 1.15 }, gap = 0.2, stopAfter = 0.8 },
 	Splash = { ids = { 9125703162, 9125702439, 9125702803 }, volume = 0.5, range = 90, gap = 0.4 },
 	ChestOpen = { ids = { 9120873380, 9120873624 }, volume = 0.5 },
 	Hit = { ids = { 9120873199 }, volume = 0.5 }, -- the crate-opening screen
@@ -181,12 +192,19 @@ Sounds.Sfx = {
 
 	-- Stings (played over the music)
 	LevelUp = { ids = { 9116395089 }, volume = 0.6, pitch = { 1, 1 }, gap = 1 },
+	TribeFounded = { ids = { 85130118995016 }, volume = 0.55, pitch = { 1, 1 }, gap = 2 },
+	OreSparkle = { ids = { 9116420454, 9116420641, 9116420445 }, volume = 0.35, pitch = { 0.95, 1.15 }, range = 60, stopAfter = 2.5, gap = 1 },
 	QuestComplete = { ids = { 1836473422 }, volume = 0.5, pitch = { 1, 1 }, stopAfter = 6, gap = 1 },
 
 	-- Interface
 	Click = { ids = { 15675032796 }, volume = 0.35, pitch = { 0.97, 1.03 }, gap = 0.05 },
 	PanelOpen = { ids = { 15675037413 }, volume = 0.35, pitch = { 0.97, 1.03 } },
-	Error = { ids = { 15675059323 }, volume = 0.35, pitch = { 0.6, 0.65 }, gap = 0.3 },
+	Error = { ids = { 17208353912 }, volume = 0.5, pitch = { 1, 1 }, gap = 0.3 }, -- red notification
+	NotifyGood = { ids = { 17208361335 }, volume = 0.4, pitch = { 1, 1 }, gap = 0.3 }, -- green notification
+	NotifyInfo = { ids = { 17208372272 }, volume = 0.35, pitch = { 1, 1 }, gap = 0.3 }, -- plain notification
+	WorldNews = { ids = { 17208372272 }, volume = 0.4, pitch = { 0.85, 0.85 }, gap = 0.5 }, -- a server-wide announcement
+	-- An NPC greets you: a few quick babble blips, pitched to that NPC (Audio.greet).
+	NpcBlip = { ids = { 15675055424 }, volume = 0.4, pitch = { 1, 1 }, gap = 0.04, stopAfter = 0.25 },
 
 	-- World events
 	Rumble = { ids = { 9112795463 }, volume = 0.7, stopAfter = 6, gap = 2 },
@@ -218,8 +236,21 @@ Sounds.NodeHits = {
 	{ "Crop", "HitBush" },
 	{ "Wild", "HitBush" },
 	{ "Slime", "HitSlime" },
-	-- everything else (boulders, veins, seals, crystals): HitStone
+	{ "Moonstone", "HitCrystal" },
+	{ "Amethyst", "HitCrystal" },
+	{ "Diamond", "HitCrystal" },
+	{ "Crystal", "HitCrystal" },
+	{ "Vein", "HitMetal" },
+	-- everything else (boulders, spires, seals): HitStone
 }
+
+-- Special ores hum while you're near one: NodeType (substring) -> Ambience key.
+-- OreAuraRange: studs before it starts; the closest one sets the loudness.
+Sounds.OreAuras = {
+	{ "Moonstone", "MoonstoneAura" },
+	{ "Obsidian", "ObsidianAura" },
+}
+Sounds.OreAuraRange = 45
 
 -- Animal noises now and then when one is near you (AnimalType -> Sfx).
 Sounds.AnimalCalls = {
