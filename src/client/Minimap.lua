@@ -713,6 +713,12 @@ function Minimap.placeOwn()
 end
 
 function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
+	-- Input positions count the top bar; this HUD's positions don't (IgnoreGuiInset off).
+	local GuiService = game:GetService("GuiService")
+	local function guiPoint(input: InputObject): Vector2
+		local p = Vector2.new(input.Position.X, input.Position.Y)
+		return if parent.IgnoreGuiInset then p else p - GuiService:GetGuiInset()
+	end
 	ownLayer = new("Frame", { Parent = root, Name = "Own", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11 })
 	-- A dark wash behind the big map (it takes no clicks: a tap outside the map closes it).
 	local backdrop = new("Frame", { Parent = parent, Name = "MapBackdrop", Size = UDim2.new(1, 0, 1, 60), Position = UDim2.fromOffset(0, -60), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, Active = false, Visible = false, ZIndex = 0 })
@@ -842,7 +848,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 		if input.KeyCode == Enum.KeyCode.Escape then
 			setBig(false)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			local at = Vector2.new(input.Position.X, input.Position.Y) - frame.AbsolutePosition
+			local at = guiPoint(input) - frame.AbsolutePosition
 			if at.X < -4 or at.Y < -4 or at.X > SIZE + 4 or at.Y > SIZE + 30 then
 				setBig(false)
 			end
@@ -858,7 +864,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 			if input.UserInputType == Enum.UserInputType.Touch then
 				touches += 1
 			end
-			downAt = Vector2.new(input.Position.X, input.Position.Y)
+			downAt = guiPoint(input)
 			dragging = false
 		end
 	end)
@@ -867,7 +873,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			local now = Vector2.new(input.Position.X, input.Position.Y)
+			local now = guiPoint(input)
 			if not dragging and (now - (downAt :: Vector2)).Magnitude > 8 then
 				dragging = true
 				closeMenu()
