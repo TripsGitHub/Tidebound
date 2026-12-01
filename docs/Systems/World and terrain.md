@@ -16,7 +16,7 @@ Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/serv
 - Grottos under the open sea: Pearl Grotto, Drowned Hollow, Abyssal Vault.
 
 ## Bake (WorldBake.lua)
-- All terrain (islands, sea floor, caves, grottos) is baked once in Studio and saved in the place; servers only lay parts (trees, ores, props, NPCs) on top. Current `WorldBake.VERSION` is 16 (coded 2026-12-01, needs a rebake; v150 has bake 15).
+- All terrain (islands, sea floor, caves, grottos) is baked once in Studio and saved in the place; servers only lay parts (trees, ores, props, NPCs) on top. Current `WorldBake.VERSION` is 16 (baked and published 2026-12-01). Bake 16 log: crack fill 4,210 columns, sliver fill 1,165,395 voxels, 80 cave path bits reopened after the fill; in Play 2 of 33,930 cave path samples are solid (was 204).
 - Bump VERSION whenever terrain code changes, then rebake (command in [[Workflow]]).
 
 ## Settle and crack fill (WorldSettle.lua)
