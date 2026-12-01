@@ -22,6 +22,13 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 	if held and held ~= "rock" then
 		table.insert(lost, held)
 	end
+	-- Everything brought out during the fight goes too.
+	for _, itemId in Inventory.combatOut(player) do
+		if itemId ~= "rock" and not table.find(lost, itemId) then
+			table.insert(lost, itemId)
+		end
+	end
+	Inventory.clearCombatOut(player)
 	for slot, itemId in Inventory.getArmour(player) do
 		if slot ~= "bag" and not table.find(lost, itemId) then
 			table.insert(lost, itemId)

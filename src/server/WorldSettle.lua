@@ -390,7 +390,7 @@ function WorldSettle.fillCracks(extent: number, keep: { Vector3 }?): number
 					end
 					local rim = math.min(left, right)
 					local deep = rim - y
-					if deep > 5 and deep < 40 and math.abs(left - right) < 14 and not kept(i * ST, j * ST) then
+					if deep > 4 and deep < 90 and math.abs(left - right) < 20 and not kept(i * ST, j * ST) then
 						local top = rim - 1
 						local m = lm or Enum.Material.Sand
 						if m == Enum.Material.Water or m == Enum.Material.Air then

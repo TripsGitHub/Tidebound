@@ -205,4 +205,26 @@ function Mobile.start(hud: ScreenGui)
 	end)
 end
 
+-- On touch screens, dragging a dropped item with a finger could leave it stuck in
+-- mid-air under the screen, so drops can't be dragged there: tap them to pick up.
+function Mobile.noDropDrag()
+	local UIS = game:GetService("UserInputService")
+	if not UIS.TouchEnabled or UIS.KeyboardEnabled then
+		return
+	end
+	local function off(d: Instance)
+		if d:IsA("DragDetector") then
+			d.Enabled = false
+		end
+	end
+	local drops = workspace:WaitForChild("Drops", 30)
+	if not drops then
+		return
+	end
+	for _, d in drops:GetDescendants() do
+		off(d)
+	end
+	drops.DescendantAdded:Connect(off)
+end
+
 return Mobile

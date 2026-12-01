@@ -210,7 +210,7 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 		end
 		return
 	end
-	local defense = Inventory.defense(victim, "player")
+	local defense = Inventory.defense(victim, "player") * Config.PvpArmourScale
 	local dealt = Config.pvpDamage(item.damage or Config.UnarmedDamage) * (1 - defense)
 	humanoid:TakeDamage(dealt)
 	Combat.playerHit(attacker, victim, Inventory.getEquipped(attacker))

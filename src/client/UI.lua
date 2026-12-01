@@ -427,11 +427,34 @@ local lastSelected: { [string]: boolean } = {}
 local SLOT = 66 -- hotbar slot size in pixels
 
 local spinSince: { [string]: number } = {} -- when each held item started turning
+local hotbarGhost: Frame? = nil
 local function rebuildHotbar()
+	-- The new slots' item pictures take a frame or two to draw, so the old slots
+	-- stay on top, frozen where they were, until then: no flicker on switching.
+	if not hotbarGhost or not hotbarGhost.Parent then
+		hotbarGhost = new("Frame", { Name = "HotbarGhost", Parent = hotbar.Parent, AnchorPoint = hotbar.AnchorPoint, Position = hotbar.Position, Size = hotbar.Size, BackgroundTransparency = 1, ZIndex = hotbar.ZIndex + 1 })
+	end
+	local ghost = hotbarGhost :: Frame
+	ghost.Position, ghost.Size = hotbar.Position, hotbar.Size
+	local origin = hotbar.AbsolutePosition
+	local old = {}
 	for _, c in hotbar:GetChildren() do
 		if c:IsA("GuiObject") then
-			c:Destroy()
+			local at = c.AbsolutePosition - origin
+			c.Position = UDim2.fromOffset(at.X, at.Y)
+			c.Parent = ghost
+			table.insert(old, c)
 		end
+	end
+	if #old > 0 then
+		task.spawn(function()
+			RunService.RenderStepped:Wait()
+			RunService.RenderStepped:Wait()
+			RunService.RenderStepped:Wait()
+			for _, c in old do
+				c:Destroy()
+			end
+		end)
 	end
 	local ids = UI.hotbarIds()
 	table.clear(slotButtons)
@@ -475,6 +498,27 @@ local function rebuildHotbar()
 				label({ Parent = tag, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(34, 18), Text = tostring(arrows), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 15, TextColor3 = if arrows > 0 then C.text else C.bad, ZIndex = 3 })
 			elseif (state.items[id] or 0) > 1 then
 				label({ Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(44, 16), Text = tostring(state.items[id]), TextScaled = false, TextSize = 15, ZIndex = 3 })
+			end
+			if item.soulBoost then
+				-- Soul cooldown: a dark cover over the slot that drains away as it recharges.
+				local cover = new("Frame", { Parent = slot, Name = "Cooldown", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 4, Visible = false }, { UIKit.round() })
+				local secs = label({ Parent = slot, Size = UDim2.fromScale(1, 1), Text = "", TextScaled = false, TextSize = 16, ZIndex = 5 })
+				task.spawn(function()
+					while cover.Parent do
+						local ready = player:GetAttribute("SoulReadyAt") or 0
+						local total = player:GetAttribute("SoulCooldown") or 90
+						local left = ready - workspace:GetServerTimeNow()
+						if left > 0 then
+							cover.Visible = true
+							cover.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))
+							secs.Text = tostring(math.ceil(left))
+						else
+							cover.Visible = false
+							secs.Text = ""
+						end
+						task.wait(0.1)
+					end
+				end)
 			end
 			if Favourites.has(id) then
 				label({ Parent = slot, Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(14, 14), Text = "★", TextColor3 = C.star, TextScaled = false, TextSize = 13, ZIndex = 3 })

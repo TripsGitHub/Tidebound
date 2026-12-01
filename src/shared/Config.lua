@@ -17,9 +17,9 @@ Config.BaseBagSize = 60 -- how many items you can carry with no bag equipped
 --    the nearest solid part of it is within reach; you turn to face it as you swing.
 --  * Contact: swing without pointing at anything and your tool hits whatever it
 --    touches: the nearest thing right in front of you.
-Config.HitRange = 10 -- click reach (studs) to a tree, rock or animal's nearest part
-Config.PvpRange = 9 -- click reach to another player's body
-Config.ContactRange = 4.5 -- what your swinging tool touches
+Config.HitRange = 12 -- click reach (studs) to a tree, rock or animal's nearest part
+Config.PvpRange = 11 -- click reach to another player's body
+Config.ContactRange = 5.5 -- what your swinging tool touches
 Config.AimDot = 0.2 -- contact hits only land in front of you (about 80 degrees either side)
 Config.HeldScale = 1.3 -- tools in your hand are drawn this much bigger
 Config.PickupRange = 18 -- how far you can pick up dropped items from
@@ -31,18 +31,23 @@ Config.ChestCapacity = 400 -- items one storage chest holds
 Config.SpawnNoBuildRadius = 25 -- nobody can build right on top of the spawn
 
 -- Drops
-Config.DropScale = 2 -- items on the ground are drawn this much bigger than their icon model
+Config.DropScale = 1.3 -- items on the ground are drawn this much bigger than their icon model
 Config.DropLifetime = 180 -- seconds before an item on the ground disappears
 Config.LootSackLifetime = 300
 
 -- Combat
 Config.UnarmedDamage = 5
--- Against players, weapon damage is flattened so the best gear can't two-shot
--- someone: weak weapons stay about the same, a 94-damage Lunar Crossbow does 41
--- before armour. Beasts and bosses still take the full listed damage.
+-- Against players, weapon damage is flattened a little so the best gear can't
+-- one-shot (a 71-damage Lunar Sword does 52 before armour), and armour only counts
+-- for PvpArmourScale of its value, so a full Lunar set takes about half off rather
+-- than nearly all of it. Beasts and bosses still take the full listed damage.
 function Config.pvpDamage(damage: number): number
-	return math.min(damage, 8 + damage * 0.35)
+	return math.min(damage, 10 + damage * 0.6)
 end
+Config.PvpArmourScale = 0.6
+-- Healing from food while in combat: a slow trickle, so eating can't out-heal a fight.
+Config.SoulCooldown = 90 -- seconds between eating Souls
+Config.CombatHealChunk = 2 -- health per heal tick in combat (out of combat: 6)
 -- Combat (Island Tribes rules): hitting or being hit by a player tags you "in combat"
 -- for CombatTagSeconds. Leaving the game while tagged drops your held tool and armour
 -- where you stood.
@@ -60,29 +65,31 @@ Config.AirRefillRate = 6 -- air comes back this many times faster than it runs o
 Config.DrownDamagePerSecond = 10
 
 -- Progression
--- Levels run to 250 on a slow curve: quick at first, then a long grind.
-Config.MaxLevel = 250
+-- Levels run to 100. Early levels come every minute or two, and the gaps grow
+-- gently (level 50 to 51 is about four times level 10 to 11, not dozens of times).
+Config.MaxLevel = 100
 function Config.XpForLevel(level: number): number
-	-- XP needed to go from `level` to `level + 1`. The first few levels are a little
-	-- cheaper so new players see a level-up soon, but no level comes for free.
-	local early = math.min(1, 0.8 + level * 0.04)
-	return math.floor((15 + level * 3 + level * level * 0.12) * early)
+	-- XP needed to go from `level` to `level + 1`.
+	return math.floor(10 + level * 4 + level * level * 0.06)
 end
--- No bonus XP: the early game is paced by gathering, not handed out.
-function Config.XpBonus(_level: number): number
+-- Bonus XP while you're new: double up to level 10, easing back to normal by 30.
+function Config.XpBonus(level: number): number
+	if level < 10 then
+		return 2
+	elseif level < 30 then
+		return 1 + (30 - level) / 20
+	end
 	return 1
 end
 -- XP for each piece a campfire smelts, by what goes in (rarer ore, more XP).
 Config.SmeltXp = { silver_ore = 10, gold_ore = 18, sunstone = 30, raw_meat = 3, raw_fish = 3, mushroom = 2, potato = 2 }
--- Recipes and ores are written on a 1-20 scale (see Recipes.lua and Ores.lua); this
--- spreads them over levels 1-200 on a curve, leaving 200-250 for the very end of the
--- game. Wood gear stays in the first few levels (1-8), stone around 20-35, and the
--- gaps widen from there.
 function Config.ScaleLevel(level: number): number
+	-- Recipes and ores are written on a 1-20 scale: spread over levels 1-85, leaving
+	-- the last levels for the very end. Wood 1-5, stone about 8-15.
 	if level <= 1 then
 		return 1
 	end
-	return math.floor(1 + (level - 1) ^ 1.75 * 1.15 + 0.5)
+	return math.floor(1 + (level - 1) ^ 1.5 + 0.5)
 end
 
 -- Items you get for reaching a level: a little help early on, no crates until 30.
@@ -96,11 +103,11 @@ Config.LevelRewards = {
 -- Which crate a level-up hands out: the loot matches the level you reached, so early
 -- crates hold early materials and late crates hold late ones.
 function Config.crateForLevel(level: number): string
-	if level >= 150 then
+	if level >= 80 then
 		return "mythic_crate"
-	elseif level >= 80 then
+	elseif level >= 50 then
 		return "epic_crate"
-	elseif level >= 30 then
+	elseif level >= 20 then
 		return "rare_crate"
 	end
 	return "supply_crate"
@@ -113,7 +120,7 @@ function Config.rewardsFor(level: number): { [string]: number }
 		local key = if id == "supply_crate" then Config.crateForLevel(level) else id
 		r[key] = (r[key] or 0) + n
 	end
-	if level >= 30 and level % 10 == 0 then
+	if level >= 20 and level % 10 == 0 then
 		local crate = Config.crateForLevel(level)
 		r[crate] = (r[crate] or 0) + 1
 	end
@@ -121,7 +128,7 @@ function Config.rewardsFor(level: number): { [string]: number }
 end
 -- Shells for reaching a level: none for the first few, then a quarter of the level.
 function Config.levelShells(level: number): number
-	return math.floor(level / 4)
+	return math.floor(level / 3) + 2
 end
 -- Hotbar slots grow with your level: 5 to start, up to 10.
 Config.HotbarSlots = { { 1, 5 }, { 25, 6 }, { 60, 7 }, { 100, 8 }, { 150, 9 }, { 200, 10 } }

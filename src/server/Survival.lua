@@ -36,6 +36,17 @@ function Survival.consume(player: Player, itemId: string): boolean
 	if not humanoid or humanoid.Health <= 0 then
 		return false
 	end
+	-- Souls have a cooldown (shown filling on the hotbar slot, see UI.lua).
+	if item.soulBoost then
+		local ready = player:GetAttribute("SoulReadyAt") or 0
+		local t = workspace:GetServerTimeNow()
+		if t < ready then
+			Remotes.Notify:FireClient(player, string.format("You can eat another Soul in %ds", math.ceil(ready - t)), "warn")
+			return false
+		end
+		player:SetAttribute("SoulReadyAt", t + Config.SoulCooldown)
+		player:SetAttribute("SoulCooldown", Config.SoulCooldown)
+	end
 	lastEat[player] = now
 	local hunger = player:GetAttribute("Hunger") or 0
 	player:SetAttribute("Hunger", math.min(Config.MaxHunger, hunger + (item.hunger or 0)))
@@ -177,7 +188,8 @@ function Survival.start()
 						player:SetAttribute("HealPool", 0)
 					else
 						local room = humanoid.MaxHealth - humanoid.Health
-						local step = math.min(pool, HEAL_CHUNK * (if Survival.soulBoosted(player) then 2 else 1), room)
+						local chunk = if player:GetAttribute("InCombat") then Config.CombatHealChunk else HEAL_CHUNK
+						local step = math.min(pool, chunk * (if Survival.soulBoosted(player) then 2 else 1), room)
 						humanoid.Health += step
 						-- A full bar stops the trickle: the rest of the food is wasted.
 						local left = if room - step <= 0.01 then 0 else pool - step

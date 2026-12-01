@@ -263,4 +263,31 @@ for _, ore in require(script.Parent.Ores) do
 	}
 end
 
+-- Sticks were too rare: every tree drops 3-5 of them (and berry bushes 1-2).
+for _, def in Nodes do
+	if type(def) == "table" and def.drops then
+		local isTree = false
+		for _, d in def.drops do
+			if d.item == "log" then
+				isTree = true
+			end
+		end
+		local stick = nil
+		for _, d in def.drops do
+			if d.item == "stick" then
+				stick = d
+			end
+		end
+		if isTree then
+			if stick then
+				stick.min, stick.max = math.max(stick.min, 3), math.max(stick.max, 5)
+			else
+				table.insert(def.drops, { item = "stick", min = 3, max = 5 })
+			end
+		elseif stick then
+			stick.min, stick.max = math.max(stick.min, 1), math.max(stick.max, 2)
+		end
+	end
+end
+
 return Nodes

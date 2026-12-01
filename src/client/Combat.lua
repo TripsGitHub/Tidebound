@@ -200,7 +200,7 @@ end
 function Combat.init(root: ScreenGui)
 	task.spawn(startOverlay)
 	-- Warning over the hotbar while you're in combat.
-	local warning = UIKit.label({ Parent = root, Name = "CombatWarning", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(640, 24), Text = "You are in combat! If you log out you will lose your equipped items!", TextScaled = false, TextSize = 20, TextColor3 = RED, TextStrokeColor3 = Color3.fromRGB(40, 6, 4), Visible = false })
+	local warning = UIKit.label({ Parent = root, Name = "CombatWarning", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(780, 24), Text = "In combat! Die or log out and you lose every weapon and tool you brought out, plus your armour!", TextScaled = false, TextSize = 20, TextColor3 = RED, TextStrokeColor3 = Color3.fromRGB(40, 6, 4), Visible = false })
 	local function refresh()
 		warning.Visible = player:GetAttribute("InCombat") == true
 	end

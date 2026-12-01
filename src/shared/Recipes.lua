@@ -66,6 +66,7 @@ local Recipes = {
 	{ id = "stone_roof", tab = "Buildables", level = 8, cost = { stone = 12, log = 4 } },
 
 	-- Round 7: lights, beds, traps, ladders, carts, rafts, shields, bows
+	{ id = "tribe_totem", tab = "Buildables", level = 6, cost = { log = 20, stone = 20, leaves = 10 } },
 	{ id = "torch", tab = "Buildables", level = 2, cost = { stick = 3, leaves = 2, log = 1 } },
 	{ id = "ladder", tab = "Buildables", level = 3, cost = { log = 4, stick = 6 } },
 	{ id = "bed", tab = "Buildables", level = 3, cost = { log = 8, leaves = 10, leather = 3 } },

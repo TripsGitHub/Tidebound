@@ -171,6 +171,32 @@ end
 -- Round 7 structures -----------------------------------------------------------
 local Tiers = require(Shared.Tiers)
 
+-- A tribe totem: a carved pole of stacked faces under a tribe-coloured banner and a
+-- glowing crown. Placed by a tribe chief (see onPlace); pays Shells while it stands.
+function builders.TribeTotem(model: Model, cf: CFrame, size: Vector3, owner: Player?)
+	local base = -size.Y / 2
+	local core = part(model, true, { Name = "Core", Size = Vector3.new(2.6, size.Y, 2.6), CFrame = cf, Color = WOOD_DARK, Material = Enum.Material.Wood })
+	part(model, false, { Name = "Footing", Size = Vector3.new(size.X, 0.8, size.Z), CFrame = cf * CFrame.new(0, base + 0.4, 0), Color = STONE_DARK, Material = Enum.Material.Slate })
+	local colour = (owner and owner:GetAttribute("TribeColor")) or Color3.fromRGB(214, 64, 52)
+	for i = 0, 2 do
+		local y = base + 2 + i * 2.9
+		local face = part(model, false, { Name = "Face", Size = Vector3.new(3, 2.4, 3), CFrame = cf * CFrame.new(0, y, 0) * CFrame.Angles(0, math.rad(i * 30), 0), Color = if i % 2 == 0 then WOOD else WOOD_LIGHT, Material = Enum.Material.Wood })
+		for sx = -1, 1, 2 do
+			part(model, false, { Name = "Eye", Size = Vector3.new(0.5, 0.4, 0.2), CFrame = face.CFrame * CFrame.new(sx * 0.6, 0.35, -1.55), Color = Color3.fromRGB(30, 22, 16), Material = Enum.Material.SmoothPlastic })
+		end
+		part(model, false, { Name = "Mouth", Size = Vector3.new(1.4, 0.35, 0.2), CFrame = face.CFrame * CFrame.new(0, -0.55, -1.55), Color = colour, Material = Enum.Material.SmoothPlastic })
+	end
+	for sx = -1, 1, 2 do
+		part(model, false, { Name = "Wing", Size = Vector3.new(2.2, 0.5, 0.9), CFrame = cf * CFrame.new(sx * 2.2, base + 8.6, 0) * CFrame.Angles(0, 0, math.rad(sx * -20)), Color = colour, Material = Enum.Material.Wood })
+	end
+	part(model, false, { Name = "Banner", Size = Vector3.new(0.15, 2.6, 1.8), CFrame = cf * CFrame.new(1.4, base + 6.6, 0), Color = colour, Material = Enum.Material.Fabric })
+	local crown = part(model, false, { Name = "Crown", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 1.4), CFrame = cf * CFrame.new(0, size.Y / 2 + 0.3, 0), Color = colour, Material = Enum.Material.Neon })
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = colour, 18, 1.4
+	light.Parent = crown
+	return core
+end
+
 -- A torch on a stake: wrapped head, a flame and a warm light.
 function builders.Torch(model: Model, cf: CFrame, size: Vector3)
 	local core = part(model, true, { Name = "Core", Size = Vector3.new(0.7, size.Y, 0.7), CFrame = cf, Color = WOOD_DARK, Material = Enum.Material.Wood })
@@ -824,6 +850,19 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 			return
 		end
 	end
+	local tribeName = player:GetAttribute("Tribe")
+	if def.totem then
+		if not tribeName or player:GetAttribute("TribeChief") ~= true then
+			Remotes.Notify:FireClient(player, "Only a tribe chief can place a Tribe Totem", "warn")
+			return
+		end
+		for _, m in workspace.Structures:GetChildren() do
+			if m:GetAttribute("TotemTribe") == tribeName then
+				Remotes.Notify:FireClient(player, "Your tribe already has a totem standing", "warn")
+				return
+			end
+		end
+	end
 	local size = Structures.sizeFor(item.structure, n)
 	local pos = position :: Vector3
 	if (pos - root.Position).Magnitude > Config.BuildRange + size.X / 2 then
@@ -897,6 +936,10 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		clearGround(cf, size)
 	end
 	local placed = construct(player.UserId, player, itemId, cf, n)
+	if def.totem then
+		placed:SetAttribute("TotemTribe", tribeName)
+		placed:SetAttribute("PlacedAt", os.time())
+	end
 	Crafting.placed(player, itemId)
 	if Structures.isBase(item.structure) then
 		dressBase(placed, params)
@@ -1084,5 +1127,30 @@ function Building.removePlayer(player: Player)
 	end)
 end
 Players.PlayerRemoving:Connect(Building.removePlayer)
+
+-- Tribe totems pay out: every TOTEM_EVERY seconds each online member of the tribe
+-- gets Shells, 1 at first plus 1 for every 10 minutes the totem has stood, up to
+-- TOTEM_CAP. Breaking the totem resets it (a new one starts from 1 again).
+local TOTEM_EVERY, TOTEM_CAP = 120, 12
+task.spawn(function()
+	local Progression = require(script.Parent.Progression)
+	while true do
+		task.wait(TOTEM_EVERY)
+		local structures = workspace:FindFirstChild("Structures")
+		for _, m in if structures then structures:GetChildren() else {} do
+			local tribe = m:GetAttribute("TotemTribe")
+			if tribe and (m:GetAttribute("HP") or 0) > 0 then
+				local age = os.time() - (m:GetAttribute("PlacedAt") or os.time())
+				local pay = math.min(TOTEM_CAP, 1 + math.floor(age / 600))
+				for _, p in Players:GetPlayers() do
+					if p:GetAttribute("Tribe") == tribe then
+						Progression.addShells(p, pay)
+						Remotes.Notify:FireClient(p, "+" .. pay .. " Shells from your tribe totem", "good")
+					end
+				end
+			end
+		end
+	end
+end)
 
 return Building

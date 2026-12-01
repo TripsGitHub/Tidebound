@@ -110,6 +110,7 @@ require(script.Parent.Wildlife).start()
 require(script.Parent.Vehicles).start()
 Anim.start()
 task.spawn(Locks.start)
+task.spawn(require(Client.Mobile).noDropDrag)
 Nameplates.start()
 Minimap.init(UI.root :: ScreenGui)
 require(script.Parent.BossBar).init(UI.root :: ScreenGui)
@@ -200,8 +201,15 @@ local function tryPickup()
 		return
 	end
 	nextPickup = now + 0.15
-	-- Whatever's under the mouse first; with nothing there, the nearest thing in reach.
-	local target = Hover.dropUnderMouse() or Hover.nearestDrop()
+	-- Whatever's under the mouse always wins; only with no drop under the mouse at
+	-- all does the nearest thing in reach get picked up instead.
+	local info = Hover.get()
+	local target = Hover.dropUnderMouse()
+	if not target and info.kind == "drop" and info.target then
+		-- Pointing at a drop that's a bit too far: pick nothing else up instead.
+		return
+	end
+	target = target or Hover.nearestDrop()
 	if target then
 		Remotes.PickUp:FireServer(target)
 	end
