@@ -719,6 +719,11 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 		local p = Vector2.new(input.Position.X, input.Position.Y)
 		return if parent.IgnoreGuiInset then p else p - GuiService:GetGuiInset()
 	end
+	-- The HUD is scaled to the screen (UIScale): screen pixels per map unit.
+	local function uiScale(): number
+		local k = root.AbsoluteSize.X / SIZE
+		return if k > 0.05 then k else 1
+	end
 	ownLayer = new("Frame", { Parent = root, Name = "Own", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11 })
 	-- A dark wash behind the big map (it takes no clicks: a tap outside the map closes it).
 	local backdrop = new("Frame", { Parent = parent, Name = "MapBackdrop", Size = UDim2.new(1, 0, 1, 60), Position = UDim2.fromOffset(0, -60), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, Active = false, Visible = false, ZIndex = 0 })
@@ -821,7 +826,8 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 		closeMenu()
 		pan = Vector2.zero
 		local view = workspace.CurrentCamera.ViewportSize
-		SIZE = if on then math.floor(math.min(view.X, view.Y) * 0.82) else SMALL
+		local k = uiScale()
+		SIZE = if on then math.floor(math.min(view.X, view.Y) * 0.82 / k) else SMALL
 		frame.Size = UDim2.fromOffset(SIZE, SIZE)
 		root.Size = UDim2.fromOffset(SIZE, SIZE)
 		light.Size = UDim2.fromOffset(SIZE * 0.82, SIZE * 0.82)
@@ -848,7 +854,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 		if input.KeyCode == Enum.KeyCode.Escape then
 			setBig(false)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			local at = guiPoint(input) - frame.AbsolutePosition
+			local at = (guiPoint(input) - frame.AbsolutePosition) / uiScale()
 			if at.X < -4 or at.Y < -4 or at.X > SIZE + 4 or at.Y > SIZE + 30 then
 				setBig(false)
 			end
@@ -884,7 +890,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 					delta = now - (downAt :: Vector2)
 					downAt = now
 				end
-				pan -= delta / studScale()
+				pan -= delta / uiScale() / studScale()
 			end
 		end
 	end)
@@ -901,7 +907,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 			dragging = false
 			return
 		end
-		local at = start - root.AbsolutePosition
+		local at = (start - root.AbsolutePosition) / uiScale()
 		if at.X < 0 or at.Y < 0 or at.X > SIZE or at.Y > SIZE then
 			return
 		end
