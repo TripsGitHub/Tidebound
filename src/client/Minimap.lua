@@ -714,7 +714,8 @@ end
 
 function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 	ownLayer = new("Frame", { Parent = root, Name = "Own", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11 })
-	local backdrop = new("TextButton", { Parent = parent, Name = "MapBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 0 })
+	-- A dark wash behind the big map (it takes no clicks: a tap outside the map closes it).
+	local backdrop = new("Frame", { Parent = parent, Name = "MapBackdrop", Size = UDim2.new(1, 0, 1, 60), Position = UDim2.fromOffset(0, -60), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.45, Active = false, Visible = false, ZIndex = 0 })
 	local closeBig = new("TextButton", { Parent = frame, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 52), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = rgb(40, 30, 20), BackgroundTransparency = 0.35, Text = "[ ]", TextColor3 = rgb(255, 250, 235), TextSize = 12, FontFace = UIKit.FontFace, ZIndex = 12 }, {
 		new("UICorner", { CornerRadius = UDim.new(0, 5) }),
 	})
@@ -834,12 +835,17 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 	closeBig.MouseButton1Click:Connect(function()
 		setBig(not big)
 	end)
-	backdrop.MouseButton1Click:Connect(function()
-		setBig(false)
-	end)
 	UserInputService.InputBegan:Connect(function(input)
-		if big and input.KeyCode == Enum.KeyCode.Escape then
+		if not big then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Escape then
 			setBig(false)
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local at = Vector2.new(input.Position.X, input.Position.Y) - frame.AbsolutePosition
+			if at.X < -4 or at.Y < -4 or at.X > SIZE + 4 or at.Y > SIZE + 30 then
+				setBig(false)
+			end
 		end
 	end)
 
