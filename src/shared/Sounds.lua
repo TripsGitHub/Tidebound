@@ -215,6 +215,8 @@ Sounds.Sfx = {
 
 	-- Combat
 	Swing = { ids = { 12222200, 9126229255 }, volume = 0.35, pitch = { 0.9, 1.15 }, range = 60 },
+	-- A relic's swing (RelicFx.lua) adds a high, airy whoosh over the normal one.
+	RelicSwing = { ids = { 12222095 }, volume = 0.22, pitch = { 1.35, 1.6 }, range = 60, gap = 0.1 },
 	-- Players and creatures: a cartoon punch, not a realistic body thud.
 	HitFlesh = { ids = { 9117969687, 9117969717, 9117970193, 9117969878, 9117969892, 9117969990 }, volume = 0.5, pitch = { 0.95, 1.1 }, range = 100, gap = 0.05 },
 	HitWoodStructure = { ids = { 9120888980, 9120888847 }, volume = 0.5, range = 120, gap = 0.05 },

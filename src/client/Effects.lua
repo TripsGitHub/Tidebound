@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Items = require(ReplicatedStorage:WaitForChild("Shared").Items)
 local Nodes = require(ReplicatedStorage:WaitForChild("Shared").Nodes)
+local RelicFx = require(ReplicatedStorage:WaitForChild("Shared").RelicFx)
 local TweenService = game:GetService("TweenService")
 local Anim = require(script.Parent.Anim)
 
@@ -28,6 +29,11 @@ function Effects.swing(character: Model)
 	-- Your own swing is a flat sound; anyone else's comes from where they stand.
 	local me = game:GetService("Players").LocalPlayer.Character == character
 	Effects.sound("Swing", if me then nil else character:FindFirstChild("HumanoidRootPart"))
+	local heldNow = character:FindFirstChild("HeldItem")
+	local heldId = heldNow and heldNow:GetAttribute("ItemId")
+	if type(heldId) == "string" and RelicFx.look(heldId) then
+		Effects.sound("RelicSwing", if me then nil else character:FindFirstChild("HumanoidRootPart"))
+	end
 	if Config.Animations.Swing ~= "" and humanoid then
 		local track = loadedTracks[humanoid]
 		if not track then

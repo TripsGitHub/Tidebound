@@ -26,22 +26,22 @@ local Recipes = {
 	{ id = "maw_key", tab = "Tools", level = 9, cost = { key_fragment = 3, gold_bar = 4 } },
 	-- Trader-only gear (trader = which trader makes it, see Traders.lua). The
 	-- Blacksmith: boss gear and his own tools.
-	{ id = "fang_blade", tab = "Tools", level = 19, trader = "blacksmith", cost = { queen_fang = 1, diamond = 6, leather = 6 } },
-	{ id = "golem_harvester", tab = "Tools", level = 20, trader = "blacksmith", cost = { golem_heart = 1, obsidian = 8, stick = 6 } },
+	{ id = "fang_blade", tab = "Tools", level = 19, trader = "blacksmith", cost = { queen_fang = 1, diamond = 6, gold_bar = 3, leather = 4 } },
+	{ id = "golem_harvester", tab = "Tools", level = 20, trader = "blacksmith", cost = { golem_heart = 1, obsidian = 8, sunsteel_bar = 4 } },
 	{ id = "warden_pack", tab = "Armour", level = 19, trader = "blacksmith", cost = { warden_core = 1, amethyst = 4, leather = 12 } },
-	{ id = "ember_cleaver", tab = "Tools", level = 18, trader = "blacksmith", cost = { obsidian = 10, sunstone = 8, leather = 4 } },
-	{ id = "titan_harvester", tab = "Tools", level = 19, trader = "blacksmith", cost = { diamond = 8, obsidian = 6, moonstone = 4, stick = 6 } },
+	{ id = "ember_cleaver", tab = "Tools", level = 18, trader = "blacksmith", cost = { obsidian = 10, sunstone = 8, gold_bar = 4 } },
+	{ id = "titan_harvester", tab = "Tools", level = 19, trader = "blacksmith", cost = { diamond = 8, obsidian = 6, moonstone = 4, sunsteel_bar = 4 } },
 	-- The Reaper: the Soul Sword and its upgrades (each takes the last blade).
-	{ id = "soul_sword", tab = "Tools", level = 14, trader = "reaper", cost = { diamond = 6, sunstone = 4, leather = 4 } },
-	{ id = "soul_sword_2", tab = "Tools", level = 16, trader = "reaper", cost = { soul_sword = 1, soul = 4, amethyst = 6 } },
-	{ id = "soul_reaver", tab = "Tools", level = 18, trader = "reaper", cost = { soul_sword_2 = 1, soul = 10, obsidian = 6 } },
-	{ id = "reaper_scythe", tab = "Tools", level = 20, trader = "reaper", cost = { soul_reaver = 1, soul = 20, moonstone = 4 } },
+	{ id = "soul_sword", tab = "Tools", level = 14, trader = "reaper", cost = { diamond = 6, sunstone = 4, soul = 2 } },
+	{ id = "soul_sword_2", tab = "Tools", level = 16, trader = "reaper", cost = { soul_sword = 1, soul = 6, amethyst = 6 } },
+	{ id = "soul_reaver", tab = "Tools", level = 18, trader = "reaper", cost = { soul_sword_2 = 1, soul = 14, obsidian = 6, queen_fang = 1 } },
+	{ id = "reaper_scythe", tab = "Tools", level = 20, trader = "reaper", cost = { soul_reaver = 1, soul = 25, moonstone = 6, warden_core = 1 } },
 	-- The wandering merchant: crates and the rare crate-only materials.
 	{ id = "rare_crate", tab = "Tools", level = 4, trader = true, cost = { gold_ore = 8, leather = 6 } },
 	{ id = "epic_crate", tab = "Tools", level = 10, trader = true, cost = { diamond = 4, amethyst = 3 } },
 	{ id = "mythic_crate", tab = "Tools", level = 16, trader = true, cost = { moonstone = 6, diamond = 6, key_fragment = 2 } },
-	{ id = "star_shard", tab = "Tools", level = 15, trader = true, cost = { moonstone = 5, diamond = 3 } },
-	{ id = "abyss_pearl", tab = "Tools", level = 17, trader = true, cost = { moonstone = 8, obsidian = 6 } },
+	{ id = "star_shard", tab = "Tools", level = 15, trader = true, cost = { moonstone = 4, sunstone = 6, diamond = 2 } },
+	{ id = "abyss_pearl", tab = "Tools", level = 17, trader = true, cost = { moonstone = 6, amethyst = 3, obsidian = 4 } },
 	{ id = "ancient_rune", tab = "Tools", level = 17, trader = true, cost = { obsidian = 8, key_fragment = 3 } },
 
 	-- Slime armour: soaks up beasts' bites, weak against other players' blades.
@@ -131,13 +131,13 @@ end
 -- Aqua (Tidecaller, Mythic) gear: Moonstone plus the crate-only Mythic materials. Made
 -- only by the Fish (Traders.lua), never at the crafting menu.
 for _, r in {
-	{ "harvester", "Tools", 18, { moonstone = 8, star_shard = 3, ancient_rune = 1, stick = 4 } },
-	{ "sword", "Tools", 18, { moonstone = 10, star_shard = 3, abyss_pearl = 1 } },
+	{ "harvester", "Tools", 18, { moonstone = 8, star_shard = 3, ancient_rune = 1, queen_fang = 1 } },
+	{ "sword", "Tools", 18, { moonstone = 10, star_shard = 3, abyss_pearl = 1, warden_core = 1 } },
 	{ "shield", "Armour", 18, { moonstone = 8, star_shard = 2, abyss_pearl = 1 } },
 	{ "boots", "Armour", 18, { moonstone = 6, star_shard = 2, leather = 4 } },
 	{ "helmet", "Armour", 19, { moonstone = 9, star_shard = 3, ancient_rune = 1 } },
 	{ "legs", "Armour", 19, { moonstone = 12, star_shard = 3, abyss_pearl = 1 } },
-	{ "body", "Armour", 20, { moonstone = 15, star_shard = 4, abyss_pearl = 1, ancient_rune = 1 } },
+	{ "body", "Armour", 20, { moonstone = 15, star_shard = 4, abyss_pearl = 1, ancient_rune = 1, golem_heart = 1 } },
 	{ "bag", "Armour", 20, { moonstone = 10, star_shard = 3, ancient_rune = 2, leather = 10 } },
 } do
 	table.insert(Recipes, { id = "tidecaller_" .. r[1], tab = r[2], level = r[3], cost = r[4], trader = "fish" })

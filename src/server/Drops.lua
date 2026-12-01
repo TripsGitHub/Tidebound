@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
 local ItemModels = require(Shared.ItemModels)
+local RelicFx = require(Shared.RelicFx)
 local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 
@@ -66,6 +67,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	model:SetAttribute("Amount", amount)
 	local spin = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
 	model:PivotTo(CFrame.new(position) * spin)
+	RelicFx.apply(model, itemId) -- relics glow and sparkle on the ground too
 
 	-- Physics: the main part collides so it lands on the ground; the rest is welded on.
 	-- Small items get an invisible box round them to land on instead, so they never

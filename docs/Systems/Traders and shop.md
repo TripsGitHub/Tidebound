@@ -10,10 +10,15 @@ Files: `src/server/Traders.lua` (special traders), `src/server/Wanderers.lua` (e
 - Locked traders (Fish, Blacksmith, Reaper, Drowned Hermit, Vault Keeper) get a Talk prompt instead of Trade. Talking shows their cryptic line (`Release.CRYPTIC`) in your notices and in a speech bubble over their head for about 5 seconds (WorldBuilder `crypticTalk`).
 
 ## Special traders (never move; stand in secret rooms; you bring every material)
-- The Reaper: Soul Sword (54 dmg, real level 48), Soul Sword II (68), Soul Reaver (82), Reaper's Scythe (90). All soul-fed. Upgrades cost the previous sword plus Souls (4, 10, 20) and late ore.
-- The Blacksmith: Ember Cleaver (72 dmg, obsidian and sunstone), Fang Blade (110 dmg, Queen Fang), Warden Pack (bag 1000, Warden Core), Golem Harvester (40 dmg, Golem Heart), Titan Harvester (34 dmg, diamond, obsidian, moonstone).
-- The Fish: Aqua (tidecaller) gear, the mythic tier (sword 130 dmg, set 91%, made for beasts not PvP).
-- The Curio Dealer: crates (rare, epic, mythic) and crate-only materials (Star Shard, Abyss Pearl, Ancient Rune).
+Held back for now (see above): only the Curio Dealer trades, and only crates. Costs as of 2026-12-01, for when they open:
+- The Reaper: Soul Sword (diamond 6, sunstone 4, soul 2), Soul Sword II (Soul Sword, soul 6, amethyst 6), Soul Reaver (Soul Sword II, soul 14, obsidian 6, Queen's Fang), Reaper's Scythe (Soul Reaver, soul 25, moonstone 6, Warden Core). All soul-fed.
+- The Blacksmith: Ember Cleaver (obsidian 10, sunstone 8, gold bar 4), Fang Blade (Queen's Fang, diamond 6, gold bar 3, leather 4), Warden Pack (Warden Core, amethyst 4, leather 12), Golem Harvester (Golem Heart, obsidian 8, sunsteel bar 4), Titan Harvester (diamond 8, obsidian 6, moonstone 4, sunsteel bar 4).
+- The Fish: Aqua (tidecaller) gear, the mythic tier. Moonstone plus star shards, abyss pearls and ancient runes; the sword also takes a Warden Core, the harvester a Queen's Fang, the chest a Golem Heart.
+- The Curio Dealer: crates (rare, epic, mythic). The crate-only materials it used to make (Star Shard: moonstone 4, sunstone 6, diamond 2; Abyss Pearl: moonstone 6, amethyst 3, obsidian 4; Ancient Rune: obsidian 8, key fragment 3) are held back.
+
+## Relic looks (Blender set 5, RelicFx.lua)
+- Every held-back item has a Blender mesh (`assets/models/relics.obj`, see the models README): soul swords with a glowing edge and wings that grow per upgrade, a crescent scythe, a cleaver with a molten crack, a curved fang blade, a basalt pick with lava veins, a diamond-headed hammer, a crystal-topped Warden Pack, a star crystal cluster, a black pearl in a shell, a rune tablet, and an Aqua armour style (scale chest, fin-crested helmet, gold trim) with a trident harvester.
+- In hand and on the ground (RelicFx.lua): a soft light and particles in the relic's colour (soul wisps, embers, motes, sparkles, bubbles for Aqua); weapons and harvesters leave a glowing trail on each swing and add a high whoosh (Sounds `RelicSwing`).
 
 ## Stock and restocks (Wanderers.lua, all Shell and swap traders)
 - One shared clock: every trader restocks at once every `Config.TraderRestockSeconds` (180s, four times a 12 minute day, so one always lands at night). The panel shows "Restocks in m:ss". Workspace attribute `TraderRestockAt`.

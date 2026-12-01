@@ -6,6 +6,7 @@ local Items = require(Shared.Items)
 local ItemModels = require(Shared.ItemModels)
 local Config = require(Shared.Config)
 local ArmourModels = require(Shared.ArmourModels)
+local RelicFx = require(Shared.RelicFx)
 
 local Appearance = {}
 
@@ -102,6 +103,7 @@ function Appearance.setTool(player: Player, itemId: string?)
 	-- overhead, so turn the blade a quarter round its length to lead with the edge.
 	local edge = if slash then CFrame.Angles(0, math.rad(90), 0) else CFrame.identity
 	model:PivotTo(hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 + 0.1, 0) * CFrame.Angles(math.rad(tilt), 0, 0) * edge)
+	RelicFx.apply(model, itemId) -- light, particles and a swing trail on relics
 	weldModel(model, hand)
 	model.Parent = character
 end
