@@ -626,6 +626,11 @@ local function construct(ownerId: number, ownerPlayer: Player?, itemId: string, 
 	model:SetAttribute("HP", math.min(hp or maxHp, maxHp))
 	model:SetAttribute("MaxHP", maxHp)
 	model:SetAttribute("OwnerId", ownerId)
+	-- A totem rebuilt from a save or a moved base keeps paying its tribe.
+	if def.totem and ownerPlayer and ownerPlayer:GetAttribute("Tribe") then
+		model:SetAttribute("TotemTribe", ownerPlayer:GetAttribute("Tribe"))
+		model:SetAttribute("PlacedAt", os.time())
+	end
 	if ownerPlayer and ownerPlayer:GetAttribute("Tribe") ~= nil then
 		model:SetAttribute("OwnerTribe", ownerPlayer:GetAttribute("Tribe"))
 	end
