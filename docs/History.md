@@ -8,6 +8,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-01
+- Relic meshes checked in Studio (docs/previews/relics-studio.jpg): all 15 build from meshes and match the Blender render. Their front (gem, rune glyph, honeycomb) faces +Z in Roblox.
 - Relic looks: Blender meshes for every held-back item (set 5) with lights, particles, swing trails and a swing whoosh; new costs that use boss drops and bars. See [[Traders and shop]].
 - Big map: tap the map to open it big, drag to look around, pinch or scroll to zoom; pings for your tribe (45s, with a world beacon) and saved, filtered notes. See [[Map]].
 - Held back for later (Release.lua): Aqua gear and its three materials, the Blacksmith's and Reaper's gear, and the deep grotto traders. Their traders only say a cryptic line in a speech bubble. As Miles asked.

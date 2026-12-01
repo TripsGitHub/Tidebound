@@ -13,6 +13,7 @@
 
 ## Studio
 - Command bar at the bottom. A "Dangerous Command Detected" popup appears for these commands: click Continue.
+- The command bar caches required modules for the session. After Rojo syncs a change or after importing meshes, clone the folder first (`local S = game.ReplicatedStorage.Shared:Clone() S.Parent = game.ReplicatedStorage ... S:Destroy()`) and require from the clone, or the old code and old mesh list are used (relics showed as the old block models until this was done).
 - Rebake the map (edit mode, about 172 seconds). Needed whenever `WorldBake.VERSION` changes:
   `local s = game.ServerScriptService.Server:Clone() s.Parent = game.ServerStorage require(s.WorldBake).bakeInStudio() s:Destroy()`
   Output ends with "[WorldBake] baked version N".
