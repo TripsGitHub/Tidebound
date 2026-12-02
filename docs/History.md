@@ -10,6 +10,9 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
+## 2026-12-02
+- Animation, grips, reach and hit rate (Miles, round 7 list, matched to his Island Tribes clips): spline-smoothed keys with blend-in and ease-out; new IT-style hold (arm relaxed, tool ahead); new overhead chop and weapon combo; every tool grip checked (bows and crossbows fixed, scythe held upright); reach 14 / PvP 12 / contact 6.5; melee swings about every 0.7s like IT (was 0.41 to 0.49s). See [[Animation]], [[Combat and PvP]].
+
 ## 2026-12-01
 - Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
 - Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].

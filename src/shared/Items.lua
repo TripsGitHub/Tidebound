@@ -447,10 +447,13 @@ for _, key in { "sword", "harvester", "helmet", "body", "legs", "boots", "shield
 	end
 end
 
--- Faster swings for fighting and gathering alike: every tool and weapon a quarter quicker.
+-- Swing rate: melee tools swing at Island Tribes' pace (about 0.7s with a club);
+-- bows and crossbows keep their quicker scale. Numbers in Config.
+local Config = require(script.Parent.Config)
 for _, item in Items do
 	if type(item) == "table" and item.kind == "tool" and type(item.cooldown) == "number" then
-		item.cooldown = math.floor(item.cooldown * 0.75 * 100 + 0.5) / 100
+		local scale = if item.ranged then Config.RangedSwingScale else Config.MeleeSwingScale
+		item.cooldown = math.floor(item.cooldown * scale * 100 + 0.5) / 100
 	end
 end
 

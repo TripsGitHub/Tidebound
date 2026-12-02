@@ -4,7 +4,8 @@ Files: `src/server/Harvest.lua` (every hit), `src/shared/Reach.lua` (reach share
 
 ## Hitting
 - Two ways to hit: click on a target (lands if its nearest solid part is in reach) or swing at nothing (contact: hits the nearest thing in front, within about 80 degrees, Config.AimDot 0.2).
-- Reach: Config.HitRange 12 (trees, rocks, animals), Config.PvpRange 11 (players), Config.ContactRange 5.5.
+- Reach: Config.HitRange 14 (trees, rocks, animals), Config.PvpRange 12 (players), Config.ContactRange 6.5. Matched to Miles's "ideal reach" Island Tribes clip (2026-12-02): a palm chopped from about 13 studs, middle of the player to the trunk's near side. Was 12 / 11 / 5.5.
+- Swing rate: Island Tribes swings about every 0.7 to 0.75s holding click with a club (measured from Miles's clip). Melee cooldowns are scaled by Config.MeleeSwingScale 1.15 (was 0.75): sword 0.75s, club 0.69s, harvester and Rock 0.63s, Aqua sword 0.58s. Bows and crossbows keep Config.RangedSwingScale 0.75.
 - Click hits do not turn the player to face the target (removed: it snapped the character round).
 - Unarmed damage 5 (Config.UnarmedDamage). Tool numbers: [[Items and tiers]].
 

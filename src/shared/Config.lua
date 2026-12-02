@@ -17,11 +17,19 @@ Config.BaseBagSize = 60 -- how many items you can carry with no bag equipped
 --    the nearest solid part of it is within reach; you turn to face it as you swing.
 --  * Contact: swing without pointing at anything and your tool hits whatever it
 --    touches: the nearest thing right in front of you.
-Config.HitRange = 12 -- click reach (studs) to a tree, rock or animal's nearest part
-Config.PvpRange = 11 -- click reach to another player's body
-Config.ContactRange = 5.5 -- what your swinging tool touches
+-- Matched to Island Tribes (Miles's "ideal reach" clip, 2026-12-01): you chop a palm
+-- from about 13 studs away, measured from your middle to the trunk's nearest side.
+Config.HitRange = 14 -- click reach (studs) to a tree, rock or animal's nearest part
+Config.PvpRange = 12 -- click reach to another player's body
+Config.ContactRange = 6.5 -- what your swinging tool touches
 Config.AimDot = 0.2 -- contact hits only land in front of you (about 80 degrees either side)
 Config.HeldScale = 1.3 -- tools in your hand are drawn this much bigger
+-- Swing rate, matched to Island Tribes (Miles's clips, 2026-12-01): holding click
+-- with a club swings about every 0.7 to 0.75 seconds. Every melee tool's cooldown in
+-- Items.lua is multiplied by MeleeSwingScale (a sword 0.65 -> 0.75s, a club
+-- 0.6 -> 0.69s, a harvester 0.55 -> 0.63s); bows and crossbows by RangedSwingScale.
+Config.MeleeSwingScale = 1.15
+Config.RangedSwingScale = 0.75
 Config.PickupRange = 18 -- how far you can pick up dropped items from
 Config.BuildRange = 36 -- how far away you can place a structure
 Config.GridSize = 2 -- structures snap to this grid
