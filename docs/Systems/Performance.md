@@ -16,6 +16,13 @@ Files: `default.project.json` (streaming settings), `src/server/WorldBake.lua` (
 - NPC rigs: `Players:CreateHumanoidModelFromDescription` waits on Roblox's asset servers, so each hair and face pair is made once and cloned and recoloured after that (WorldBuilder `npcRig`).
 - Client waits for the Wanderers folder raised to 600 s (Minimap, Main), since players are in long before the scenes stage makes it.
 
+## Loading screen (2026-12-02, after Miles said it finished too early)
+- With streaming the old screen let you through as soon as Clover was grown, so the start screen stuttered while the server kept building and the map kept arriving, and pressing Play early dropped you on Clover Island before your totem or wash-up spots existed.
+- Now (Loading.client.lua) it waits for: the whole server build (`LoadingIndex` counts stages, 15 on a baked map; `WorldReady` is set by the last stage, or by Main if the build fails), `game.Loaded`, terrain under the spawn streamed in (15 s cap), the HUD's images preloaded (10 s cap), then a second of frames under 1/40 s (8 s cap). The bar shows the stage name; the first 80% is the server build.
+- A Skip loading button shows after 6 s (`SKIP_AFTER`) and goes straight to the start screen.
+- Main.server.lua `spawnWhenReady`: Play (or the 900 s menu timeout) only spawns you once `WorldReady` is set (3 min cap), so an early Play or Skip still wakes you at your bed, totem or a spawn spot. The after-Play screen says "The islands are still forming.." meanwhile.
+- Teleports on spawn (bed, totem, spawn spots) call `RequestStreamAroundAsync` first so the ground is there.
+
 ## Still heavy (ideas, not done)
 - Banana palms: 344 instances each (BananaPlant.lua). Fewer leaf pieces would cut 50k+ instances on the server.
 - Animals are moved by the server with PivotTo at 15 Hz, which replicates every part of every animal near a player.

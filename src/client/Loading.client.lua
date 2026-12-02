@@ -29,7 +29,8 @@ local Remotes = require(Shared.Remotes)
 
 local LOGO = Config.TitleLogo or ""
 local ART = Config.LoadingArt or ""
-local STEPS = 14 -- how many stage() calls WorldBuilder makes
+local STEPS = 15 -- how many stage() calls WorldBuilder makes on a baked map (workspace LoadingIndex)
+local SKIP_AFTER = 6 -- seconds before the Skip loading button shows
 local SAND = Color3.fromRGB(196, 176, 130) -- the HUD's panel tan
 local GREEN = Color3.fromRGB(88, 186, 74)
 local PURPLE = Color3.fromRGB(122, 64, 190)
@@ -175,42 +176,147 @@ card.ImageTransparency = 1
 tween(cardScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 tween(card, 0.3, { ImageTransparency = 0 })
 
--- Count the build steps as they come in.
-local seen: { [string]: boolean } = {}
-local steps = 0
-local function noteStep()
-	local s = workspace:GetAttribute("LoadingStep")
-	if type(s) == "string" and not seen[s] then
-		seen[s] = true
-		steps += 1
+-- Loading waits for everything, not just the spawn island, so the start screen
+-- isn't left stuttering while the server is still building and the map is still
+-- arriving:
+--   1. the server's whole world build (LoadingIndex counts its stages, WorldReady
+--      marks the end; Main also holds your spawn until then)
+--   2. game.Loaded, the ground round the spawn streamed in, and the HUD's images
+--   3. the frame rate settling (or 8 seconds, whichever comes first)
+-- The bar's first 80% is the server build, the rest this device. After SKIP_AFTER
+-- seconds a Skip loading button lets you go straight to the start screen; pressing
+-- Play early still waits for the world before you spawn (Main.server.lua).
+local phase = "world" -- world, device, settle
+local deviceDone = 0 -- 0 to 1 through the device steps
+local skipped = false
+
+local skip = new("TextButton", { Parent = card, Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -22), Size = UDim2.fromOffset(132, 30), BackgroundColor3 = Color3.fromRGB(58, 44, 28), BackgroundTransparency = 0.25, AutoButtonColor = false, Text = "Skip loading", FontFace = BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(246, 236, 210), TextStrokeTransparency = 0.4, TextStrokeColor3 = EDGE, Visible = false }, {
+	new("UICorner", { CornerRadius = UDim.new(0, 6) }),
+	new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(214, 190, 150), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+})
+local skipScale = new("UIScale", { Parent = skip, Scale = 1 })
+skip.MouseEnter:Connect(function()
+	tween(skipScale, 0.12, { Scale = 1.05 })
+end)
+skip.MouseLeave:Connect(function()
+	tween(skipScale, 0.12, { Scale = 1 })
+end)
+skip.Activated:Connect(function()
+	skipped = true
+end)
+task.delay(SKIP_AFTER, function()
+	if skip.Parent and phase ~= "done" then
+		skip.Visible = true
+		skip.TextTransparency = 1
+		skip.BackgroundTransparency = 1
+		tween(skip, 0.3, { TextTransparency = 0, BackgroundTransparency = 0.25 })
 	end
-end
-noteStep()
-workspace:GetAttributeChangedSignal("LoadingStep"):Connect(noteStep)
+end)
 
 local start = os.clock()
 local shown = 0
 local loadConn = RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock() - start
-	local ready = workspace:GetAttribute("SpawnReady") == true
-	local target = if ready then 1 else math.clamp(steps / STEPS, 0.04, 0.95)
-	shown += (target - shown) * math.min(1, dt * (if ready then 6 else 6))
+	local index = workspace:GetAttribute("LoadingIndex") or 0
+	local worldDone = workspace:GetAttribute("WorldReady") == true
+	local target
+	if phase == "world" and not worldDone then
+		target = math.clamp(index / STEPS, 0.03, 1) * 0.8
+	elseif phase == "done" then
+		target = 1
+	else
+		target = 0.8 + 0.2 * deviceDone
+	end
+	shown += (target - shown) * math.min(1, dt * 4)
 	fill.Size = UDim2.fromScale(shown, 1)
-	local n = if ready then math.max(steps, math.floor(shown * STEPS + 0.5)) else steps
-	barText.Text = "Loading" .. string.rep(".", 2 + math.floor(t * 2) % 2) .. " (" .. math.min(n, STEPS) .. "/" .. STEPS .. ")"
+	local dots = string.rep(".", 2 + math.floor(t * 2) % 2)
+	if phase == "world" and not worldDone then
+		local step = workspace:GetAttribute("LoadingStep")
+		barText.Text = (if type(step) == "string" then step else "Loading") .. dots .. " (" .. math.min(index, STEPS) .. "/" .. STEPS .. ")"
+	elseif phase == "settle" then
+		barText.Text = "Settling in" .. dots
+	else
+		barText.Text = "Loading the islands round you" .. dots
+	end
 	sun.Rotation = t * 90
 end)
 
-while not workspace:GetAttribute("SpawnReady") do
-	workspace:GetAttributeChangedSignal("SpawnReady"):Wait()
+-- Waits until done() is true, the player skips, or `limit` seconds pass.
+local function waitFor(done: () -> boolean, limit: number)
+	local t = os.clock()
+	while not done() and not skipped and os.clock() - t < limit do
+		task.wait(0.1)
+	end
 end
-if not game:IsLoaded() then
-	game.Loaded:Wait()
+
+-- 1. The server's world build.
+waitFor(function()
+	return workspace:GetAttribute("WorldReady") == true
+end, 240)
+-- (SpawnReady is always set by then, but a skip can come first.)
+waitFor(function()
+	return workspace:GetAttribute("SpawnReady") == true
+end, 240)
+phase = "device"
+
+-- 2. This device: the game itself, the ground round the spawn, the HUD's pictures.
+if not game:IsLoaded() and not skipped then
+	task.spawn(function()
+		game.Loaded:Wait()
+	end)
+	waitFor(function()
+		return game:IsLoaded()
+	end, 60)
 end
-task.wait(math.max(0, 1 - (os.clock() - start)))
-local waited = 0
-while shown < 0.99 and waited < 1 do
-	waited += task.wait()
+deviceDone = 0.3
+local spawnAt = workspace:WaitForChild("TideboundSpawn", 20) :: BasePart?
+if spawnAt and not skipped then
+	-- The server already focuses your streaming on the spawn while you're on the
+	-- menu; asking here too makes the wait explicit where the engine allows it.
+	task.spawn(pcall, player.RequestStreamAroundAsync, player, spawnAt.Position, 8)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	waitFor(function()
+		return workspace:Raycast(spawnAt.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params) ~= nil
+	end, 15)
+end
+deviceDone = 0.6
+if not skipped then
+	local images = {}
+	for _, d in player.PlayerGui:GetDescendants() do
+		if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" then
+			table.insert(images, d)
+		end
+	end
+	local finished = false
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, images)
+		finished = true
+	end)
+	waitFor(function()
+		return finished
+	end, 10)
+end
+deviceDone = 0.85
+
+-- 3. Let the frame rate settle: a second in a row of frames under 1/40 s.
+phase = "settle"
+if not skipped then
+	local calm, t0 = 0, os.clock()
+	while not skipped and calm < 1 and os.clock() - t0 < 8 do
+		local dt = RunService.RenderStepped:Wait()
+		calm = if dt < 1 / 40 then calm + dt else 0
+	end
+end
+deviceDone = 1
+phase = "done"
+skip.Visible = false
+if not skipped then
+	local waited = 0
+	while shown < 0.99 and waited < 1 do
+		waited += task.wait()
+	end
 end
 task.wait(0.1)
 
@@ -358,7 +464,9 @@ tween(bigScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
 tween(bigLogo, 0.6, { Rotation = 0 }, Enum.EasingStyle.Elastic)
 local await = text({ Parent = gui, ZIndex = 8, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.new(0.6, 0, 0, 26), TextSize = 20, Text = "" })
 task.spawn(function()
-	local line = "The islands await.."
+	-- Pressed Play (or skipped) before the world finished: the server holds the spawn
+	-- until your totem, bed or wash-up spot exists, so say why it's taking a moment.
+	local line = if workspace:GetAttribute("WorldReady") then "The islands await.." else "The islands are still forming.."
 	for i = 1, #line do
 		await.Text = string.sub(line, 1, i)
 		task.wait(0.022)
