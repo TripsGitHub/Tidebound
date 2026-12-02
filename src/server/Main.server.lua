@@ -41,6 +41,7 @@ task.spawn(function()
 	if not ok then
 		warn("[World] build failed: " .. tostring(err))
 		workspace:SetAttribute("SpawnReady", true) -- never leave players stuck loading
+		workspace:SetAttribute("WorldReady", true)
 	end
 end)
 while not workspace:GetAttribute("SpawnReady") do
@@ -90,6 +91,7 @@ local function onCharacterAdded(player: Player, character: Model)
 			task.defer(function()
 				local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root then
+					pcall(player.RequestStreamAroundAsync, player, bedAt, 5) -- the ground arrives first
 					character:PivotTo(CFrame.new(bedAt))
 				end
 			end)
@@ -111,6 +113,7 @@ local function onCharacterAdded(player: Player, character: Model)
 		if at then
 			task.defer(function()
 				if character.Parent then
+					pcall(player.RequestStreamAroundAsync, player, at, 5) -- the ground arrives first
 					character:PivotTo(CFrame.new(at))
 					Remotes.Notify:FireClient(player, if place == "your tribe totem" then "You woke up at your tribe totem" else "You washed up on " .. place, "good")
 				end
@@ -131,6 +134,21 @@ local function onCharacterAdded(player: Player, character: Model)
 	end)
 end
 
+-- Where you wake up (your totem, bed or a spawn point round the map) only exists once
+-- the whole world is built (WorldReady, set by WorldBuilder's last stage). Pressing
+-- Play or Skip loading early holds you on the "islands await" screen until then,
+-- instead of dropping you on Clover Island. Never longer than three minutes.
+local function spawnWhenReady(player: Player)
+	local t = os.clock()
+	while not workspace:GetAttribute("WorldReady") and os.clock() - t < 180 do
+		task.wait(0.25)
+	end
+	player.ReplicationFocus = nil
+	if player.Parent and not player.Character then
+		Avatar.load(player)
+	end
+end
+
 -- Nobody spawns until they press Play on the start screen (client Loading.client.lua).
 local waitingToPlay: { [Player]: boolean } = {}
 local function letIn(player: Player)
@@ -139,10 +157,7 @@ local function letIn(player: Player)
 		return -- not set up yet: onPlayerAdded spawns them when it gets there
 	end
 	waitingToPlay[player] = nil
-	player.ReplicationFocus = nil
-	if player.Parent and not player.Character then
-		Avatar.load(player)
-	end
+	task.spawn(spawnWhenReady, player)
 end
 Remotes.Play.OnServerEvent:Connect(letIn)
 
@@ -163,7 +178,7 @@ local function onPlayerAdded(player: Player)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
 	elseif player:GetAttribute("Playing") then
-		Avatar.load(player)
+		task.spawn(spawnWhenReady, player)
 	else
 		-- Wait on the start screen until they press Play (Remotes.Play below). The
 		-- world streams in round the spawn meanwhile, for the menu camera.

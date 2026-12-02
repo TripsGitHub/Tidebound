@@ -2279,6 +2279,8 @@ local function stage(name: string)
 	workspace:SetAttribute("BuildTimes", (workspace:GetAttribute("BuildTimes") or "") .. string.format("%s %.1f | ", stageName, now - stageStart))
 	stageName, stageStart = name, now
 	workspace:SetAttribute("LoadingStep", name)
+	-- A count too, so a player who joins halfway sees the bar halfway (Loading.client.lua).
+	workspace:SetAttribute("LoadingIndex", (workspace:GetAttribute("LoadingIndex") or 0) + 1)
 end
 
 function WorldBuilder.build(bakeOnly: boolean?)
@@ -3373,6 +3375,9 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	stage("Almost there")
 	startDayNight()
 	stage("Ready")
+	if not bakeOnly then
+		workspace:SetAttribute("WorldReady", true) -- loading screens and held spawns wait on this (Main)
+	end
 	if not WorldBake.baked then
 		warn("[World] this place has no baked map, so it was built from scratch (slow). See WorldBake.lua for the one-line bake, then save the place.")
 	end
