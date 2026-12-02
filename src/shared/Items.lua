@@ -337,8 +337,9 @@ Items.BUILD_TIERS = {}
 for _, tier in Tiers.list do
 	if not tier.mythic then
 		local n = tier.name:gsub("%s", "")
-		Items[tier.id .. "_floor"] = { name = tier.name .. " Floor", kind = "placeable", order = 34.7 + tier.rank * 0.01, structure = n .. "Floor", tier = tier.id, description = "A 12x12 floor tile. Put it on the ground, or on top of your walls for an upper floor." }
-		Items[tier.id .. "_roof"] = { name = tier.name .. " Roof", kind = "placeable", order = 34.8 + tier.rank * 0.01, structure = n .. "Roof", tier = tier.id, description = "A flat roof, laid like a floor. Put it on top of your walls to cover a room." }
+		-- One piece for floors and roofs: a surface. [ and ] change its size (1x1 to 4x4
+		-- cells of 12 studs); 1x1 and 2x2 use one, 3x3 uses three, 4x4 uses four.
+		Items[tier.id .. "_floor"] = { name = tier.name .. " Surface", kind = "placeable", order = 34.7 + tier.rank * 0.01, structure = n .. "Floor", tier = tier.id, description = "A floor or a roof: lay it on the ground, on your base, or on top of your walls. [ and ] change the size (24x24 by default)." }
 		table.insert(Items.BUILD_TIERS, tier.id)
 	end
 end
@@ -408,6 +409,13 @@ for t, spec in Items.BOWS do
 end
 -- Old item ids that saved games may still hold, and what they turn into.
 Items.LEGACY = { diamond_bow = "diamond_crossbow", hide_pack = "explorer_pack" }
+-- Roofs were folded into surfaces: old roofs in a bag or on a saved base come back
+-- as the same tier's surface.
+for _, tier in Tiers.list do
+	if Items[tier.id .. "_floor"] then
+		Items.LEGACY[tier.id .. "_roof"] = tier.id .. "_floor"
+	end
+end
 
 -- Rafts: drop one in the water and ride it.
 Items.RAFTS = {
@@ -453,5 +461,16 @@ for _, item in Items do
 		item.cooldown = math.floor(item.cooldown * 0.75 * 100 + 0.5) / 100
 	end
 end
+
+-- What each tool is for. Weapons (swords, clubs, blades, the scythe, the cleaver)
+-- and bows break buildings; the rock and harvesters gather and can't. Set from the
+-- swing type so any new tool lands in the right group.
+for _, item in Items do
+	if type(item) == "table" and item.kind == "tool" then
+		item.class = if item.ranged then "ranged" elseif item.swing == "slash" then "weapon" else "harvest"
+		item.breaksBuilds = item.class ~= "harvest"
+	end
+end
+
 
 return Items

@@ -24,6 +24,7 @@ Extra tier: Slime (armour only, 30% set, strong vs beasts, weak vs players).
 - Cooldowns: every tool's cooldown is multiplied by 0.75 at the end of Items.lua. Sword 0.65 -> 0.49s, harvester 0.55 -> 0.41s, Aqua sword 0.5 -> 0.38s.
 - Bows and crossbows (`Items.BOWS`, damage / range / arrow speed / cooldown before the 0.75): wood 14/160/110/0.9, silver 22/180/130/0.9, gold 30/200/150/0.85, sunsteel 38/220/170/0.85, diamond 48/250/200/1.0, amethyst 68/290/240/0.95, obsidian 80/310/260/0.95, lunar 94/340/290/0.9. From Diamond up they are crossbows. Each shot uses one Arrow.
 - Lunar gear is heavy (Appearance.lua): each worn piece or held Lunar tool costs 0.6 walk speed and 2.2 jump power. Bags never weigh you down.
+- Tool classes (`item.class`, set at the end of Items.lua): weapon (slash swing), ranged (bows), harvest (rock, harvesters). `breaksBuilds` is true for weapon and ranged; see [[Building and gates]].
 - Slots: head, body, legs, feet, shield, bag.
 - Bags (`bagSize`): no bag 60 (Config.BaseBagSize), Leather Bag 100, Explorer Pack 160, Silver 200, Gold 250, Sunsteel 310, Diamond 380, Amethyst 550, Obsidian 650, Lunar 800, Aqua 1200, Warden Pack 1000.
 - Trader gear: see [[Traders and shop]]. Boss parts: see [[Animals and bosses]].

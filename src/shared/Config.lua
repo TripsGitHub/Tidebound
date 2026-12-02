@@ -24,6 +24,8 @@ Config.AimDot = 0.2 -- contact hits only land in front of you (about 80 degrees 
 Config.HeldScale = 1.3 -- tools in your hand are drawn this much bigger
 Config.PickupRange = 18 -- how far you can pick up dropped items from
 Config.BuildRange = 36 -- how far away you can place a structure
+Config.SeaLevel = 0 -- the top of the sea (WorldBuilder fills water up to y = 0); bases can float on it
+Config.InteractRange = 18 -- how far away the hover menu offers a thing's actions
 Config.GridSize = 2 -- structures snap to this grid
 Config.MaxStructures = 250 -- per player; saved and rebuilt when you come back
 Config.MaxLooseStructures = 120 -- per player, built away from their base (not saved)

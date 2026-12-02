@@ -23,6 +23,12 @@ export type Info = {
 }
 
 local current: Info = { inRange = false }
+local lastHit: Instance? = nil
+
+-- The part under the pointer this frame (for the interaction menu, Interact.lua).
+function Hover.hitInstance(): Instance?
+	return lastHit
+end
 local highlight = Instance.new("Highlight")
 highlight.FillTransparency = 1
 highlight.OutlineColor = Color3.fromRGB(255, 240, 200)
@@ -189,6 +195,7 @@ local function update()
 		table.insert(exclude, player.Character)
 	end
 	local hit = Pointer.cast(exclude, 120)
+	lastHit = hit and hit.Instance
 	local model, kind = classify(hit and hit.Instance)
 	if model and kind then
 		local info: Info = { target = model, kind = kind, inRange = false }

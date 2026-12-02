@@ -76,6 +76,57 @@ end
 
 local ROW_H = 58
 
+-- The interaction menu (Interact.lua) shows this model's actions itself: hide its
+-- floating board meanwhile so the same buttons don't show twice.
+local suppressed: Instance? = nil
+function Prompts.suppress(model: Instance?)
+	if suppressed == model then
+		return
+	end
+	suppressed = model
+	for key, g in groups do
+		if g.board.Parent then
+			g.board.Enabled = not (model ~= nil and (key == model or key:IsDescendantOf(model)))
+		end
+	end
+end
+
+-- The prompts on a model (shown or not), E first, for the interaction menu.
+function Prompts.on(model: Instance): { ProximityPrompt }
+	local list = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d.Enabled and d.Style == Enum.ProximityPromptStyle.Custom then
+			table.insert(list, d)
+		end
+	end
+	table.sort(list, function(a, b)
+		local ka, kb = ORDER[a.KeyboardKeyCode.Name] or 5, ORDER[b.KeyboardKeyCode.Name] or 5
+		if ka ~= kb then
+			return ka < kb
+		end
+		return a.ActionText < b.ActionText
+	end)
+	return list
+end
+
+-- Fires a prompt as if its key were pressed (it must be in range and showing).
+function Prompts.fire(prompt: ProximityPrompt): boolean
+	if not prompt.Enabled or not Prompts.shown[prompt] then
+		return false
+	end
+	prompt:InputHoldBegin()
+	if prompt.HoldDuration <= 0 then
+		task.defer(function()
+			prompt:InputHoldEnd()
+		end)
+	else
+		task.delay(prompt.HoldDuration + 0.05, function()
+			prompt:InputHoldEnd()
+		end)
+	end
+	return true
+end
+
 local function where(inst: Instance?): Vector3?
 	if inst and inst:IsA("BasePart") then
 		return inst.Position
@@ -119,6 +170,9 @@ local function groupFor(prompt: ProximityPrompt, gui: Instance): Group
 	})
 	g = { board = board, list = list, count = 0 }
 	groups[key] = g
+	if suppressed and (key == suppressed or key:IsDescendantOf(suppressed)) then
+		board.Enabled = false
+	end
 	return g
 end
 

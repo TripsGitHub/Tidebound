@@ -16,6 +16,7 @@ local Chests = require(script.Parent.Chests)
 local Vehicles = require(script.Parent.Vehicles)
 local Farming = require(script.Parent.Farming)
 local Access = require(script.Parent.Access)
+local Combat = require(script.Parent.Combat)
 local TweenService = game:GetService("TweenService")
 
 local Building = {}
@@ -85,7 +86,8 @@ function builders.LargeStoneBase(model: Model, cf: CFrame, size: Vector3)
 end
 
 function builders.WoodWall(model: Model, cf: CFrame, size: Vector3)
-	local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0.2, 0, 0.3), CFrame = cf, Color = WOOD, Material = Enum.Material.Wood })
+	-- Full length: walls overlap their neighbours (Structures.buildSize), no cracks.
+	local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0, 0, 0.3), CFrame = cf, Color = WOOD, Material = Enum.Material.Wood })
 	-- Upright logs with pointed tops, like a palisade.
 	local logs = math.max(7, math.round(size.X / 1.4))
 	local w = size.X / logs
@@ -100,7 +102,7 @@ function builders.WoodWall(model: Model, cf: CFrame, size: Vector3)
 end
 
 function builders.StoneWall(model: Model, cf: CFrame, size: Vector3)
-	local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0.3, 0.3, 0.4), CFrame = cf, Color = STONE_DARK, Material = Enum.Material.Slate })
+	local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0, 0.3, 0.4), CFrame = cf, Color = STONE_DARK, Material = Enum.Material.Slate })
 	for row = 0, math.floor((size.Y - 1) / 2.2) - 1 do
 		local y = -size.Y / 2 + 1.1 + row * 2.2
 		-- Every other row is staggered, but no stone ever pokes past the wall's ends
@@ -329,13 +331,13 @@ end
 -- Ore walls: a stone wall faced with plates of the ore, with a rim along the top.
 -- Ore chests and carts: the wooden chest bound in the ore.
 for name, def in Structures do
-	if type(def) ~= "table" or not def.tier or def.plain or def.gate or def.tile or def.roof then
+	if type(def) ~= "table" or not def.tier or def.plain or def.gate or def.tile then
 		continue
 	end
 	local tier = Tiers.get(def.tier) :: any
 	if def.wall then
 		builders[name] = function(model: Model, cf: CFrame, size: Vector3)
-			local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0.3, 0.3, 0.4), CFrame = cf, Color = STONE_DARK, Material = Enum.Material.Slate })
+			local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0, 0.3, 0.4), CFrame = cf, Color = STONE_DARK, Material = Enum.Material.Slate })
 			-- Plates sized to the piece (gate pillars and lintels are smaller than a
 			-- wall): whole rows and columns that always stay inside the wall's face.
 			local rows = math.max(1, math.floor((size.Y - 1.2) / 4.4 + 0.5))
@@ -450,7 +452,9 @@ local function gateBuilder(def)
 		local fill = Instance.new("Model")
 		fill.Name = "GateFill"
 		local temp = Instance.new("Model")
-		wallPiece(temp, def.wallOf, doorCf * CFrame.new(0, -0.35, 0), Vector3.new(DOOR_W - 1.2, DOOR_H - 0.7, size.Z - 0.2))
+		-- The fill closes the whole doorway (no slit beside it to squeeze through);
+		-- the jambs and header sit over its edges.
+		wallPiece(temp, def.wallOf, doorCf, Vector3.new(DOOR_W, DOOR_H, size.Z - 0.2))
 		for _, p in temp:GetChildren() do
 			p.Parent = fill
 		end
@@ -466,14 +470,20 @@ local function tileBuilder(def)
 		local plate, trim, accent, mat, glow = tierLook(def.tier)
 		local top = if def.tier == "wood" then WOOD else plate
 		local core = part(model, true, { Name = "Core", Size = size, CFrame = cf, Color = if def.tier == "wood" then WOOD_DARK else trim, Material = if def.tier == "wood" then Enum.Material.Wood else mat })
+		-- Planks and slabs keep the same size on a bigger surface: there are just more.
+		local cells = math.max(1, math.round(size.X / Structures.CELL))
 		if def.tier == "wood" then
-			for i = 0, 5 do
-				part(model, false, { Name = "Plank", Size = Vector3.new(size.X / 6 - 0.12, 0.2, size.Z - 0.2), CFrame = cf * CFrame.new(-size.X / 2 + size.X / 12 + i * size.X / 6, size.Y / 2 + 0.05, 0), Color = if i % 2 == 0 then WOOD else WOOD_LIGHT, Material = Enum.Material.WoodPlanks })
+			local planks = 6 * cells
+			local w = size.X / planks
+			for i = 0, planks - 1 do
+				part(model, false, { Name = "Plank", Size = Vector3.new(w - 0.12, 0.2, size.Z - 0.2), CFrame = cf * CFrame.new(-size.X / 2 + w / 2 + i * w, size.Y / 2 + 0.05, 0), Color = if i % 2 == 0 then WOOD else WOOD_LIGHT, Material = Enum.Material.WoodPlanks })
 			end
 		else
-			for gx = 0, 2 do
-				for gz = 0, 2 do
-					part(model, false, { Name = "Slab", Size = Vector3.new(size.X / 3 - 0.3, 0.2, size.Z / 3 - 0.3), CFrame = cf * CFrame.new(-size.X / 3 + gx * size.X / 3, size.Y / 2 + 0.05, -size.Z / 3 + gz * size.Z / 3), Color = if (gx + gz) % 2 == 0 then top else top:Lerp(Color3.new(0, 0, 0), 0.12), Material = mat })
+			local slabs = 3 * cells
+			local w = size.X / slabs
+			for gx = 0, slabs - 1 do
+				for gz = 0, slabs - 1 do
+					part(model, false, { Name = "Slab", Size = Vector3.new(w - 0.3, 0.2, w - 0.3), CFrame = cf * CFrame.new(-size.X / 2 + w / 2 + gx * w, size.Y / 2 + 0.05, -size.Z / 2 + w / 2 + gz * w), Color = if (gx + gz) % 2 == 0 then top else top:Lerp(Color3.new(0, 0, 0), 0.12), Material = mat })
 				end
 			end
 			if glow then
@@ -488,9 +498,9 @@ for name, def in Structures do
 	if type(def) == "table" then
 		if def.gate then
 			builders[name] = gateBuilder(def)
-		elseif def.tile or def.roof then
-			-- Roofs are flat, like Island Tribes: the same as a floor tile, laid on
-			-- top of your walls.
+		elseif def.tile then
+			-- Surfaces: floors and flat roofs are the same piece, laid on the ground, a
+			-- base or on top of your walls.
 			builders[name] = tileBuilder(def)
 		end
 	end
@@ -520,7 +530,7 @@ local function setupGate(model: Model, core: BasePart)
 	prompt.ObjectText = model:GetAttribute("DisplayName") or "Gate"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 10
+	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = at
 	local open = false
@@ -612,13 +622,14 @@ end
 local function construct(ownerId: number, ownerPlayer: Player?, itemId: string, cf: CFrame, tiles: number, hp: number?, stored: any?): Model
 	local item = Items[itemId]
 	local def = Structures[item.structure]
-	local size = Structures.sizeFor(item.structure, tiles)
+	tiles = Structures.tilesFor(item.structure, tiles)
+	local size = Structures.buildSize(item.structure, tiles)
 	local model = Instance.new("Model")
 	model.Name = item.structure
 	local core = builders[item.structure](model, cf, size, ownerPlayer)
 	model.PrimaryPart = core
 	dressWithMesh(model, core, item.structure, cf, size)
-	local maxHp = def.hp * (if Structures.isFloor(item.structure) then tiles * tiles else 1)
+	local maxHp = Structures.hpFor(item.structure, tiles)
 	model:SetAttribute("StructureType", item.structure)
 	model:SetAttribute("ItemId", itemId)
 	model:SetAttribute("Tiles", tiles)
@@ -698,69 +709,134 @@ local function construct(ownerId: number, ownerPlayer: Player?, itemId: string, 
 	return model
 end
 
--- Is anything in the way of a piece? Other builds anywhere in its box; trees, rocks
--- and bushes only where they meet the ground (a trunk or a boulder), so a tree's
--- canopy hanging over the base never stops a wall going up under it.
--- Base dressing (corner torches, posts) never blocks a build.
-local DRESSING = { CornerTorch = true, CornerTorchHead = true, Post = true }
-local function blocked(cf: CFrame, size: Vector3, structuresOnly: boolean?, wallLike: boolean?): boolean
-	local overlap = OverlapParams.new()
-	overlap.FilterType = Enum.RaycastFilterType.Include
-	overlap.FilterDescendantsInstances = { workspace.Structures }
-	-- Walls and gates meet at the corners of a base: two walls at right angles
-	-- overlap by their thickness there, so the ends of a wall don't count.
-	local box = size - Vector3.new(0.3, 0.3, 0.3)
-	if wallLike then
-		box = Vector3.new(math.max(1, size.X - size.Z * 2 - 0.3), box.Y, box.Z)
-	end
-	for _, p in workspace:GetPartBoundsInBox(cf, box, overlap) do
-		if not DRESSING[p.Name] then
-			return true
-		end
-	end
-	if structuresOnly then
-		return false
-	end
-	overlap.FilterDescendantsInstances = { workspace.Nodes }
-	local low = math.min(size.Y, 3)
-	local foot = cf * CFrame.new(0, -size.Y / 2 + low / 2, 0)
-	return #workspace:GetPartBoundsInBox(foot, Vector3.new(size.X, low, size.Z) - Vector3.new(0.6, 0.3, 0.6), overlap) > 0
+-- Is anything in the way of a piece? See Structures.blockedBy (the build preview
+-- runs the same check, so the ghost goes red for the same reasons).
+local function blocked(cf: CFrame, size: Vector3, structuresOnly: boolean?, wallLike: boolean?, surface: boolean?): Instance?
+	return Structures.blockedBy(cf, size, { structuresOnly = structuresOnly, wallLike = wallLike, inset = if surface then 1.5 else nil })
 end
 
--- The highest ground under a footprint (5 x 5 samples): a base plate sits on top of
--- the terrain there, never sunk into a slope.
-local function highestGround(cf: CFrame, size: Vector3, from: number, params: RaycastParams): number?
+-- The ground under a base's footprint (5 x 5 samples): the highest dry ground, and
+-- whether any of it is open sea. A base sits on the highest ground (never sunk into
+-- a slope), or floats just above the sea when it's over water.
+local function groundUnder(cf: CFrame, size: Vector3, from: number, params: RaycastParams): (number?, boolean)
 	local best: number? = nil
+	local water = false
 	for i = 0, 4 do
 		for k = 0, 4 do
 			local p = cf:PointToWorldSpace(Vector3.new((i / 4 - 0.5) * size.X, 0, (k / 4 - 0.5) * size.Z))
-			local hit = workspace:Raycast(Vector3.new(p.X, from, p.Z), Vector3.new(0, -60, 0), params)
-			if hit and hit.Material ~= Enum.Material.Water then
+			local hit = workspace:Raycast(Vector3.new(p.X, from, p.Z), Vector3.new(0, -(from - Config.SeaLevel + 140), 0), params)
+			if hit and hit.Material == Enum.Material.Water then
+				water = true
+			elseif hit then
 				best = if best then math.max(best, hit.Position.Y) else hit.Position.Y
 			end
 		end
 	end
-	return best
+	return best, water
 end
+Building.groundUnder = groundUnder
 
--- A new base: wooden posts down to the ground wherever the plate stands clear of a
--- slope, and a lit torch on each corner so you can see your base at night. Both are
--- part of the base itself (no build slots), and neither gets in the way of walls.
-local function dressBase(model: Model, params: RaycastParams)
+-- Where a base plate's bottom goes: on the highest ground, or just above the sea,
+-- plus the lift the player picked (0 = on the ground).
+local function baseBottom(ground: number?, water: boolean, lift: number): number?
+	local y = ground
+	if water then
+		y = math.max(y or -math.huge, Config.SeaLevel + 1.5)
+	end
+	if not y then
+		return nil
+	end
+	return y + lift * Structures.BASE_LIFT_STEP
+end
+Building.baseBottom = baseBottom
+
+-- What holds a new base up. On the ground (no lift): an earth or stone footing down
+-- to the lowest ground under it, so it reads as a solid platform, not stilts. Raised
+-- by the player, or over the sea: wooden stilts (pilings) down to the ground or the
+-- sea floor, and steps up on the side facing the builder. A lit torch on each corner
+-- either way. All of it is part of the base (no build slots) and never blocks a build.
+local function dressBase(model: Model, params: RaycastParams, lift: number, facing: Vector3?)
 	local core = model.PrimaryPart :: BasePart
 	local half = core.Size / 2
-	local bottom = -half.Y
+	local stone = model:GetAttribute("StructureType") ~= "WoodBase"
+	local floorParams = RaycastParams.new()
+	floorParams.FilterType = params.FilterType
+	floorParams.FilterDescendantsInstances = params.FilterDescendantsInstances
+	floorParams.IgnoreWater = true
+	local bottomY = core.Position.Y - half.Y
+	local topY = core.Position.Y + half.Y
+	local function floorAt(p: Vector3): (number, boolean)
+		local wet = workspace:Raycast(p, Vector3.new(0, -160, 0), params)
+		local dry = workspace:Raycast(p, Vector3.new(0, -160, 0), floorParams)
+		local y = if dry then dry.Position.Y else p.Y - 120
+		return y, wet ~= nil and wet.Material == Enum.Material.Water
+	end
+	-- Sample the ground under the plate.
+	local lowest = bottomY
+	local overWater = false
+	local samples = {}
 	for i = 0, 4 do
 		for k = 0, 4 do
-			if i == 0 or i == 4 or k == 0 or k == 4 or (i == 2 and k == 2) then
-				local lx, lz = (i / 4 - 0.5) * (core.Size.X - 1.4), (k / 4 - 0.5) * (core.Size.Z - 1.4)
-				local top = core.CFrame:PointToWorldSpace(Vector3.new(lx, bottom, lz))
-				local hit = workspace:Raycast(top, Vector3.new(0, -40, 0), params)
-				local gap = if hit then top.Y - hit.Position.Y else 0
+			local lx, lz = (i / 4 - 0.5) * (core.Size.X - 1.4), (k / 4 - 0.5) * (core.Size.Z - 1.4)
+			local top = core.CFrame:PointToWorldSpace(Vector3.new(lx, -half.Y, lz))
+			local y, wet = floorAt(top)
+			overWater = overWater or wet
+			lowest = math.min(lowest, y)
+			table.insert(samples, { i = i, k = k, top = top, y = y })
+		end
+	end
+	local stilts = lift > 0 or overWater
+	if not stilts then
+		local depth = math.min(bottomY - lowest + 2, 60)
+		if depth > 2.3 then
+			local footing = part(model, false, {
+				Name = "Plinth",
+				Size = Vector3.new(core.Size.X - 0.6, depth, core.Size.Z - 0.6),
+				CFrame = core.CFrame * CFrame.new(0, -half.Y - depth / 2 + 0.05, 0),
+				Color = if stone then STONE_DARK else Color3.fromRGB(104, 84, 60),
+				Material = if stone then Enum.Material.Slate else Enum.Material.Ground,
+			})
+			footing.CanCollide = true
+		end
+	else
+		for _, s in samples do
+			if s.i == 0 or s.i == 4 or s.k == 0 or s.k == 4 or (s.i == 2 and s.k == 2) then
+				local gap = s.top.Y - s.y
 				if gap > 0.3 then
-					local post = part(model, false, { Name = "Post", Size = Vector3.new(1.2, gap + 1, 1.2), CFrame = CFrame.new(top.X, top.Y - (gap + 1) / 2 + 0.5, top.Z), Color = WOOD_DARK, Material = Enum.Material.Wood })
+					local len = math.min(gap + 1, 140)
+					local post = part(model, false, { Name = "Post", Size = Vector3.new(1.4, len, 1.4), CFrame = CFrame.new(s.top.X, s.top.Y - len / 2 + 0.5, s.top.Z), Color = WOOD_DARK, Material = Enum.Material.Wood })
 					post.CanCollide = true
 				end
+			end
+		end
+		-- A brace under each edge so the stilts read as one frame.
+		for i = 0, 3 do
+			local side = core.CFrame * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(0, -half.Y - 0.6, half.Z - 0.7)
+			part(model, false, { Name = "Brace", Size = Vector3.new(core.Size.X - 1, 0.8, 0.8), CFrame = side, Color = WOOD_DARK, Material = Enum.Material.Wood })
+		end
+		-- Steps up the side facing whoever placed it, down to the ground or the sea.
+		local rel = if facing then core.CFrame:PointToObjectSpace(facing) else Vector3.new(0, 0, 1)
+		local dir = if math.abs(rel.X) > math.abs(rel.Z) then Vector3.new(math.sign(rel.X), 0, 0) else Vector3.new(0, 0, if rel.Z == 0 then 1 else math.sign(rel.Z))
+		local edge = if dir.X ~= 0 then half.X else half.Z
+		local footY, wet = floorAt(core.CFrame:PointToWorldSpace(dir * (edge + 4) + Vector3.new(0, 2, 0)))
+		local landY = if wet then math.max(footY, Config.SeaLevel) else footY
+		local rise = topY - landY
+		local count = math.ceil(rise / 1.4)
+		if count >= 1 and count <= 28 then
+			local stepH = rise / count
+			for n = 1, count do
+				local stepTop = topY - n * stepH
+				local h = stepTop - footY + 0.5
+				local out = edge + 0.2 + (n - 0.5) * 2
+				local c = core.CFrame:PointToWorldSpace(dir * out)
+				local step = part(model, false, {
+					Name = "Step",
+					Size = Vector3.new(if dir.X ~= 0 then 2 else 8, h, if dir.X ~= 0 then 8 else 2),
+					CFrame = CFrame.new(c.X, stepTop - h / 2, c.Z) * (core.CFrame - core.CFrame.Position),
+					Color = if stone then STONE else WOOD,
+					Material = if stone then Enum.Material.Slate else Enum.Material.WoodPlanks,
+				})
+				step.CanCollide = true
 			end
 		end
 	end
@@ -781,9 +857,12 @@ end
 
 -- A base plate clears the ground it's laid on: trees, rocks and bushes under it go
 -- (cave seals and the like are never touched), and so does loose decoration.
-local function clearGround(cf: CFrame, size: Vector3)
-	local box = Vector3.new(size.X + 2, 40, size.Z + 2)
-	local at = cf * CFrame.new(0, 18, 0)
+-- A raised base clears down to the ground under its stilts too (not deeper, so
+-- caves under a base keep their ore).
+local function clearGround(cf: CFrame, size: Vector3, lift: number?)
+	local below = 2 + (lift or 0) * Structures.BASE_LIFT_STEP
+	local box = Vector3.new(size.X + 2, 38 + below, size.Z + 2)
+	local at = cf * CFrame.new(0, 38 - box.Y / 2, 0)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	local folders = {}
@@ -818,6 +897,7 @@ end
 local baseOf: (userId: number) -> Model?
 local rebuildOn: (player: Player, base: Model) -> ()
 local countPieces: (player: Player, at: Vector3) -> (number, number, boolean)
+local watchBase: (base: Model, owner: Player) -> ()
 
 local function hasTotem(tribe: string): boolean
 	for _, m in workspace.Structures:GetChildren() do
@@ -828,7 +908,30 @@ local function hasTotem(tribe: string): boolean
 	return false
 end
 
-function Building.onPlace(player: Player, itemId: unknown, position: unknown, rotation: unknown, tiles: unknown)
+-- Is there a build top (a base, a surface, or a wall or gate for upper pieces) right
+-- under `pos`, level with it? Then a piece may stand there, even over water or high
+-- above the ground (the client snapped it onto that build).
+local function supportedAt(pos: Vector3, size: Vector3, def): boolean
+	local upper = def.tile or def.wall or def.gate
+	for _, m in workspace.Structures:GetChildren() do
+		local st = m:GetAttribute("StructureType")
+		local core = m:IsA("Model") and m.PrimaryPart
+		local sdef = st and Structures[st]
+		if st and core and sdef and (Structures.isFloor(st) or sdef.tile or (upper and (sdef.wall or sdef.gate))) then
+			local top = core.Position.Y + core.Size.Y / 2
+			local bottom = core.Position.Y - core.Size.Y / 2
+			local rel = core.CFrame:PointToObjectSpace(pos)
+			local reach = if Structures.isFloor(st) then 1.5 elseif sdef.tile then 1 else size.X / 2 + 1
+			local level = math.abs(top - pos.Y) < 0.8 or (def.tile and sdef.tile and math.abs(bottom - pos.Y) < 0.3)
+			if level and math.abs(rel.X) <= core.Size.X / 2 + reach and math.abs(rel.Z) <= core.Size.Z / 2 + reach then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function Building.onPlace(player: Player, itemId: unknown, position: unknown, rotation: unknown, tiles: unknown, lift: unknown)
 	if type(itemId) ~= "string" or typeof(position) ~= "Vector3" or type(rotation) ~= "number" then
 		return
 	end
@@ -842,19 +945,20 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 	if not def or not builder or not root then
 		return
 	end
-	local n = if Structures.isFloor(item.structure) and type(tiles) == "number" then math.clamp(math.floor(tiles), 1, Structures.MAX_TILES) else 1
-	local cost = n * n
+	local isBase = Structures.isBase(item.structure)
+	local n = Structures.tilesFor(item.structure, tiles)
+	local cost = Structures.costFor(item.structure, n)
 	if Inventory.count(player, itemId) < cost then
 		Remotes.Notify:FireClient(player, "You need " .. cost .. " " .. item.name .. " for that size", "warn")
 		return
 	end
-	if Structures.isBase(item.structure) and baseOf(player.UserId) then
-		Remotes.Notify:FireClient(player, "You already have a base. Build on it, or break it to move", "warn")
+	if isBase and baseOf(player.UserId) then
+		Remotes.Notify:FireClient(player, "You already have a base. Build on it, or Retrieve it to move", "warn")
 		return
 	end
 	-- Two separate limits: what stands on your base (saved with it), and loose
 	-- pieces out in the world (camps, bridges, walls on the way somewhere).
-	if not Structures.isBase(item.structure) then
+	if not isBase then
 		local onYourBase, loose, isOnBase = countPieces(player, position :: Vector3)
 		if isOnBase and onYourBase >= Config.MaxStructures then
 			Remotes.Notify:FireClient(player, "Your base is full (" .. Config.MaxStructures .. " pieces)", "warn")
@@ -887,7 +991,10 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		return
 	end
 
-	local snapped = Structures.snap(pos)
+	-- Bases go on the 2-stud world grid; everything else stays exactly where the
+	-- preview snapped it (to a base's cells or beside another wall), so neighbours
+	-- line up with no gap.
+	local snapped = if isBase then Structures.snap(pos) else Vector3.new(math.round(pos.X * 20) / 20, pos.Y, math.round(pos.Z * 20) / 20)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude = characterList()
@@ -898,46 +1005,42 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		end
 	end
 	params.FilterDescendantsInstances = exclude
-	local hit = workspace:Raycast(Vector3.new(snapped.X, pos.Y + 4, snapped.Z), Vector3.new(0, -40, 0), params)
-	if not hit or hit.Material == Enum.Material.Water then
-		Remotes.Notify:FireClient(player, "Can't build there", "warn")
-		return
-	end
-
-	-- Walls on a floor's edge: the ray can slip past the floor's rim, so if the
-	-- client put it on top of one of the floors there, trust that height.
-	-- Floor tiles and roofs can also sit on top of walls, gates and other tiles (an
-	-- upper floor, a roof over a room): trust the client's height if a build's top
-	-- is right there under the piece's footprint.
-	local groundY = hit.Position.Y
-	if pos.Y > groundY + 0.5 then
-		local upper = def.tile or def.roof or def.wall or def.gate
-		for _, m in workspace.Structures:GetChildren() do
-			local st = m:GetAttribute("StructureType")
-			local core = m:IsA("Model") and m.PrimaryPart
-			local sdef = st and Structures[st]
-			if st and core and sdef and (Structures.isFloor(st) or (upper and (sdef.wall or sdef.gate or sdef.tile or sdef.roof))) then
-				local top = core.Position.Y + core.Size.Y / 2
-				local rel = core.CFrame:PointToObjectSpace(pos)
-				local reach = if Structures.isFloor(st) then 1 else size.X / 2 + 0.5
-				local bottom = core.Position.Y - core.Size.Y / 2
-				local level = math.abs(top - pos.Y) < 0.8 or ((sdef.tile or sdef.roof) and math.abs(bottom - pos.Y) < 0.3)
-				if level and math.abs(rel.X) <= core.Size.X / 2 + reach and math.abs(rel.Z) <= core.Size.Z / 2 + reach then
-					groundY = pos.Y
-					break
-				end
-			end
+	local rot = Structures.snapRotation(rotation :: number)
+	local groundY: number
+	local onBuild = false
+	local liftN = 0
+	if isBase then
+		-- Bases go on land or on the sea, at the height the player picked.
+		liftN = math.clamp(math.floor(tonumber(lift) or 0), 0, Structures.BASE_LIFT_MAX)
+		local flat = CFrame.new(snapped.X, 0, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
+		local ground, water = groundUnder(flat, size, pos.Y + 40, params)
+		local bottom = baseBottom(ground, water, liftN)
+		if not bottom then
+			Remotes.Notify:FireClient(player, "Can't build there", "warn")
+			return
+		end
+		groundY = bottom
+	else
+		local hit = workspace:Raycast(Vector3.new(snapped.X, pos.Y + 4, snapped.Z), Vector3.new(0, -40, 0), params)
+		-- On a build (a wall on a base's rim, a surface on top of walls, anything on a
+		-- base over the sea): trust the preview's height if a build's top is there.
+		if supportedAt(snapped, size, def) then
+			groundY = pos.Y
+			onBuild = true
+		elseif hit and hit.Material ~= Enum.Material.Water then
+			groundY = hit.Position.Y
+			onBuild = hit.Instance:IsDescendantOf(workspace.Structures)
+		else
+			Remotes.Notify:FireClient(player, "Can't build there", "warn")
+			return
 		end
 	end
-	local rot = Structures.snapRotation(rotation :: number)
-	local isBase = Structures.isBase(item.structure)
-	if isBase then
-		local flat = CFrame.new(snapped.X, 0, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
-		groundY = highestGround(flat, size, pos.Y + 30, params) or groundY
-	end
 	local cf = CFrame.new(snapped.X, groundY + size.Y / 2, snapped.Z) * CFrame.Angles(0, math.rad(rot), 0)
-	if blocked(cf, size, isBase, def.wall == true or def.gate == true) then
-		Remotes.Notify:FireClient(player, if isBase then "Too close to someone else's build" else "Something is in the way", "warn")
+	-- Surfaces and pieces on a build only clash with other builds; a piece on bare
+	-- ground also can't go through a tree trunk or a boulder.
+	local thing = blocked(cf, size, isBase or onBuild or def.tile == true, def.wall == true or def.gate == true, def.tile == true)
+	if thing then
+		Remotes.Notify:FireClient(player, if isBase then "Too close to someone else's build" else Structures.blockedText(thing), "warn")
 		return
 	end
 
@@ -945,7 +1048,7 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		return
 	end
 	if isBase then
-		clearGround(cf, size)
+		clearGround(cf, size, liftN)
 	end
 	local placed = construct(player.UserId, player, itemId, cf, n)
 	if def.totem then
@@ -953,8 +1056,10 @@ function Building.onPlace(player: Player, itemId: unknown, position: unknown, ro
 		placed:SetAttribute("PlacedAt", os.time())
 	end
 	Crafting.placed(player, itemId)
-	if Structures.isBase(item.structure) then
-		dressBase(placed, params)
+	if isBase then
+		placed:SetAttribute("Lift", liftN)
+		dressBase(placed, params, liftN, root.Position)
+		watchBase(placed, player)
 		rebuildOn(player, placed)
 	end
 	Quests.record(player, "build", nil, 1)
@@ -966,13 +1071,15 @@ end
 -- when you join you craft a new base plate, and placing it rebuilds what was on your
 -- old one (any plate type; pieces that don't fit on a smaller plate stay saved).
 -- Pieces built away from your base are temporary. Leaving clears your pieces.
+-- When a base is broken, everything on it goes down with it, but every piece that
+-- was still standing stays in your save and comes back on your next base.
 
 local pending: { [Player]: { itemId: string?, builds: { any } } } = {}
 
 function baseOf(userId: number): Model?
 	for _, m in workspace.Structures:GetChildren() do
 		local st = m:GetAttribute("StructureType")
-		if m:GetAttribute("OwnerId") == userId and st and Structures.isBase(st) and m:IsA("Model") and m.PrimaryPart then
+		if m:GetAttribute("OwnerId") == userId and st and Structures.isBase(st) and m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Despawn") then
 			return m
 		end
 	end
@@ -1005,7 +1112,21 @@ end
 
 local function onBase(frame: CFrame, size: Vector3, p: Vector3): boolean
 	local rel = frame:PointToObjectSpace(p)
-	return math.abs(rel.X) <= size.X / 2 + 1.5 and math.abs(rel.Z) <= size.Z / 2 + 1.5 and rel.Y > -3 and rel.Y < 40
+	return math.abs(rel.X) <= size.X / 2 + 1.5 and math.abs(rel.Z) <= size.Z / 2 + 1.5 and rel.Y > -3 and rel.Y < 60
+end
+
+-- Everything a player has built standing on their base.
+local function piecesOn(ownerId: number, base: Model, frame: CFrame, size: Vector3): { Model }
+	local list = {}
+	for _, m in workspace.Structures:GetChildren() do
+		local st = m:GetAttribute("StructureType")
+		if m ~= base and m:GetAttribute("OwnerId") == ownerId and m:GetAttribute("ItemId") and st and not Structures.isBase(st) and m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Despawn") then
+			if onBase(frame, size, buildCf(m).Position) then
+				table.insert(list, m)
+			end
+		end
+	end
+	return list
 end
 
 function countPieces(player: Player, at: Vector3): (number, number, boolean)
@@ -1032,6 +1153,77 @@ local function round1(n: number): number
 	return math.round(n * 10) / 10
 end
 
+-- One saved piece, relative to its base's frame.
+local function entryFor(m: Model, frame: CFrame): any
+	local st = m:GetAttribute("StructureType")
+	local def = Structures[st]
+	local rel = frame:ToObjectSpace(buildCf(m))
+	local _, ry = rel:ToOrientation()
+	local tiles = m:GetAttribute("Tiles")
+	return {
+		i = m:GetAttribute("ItemId"),
+		x = round1(rel.X),
+		y = round1(rel.Y),
+		z = round1(rel.Z),
+		r = Structures.snapRotation(math.deg(ry)),
+		t = if def and def.tile and type(tiles) == "number" and tiles ~= 1 then tiles else nil,
+		hp = math.floor(m:GetAttribute("HP") or 0),
+		l = if m:GetAttribute("Locked") then true else nil,
+		a = if def and def.totem then math.max(0, os.time() - (m:GetAttribute("PlacedAt") or os.time())) else nil,
+		c = if def and def.chest then Chests.export(m) elseif def and def.planter then Farming.export(m) else nil,
+	}
+end
+
+-- Keep these pieces in the player's save until they place a base again (added in
+-- front of anything already waiting, up to the base limit).
+local function stash(player: Player, itemId: string?, entries: { any })
+	local old = pending[player]
+	local list = table.clone(entries)
+	for _, e in if old then old.builds else {} do
+		if #list >= Config.MaxStructures then
+			break
+		end
+		table.insert(list, e)
+	end
+	if #list > 0 then
+		pending[player] = { itemId = itemId or (old and old.itemId), builds = list }
+	end
+end
+
+-- Removes a build without spilling it (its contents are saved or handed back).
+local function despawn(m: Instance)
+	m:SetAttribute("Despawn", true)
+	m:Destroy()
+end
+
+-- A base going down takes everything on it: broken by raiders (its pieces are saved,
+-- they come back on your next base). A base packed up (Retrieve) or removed when its
+-- owner leaves is marked Despawn and handled where that happens.
+function watchBase(base: Model, owner: Player)
+	local ownerId = owner.UserId
+	local frame, size = baseFrame(base)
+	base.Destroying:Connect(function()
+		if base:GetAttribute("Despawn") then
+			return
+		end
+		local models = piecesOn(ownerId, base, frame, size)
+		local player = Players:GetPlayerByUserId(ownerId)
+		if player then
+			local entries = {}
+			for _, m in models do
+				table.insert(entries, entryFor(m, frame))
+			end
+			stash(player, base:GetAttribute("ItemId"), entries)
+		end
+		for _, m in models do
+			despawn(m)
+		end
+		if player then
+			Remotes.Notify:FireClient(player, "Your base was broken. " .. (if #models > 0 then "The " .. #models .. " pieces still standing on it are saved: place a base to bring them back" else "Craft a new one to rebuild"), "warn")
+		end
+	end)
+end
+
 -- Called when a base goes down: if it's the one you saved, everything on it comes back.
 function rebuildOn(player: Player, base: Model)
 	local saved = pending[player]
@@ -1043,16 +1235,22 @@ function rebuildOn(player: Player, base: Model)
 	local count, skipped = 0, 0
 	local leftover = {}
 	for _, e in saved.builds do
-		local item = type(e) == "table" and Items[e.i]
+		local id = type(e) == "table" and e.i
+		if type(id) == "string" and Items.LEGACY[id] then
+			id = Items.LEGACY[id]
+			e.i = id
+		end
+		local item = type(id) == "string" and Items[id]
 		if item and item.kind == "placeable" and Structures[item.structure] and not Structures.isBase(item.structure) and type(e.x) == "number" then
 			local def = Structures[item.structure]
 			local tribe = player:GetAttribute("Tribe")
-			local size = Structures.sizeFor(item.structure)
+			local tiles = Structures.tilesFor(item.structure, tonumber(e.t) or 1)
+			local size = Structures.sizeFor(item.structure, tiles)
 			local cf = frame * CFrame.new(e.x, e.y, e.z) * CFrame.Angles(0, math.rad(tonumber(e.r) or 0), 0)
 			if not onBase(frame, plate, cf.Position) or (def.totem and (not tribe or player:GetAttribute("TribeChief") ~= true or hasTotem(tribe))) then
 				table.insert(leftover, e) -- cannot restore yet; kept for next time
-			elseif count < Config.MaxStructures and not blocked(cf, size, false, Structures[item.structure].wall == true or Structures[item.structure].gate == true) then
-				local m = construct(player.UserId, player, e.i, cf, 1, if (tonumber(e.hp) or 0) > 0 then e.hp else nil, e.c)
+			elseif count < Config.MaxStructures and not blocked(cf, size, true, def.wall == true or def.gate == true, def.tile == true) then
+				local m = construct(player.UserId, player, id, cf, tiles, if (tonumber(e.hp) or 0) > 0 then e.hp else nil, e.c)
 				if def.totem then
 					m:SetAttribute("PlacedAt", os.time() - math.max(0, tonumber(e.a) or 0))
 				end
@@ -1081,29 +1279,10 @@ function Building.export(player: Player): any
 	end
 	local frame, size = baseFrame(base)
 	local list = {}
-	for _, m in workspace.Structures:GetChildren() do
-		local itemId = m:GetAttribute("ItemId")
-		local st = m:GetAttribute("StructureType")
-		if m ~= base and m:GetAttribute("OwnerId") == player.UserId and itemId and st and m:IsA("Model") and m.PrimaryPart and not Structures.isBase(st) then
-			local cf = buildCf(m)
-			if onBase(frame, size, cf.Position) then
-				local rel = frame:ToObjectSpace(cf)
-				local _, ry = rel:ToOrientation()
-				table.insert(list, {
-					i = itemId,
-					x = round1(rel.X),
-					y = round1(rel.Y),
-					z = round1(rel.Z),
-					r = Structures.snapRotation(math.deg(ry)),
-					hp = math.floor(m:GetAttribute("HP") or 0),
-					l = if m:GetAttribute("Locked") then true else nil,
-					a = if Structures[st] and Structures[st].totem then math.max(0, os.time() - (m:GetAttribute("PlacedAt") or os.time())) else nil,
-					c = if Structures[st] and Structures[st].chest then Chests.export(m) elseif Structures[st] and Structures[st].planter then Farming.export(m) else nil,
-				})
-				if #list >= Config.MaxStructures then
-					break
-				end
-			end
+	for _, m in piecesOn(player.UserId, base, frame, size) do
+		table.insert(list, entryFor(m, frame))
+		if #list >= Config.MaxStructures then
+			break
 		end
 	end
 	local waiting = pending[player]
@@ -1135,6 +1314,129 @@ function Building.pendingBase(player: Player): string?
 	return p and p.itemId
 end
 
+-- Base and piece options (the info bar over your own builds, client/Interact.lua) --
+-- Retrieve: pack the base back into your bag; everything on it is saved and comes
+-- back when you place it again (anywhere). Reset: clear everything built on your
+-- base for good (chest contents come back to you), keeping the plate. Remove: take
+-- one of your own pieces back into your bag.
+-- None of them work in a fight or right after your builds were hit, so they can't be
+-- used to dodge a raid.
+local RAID_LOCK = 90 -- seconds after any of your builds was hit
+
+local function recentlyHit(models: { Instance }): boolean
+	for _, m in models do
+		local at = m:GetAttribute("HitAt")
+		if type(at) == "number" and os.clock() - at < RAID_LOCK then
+			return true
+		end
+	end
+	return false
+end
+
+local function giveOrDrop(player: Player, itemId: string, n: number, at: Vector3)
+	if not Items[itemId] or n <= 0 then
+		return
+	end
+	local got = Inventory.add(player, itemId, n)
+	if got < n then
+		require(script.Parent.Drops).spawn(itemId, n - got, at)
+	end
+end
+
+local function emptyInto(player: Player, m: Model)
+	local def = Structures[m:GetAttribute("StructureType") or ""]
+	if def and def.chest then
+		local at = m:GetPivot().Position + Vector3.new(0, 2, 0)
+		for id, n in Chests.takeAll(m) do
+			giveOrDrop(player, id, n, at)
+		end
+	end
+end
+
+function Building.onBaseAction(player: Player, action: unknown, target: unknown)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or type(action) ~= "string" then
+		return
+	end
+	if Combat.inCombat(player) then
+		Remotes.Notify:FireClient(player, "Not while you're in a fight", "warn")
+		return
+	end
+	if action == "remove" then
+		if typeof(target) ~= "Instance" or not (target :: Instance):IsA("Model") or (target :: Instance).Parent ~= workspace.Structures then
+			return
+		end
+		local m = target :: Model
+		local st = m:GetAttribute("StructureType")
+		local itemId = m:GetAttribute("ItemId")
+		if m:GetAttribute("OwnerId") ~= player.UserId or not st or Structures.isBase(st) or type(itemId) ~= "string" or not Items[itemId] or not m.PrimaryPart then
+			return
+		end
+		local cf, size = m:GetBoundingBox()
+		local rel = cf:PointToObjectSpace(root.Position)
+		local half = size / 2
+		local closest = Vector3.new(math.clamp(rel.X, -half.X, half.X), math.clamp(rel.Y, -half.Y, half.Y), math.clamp(rel.Z, -half.Z, half.Z))
+		if (rel - closest).Magnitude > Config.InteractRange + 4 then
+			Remotes.Notify:FireClient(player, "Too far away", "warn")
+			return
+		end
+		if recentlyHit({ m }) then
+			Remotes.Notify:FireClient(player, "That was hit a moment ago. Try again soon", "warn")
+			return
+		end
+		emptyInto(player, m)
+		local name = m:GetAttribute("DisplayName") or "piece"
+		local refund = Structures.costFor(st, m:GetAttribute("Tiles"))
+		despawn(m)
+		giveOrDrop(player, itemId, refund, root.Position)
+		Remotes.Notify:FireClient(player, "Took back your " .. name, "good")
+		return
+	end
+	if action ~= "retrieve" and action ~= "reset" then
+		return
+	end
+	local base = baseOf(player.UserId)
+	if not base then
+		Remotes.Notify:FireClient(player, "You don't have a base out", "warn")
+		return
+	end
+	local frame, size = baseFrame(base)
+	if (frame.Position - root.Position).Magnitude > size.X / 2 + 40 then
+		Remotes.Notify:FireClient(player, "Go back to your base first", "warn")
+		return
+	end
+	local models = piecesOn(player.UserId, base, frame, size)
+	local all: { Instance } = table.clone(models) :: any
+	table.insert(all, base)
+	if recentlyHit(all) then
+		Remotes.Notify:FireClient(player, "Your base was attacked in the last " .. RAID_LOCK .. " seconds. Try again soon", "warn")
+		return
+	end
+	if action == "retrieve" then
+		local entries = {}
+		for _, m in models do
+			table.insert(entries, entryFor(m, frame))
+		end
+		local baseItem = base:GetAttribute("ItemId")
+		stash(player, baseItem, entries)
+		for _, m in models do
+			despawn(m)
+		end
+		despawn(base)
+		if type(baseItem) == "string" and Items[baseItem] then
+			Inventory.add(player, baseItem, 1, true)
+		end
+		Remotes.Notify:FireClient(player, "Packed up your base" .. (if #models > 0 then " and its " .. #models .. " pieces" else "") .. ". Place it anywhere to put it all back", "good")
+	else
+		for _, m in models do
+			emptyInto(player, m)
+			despawn(m)
+		end
+		pending[player] = nil
+		Remotes.Notify:FireClient(player, "Base reset: " .. #models .. " pieces cleared", "good")
+	end
+end
+
 -- Leaving: your pieces go with you (they're saved on your base).
 function Building.removePlayer(player: Player)
 	local id = player.UserId
@@ -1145,8 +1447,7 @@ function Building.removePlayer(player: Player)
 		end
 		for _, m in workspace.Structures:GetChildren() do
 			if m:GetAttribute("OwnerId") == id then
-				m:SetAttribute("Despawn", true)
-				m:Destroy()
+				despawn(m)
 			end
 		end
 	end)
