@@ -8,6 +8,9 @@ local Icons = {}
 -- item is built once, posed for its picture, and cloned for every icon after that.
 local templates: { [string]: { model: Model, distance: number } } = {}
 local FOV = 30
+local TILT = {
+	icon_shells = CFrame.Angles(math.rad(-14), math.rad(16), 0),
+}
 
 local function template(itemId: string)
 	local t = templates[itemId]
@@ -16,8 +19,9 @@ local function template(itemId: string)
 	end
 	local model = ItemModels.build(itemId)
 	local cf, extents = model:GetBoundingBox()
-	-- Tilt it a little so it reads as 3D.
-	local tilt = CFrame.Angles(math.rad(-20), math.rad(35), 0)
+	-- Tilt it a little so it reads as 3D. Flat things (the Shells scallop) turn
+	-- less, or they're seen edge-on and look thin.
+	local tilt = TILT[itemId] or CFrame.Angles(math.rad(-20), math.rad(35), 0)
 	model:PivotTo(tilt * (cf:Inverse() * model:GetPivot()))
 	local radius = extents.Magnitude / 2
 	t = { model = model, distance = radius / math.tan(math.rad(FOV / 2)) * 1.05 }
