@@ -36,37 +36,92 @@ local function groundBelow(x: number, z: number): (Vector3?, Enum.Material?)
 end
 
 -- Seagulls ---------------------------------------------------------------------------
-type Gull = { body: Part, wl: Part, wr: Part, centre: Vector3, radius: number, height: number, speed: number, phase: number }
+-- Gulls wheel in small flocks. Each flies a circle at a height worked out from what is
+-- under the whole circle (hills, trees, buildings, cliffs), so none clip through a wall
+-- or skim the ground; the height is checked again every few seconds as you build.
+type Gull = { body: Part, wl: Part, wr: Part, centre: Vector3, radius: number, height: number, target: number, speed: number, phase: number }
 local gulls: { Gull } = {}
+local MAX_GULLS = 10
+local CLEAR_MIN, CLEAR_MAX = 16, 28 -- studs above the highest thing under the circle
+local SEA_LEVEL = 0
 
--- A gull: a rounded white body and head, orange beak, grey back, and two-part
+local skyParams = RaycastParams.new()
+skyParams.FilterType = Enum.RaycastFilterType.Exclude
+skyParams.IgnoreWater = true
+
+-- The highest solid thing at (x, z): terrain, trees, rocks, buildings. Invisible
+-- volumes (zones, barriers) are looked through.
+local function topAt(x: number, z: number): number
+	skyParams.FilterDescendantsInstances = { folder, Players.LocalPlayer.Character :: Instance }
+	local from = Vector3.new(x, 500, z)
+	for _ = 1, 5 do
+		local hit = workspace:Raycast(from, Vector3.new(0, -1000, 0), skyParams)
+		if not hit then
+			return SEA_LEVEL
+		end
+		local inst = hit.Instance
+		if inst:IsA("BasePart") and inst.Transparency >= 0.95 and inst ~= workspace.Terrain then
+			from = hit.Position - Vector3.new(0, 0.1, 0)
+		else
+			return math.max(hit.Position.Y, SEA_LEVEL)
+		end
+	end
+	return SEA_LEVEL
+end
+
+-- The flying height for a circle: clear of the highest point under it and a ring
+-- just outside it (wings and bobbing need room).
+local function safeHeight(centre: Vector3, radius: number): number
+	local top = topAt(centre.X, centre.Z)
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		for _, r in { radius, radius + 6 } do
+			top = math.max(top, topAt(centre.X + math.cos(a) * r, centre.Z + math.sin(a) * r))
+		end
+	end
+	return top
+end
+
+-- A smooth oval part (a sphere mesh fills the part's box, so it can be any shape).
+local function oval(parent: Instance, size: Vector3, color: Color3): Part
+	local p = part(parent, size, color)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- A gull: a smooth white body and head, orange beak, grey back, and two-part
 -- wings (inner and outer, swept back, black tips) that bend as they flap.
 local GULL_WHITE, GULL_GREY, GULL_TIP = Color3.fromRGB(246, 246, 242), Color3.fromRGB(176, 182, 190), Color3.fromRGB(46, 46, 50)
 local function makeGull(centre: Vector3): Gull
 	local m = Instance.new("Model")
 	m.Name = "Gull"
 	m.Parent = folder
-	local body = part(m, Vector3.new(0.7, 0.62, 1.7), GULL_WHITE)
-	body.Shape = Enum.PartType.Ball
-	local head = part(m, Vector3.new(0.5, 0.5, 0.55), GULL_WHITE)
-	head.Shape = Enum.PartType.Ball
-	local beak = part(m, Vector3.new(0.12, 0.12, 0.42), Color3.fromRGB(246, 176, 50))
-	local back = part(m, Vector3.new(0.5, 0.12, 1.1), GULL_GREY)
-	local tail = part(m, Vector3.new(0.5, 0.08, 0.6), GULL_GREY)
+	local body = oval(m, Vector3.new(0.7, 0.62, 1.7), GULL_WHITE)
+	local head = oval(m, Vector3.new(0.5, 0.48, 0.58), GULL_WHITE)
+	local beak = oval(m, Vector3.new(0.12, 0.12, 0.46), Color3.fromRGB(246, 176, 50))
+	local back = oval(m, Vector3.new(0.52, 0.16, 1.2), GULL_GREY)
+	local tail = oval(m, Vector3.new(0.5, 0.08, 0.7), GULL_GREY)
 	local parts: { [string]: BasePart } = { head = head, beak = beak, back = back, tail = tail }
 	for _, side in { "L", "R" } do
-		parts["in" .. side] = part(m, Vector3.new(1.3, 0.1, 0.75), GULL_GREY)
-		parts["out" .. side] = part(m, Vector3.new(1.3, 0.09, 0.55), GULL_GREY)
-		parts["tip" .. side] = part(m, Vector3.new(0.5, 0.1, 0.42), GULL_TIP)
+		parts["in" .. side] = oval(m, Vector3.new(1.4, 0.1, 0.78), GULL_GREY)
+		parts["out" .. side] = oval(m, Vector3.new(1.4, 0.09, 0.58), GULL_GREY)
+		parts["tip" .. side] = oval(m, Vector3.new(0.6, 0.08, 0.42), GULL_TIP)
 	end
-	local g = { body = body, wl = parts.inL, wr = parts.inR, centre = centre, radius = rng:NextNumber(25, 55), height = rng:NextNumber(26, 46), speed = rng:NextNumber(0.25, 0.4) * (if rng:NextNumber() < 0.5 then -1 else 1), phase = rng:NextNumber(0, math.pi * 2) }
+	local radius = rng:NextNumber(22, 50)
+	local h = safeHeight(centre, radius) + rng:NextNumber(CLEAR_MIN, CLEAR_MAX)
+	local g = { body = body, wl = parts.inL, wr = parts.inR, centre = centre, radius = radius, height = h, target = h, speed = rng:NextNumber(0.25, 0.4) * (if rng:NextNumber() < 0.5 then -1 else 1), phase = rng:NextNumber(0, math.pi * 2) }
 	;(g :: any).parts = parts
+	;(g :: any).clear = h - safeHeight(centre, radius)
 	return g
 end
 
 local function stepGull(g: Gull, t: number)
 	local a = g.phase + t * g.speed
-	local pos = g.centre + Vector3.new(math.cos(a) * g.radius, g.height + math.sin(t * 0.7 + g.phase) * 3, math.sin(a) * g.radius)
+	-- Ease toward the latest safe height (it rises over a new wall within a second or two).
+	g.height += (g.target - g.height) * (if g.target > g.height then 0.05 else 0.01)
+	local pos = Vector3.new(g.centre.X, 0, g.centre.Z) + Vector3.new(math.cos(a) * g.radius, g.height + math.sin(t * 0.7 + g.phase) * 2.5, math.sin(a) * g.radius)
 	local dir = Vector3.new(-math.sin(a), 0, math.cos(a)) * math.sign(g.speed)
 	local bank = CFrame.Angles(0, 0, -0.35 * math.sign(g.speed))
 	local cf = CFrame.lookAt(pos, pos + dir) * bank
@@ -175,9 +230,18 @@ function Wildlife.start()
 					table.remove(gulls, i)
 				end
 			end
-			if outside and day and #gulls < 4 then
-				local c = focus + Vector3.new(rng:NextNumber(-60, 60), 0, rng:NextNumber(-60, 60))
-				table.insert(gulls, makeGull(Vector3.new(c.X, 0, c.Z)))
+			if outside and day and #gulls < MAX_GULLS then
+				-- A small flock of 2 to 4 sharing one patch of sky, each on its own circle.
+				local c = focus + Vector3.new(rng:NextNumber(-70, 70), 0, rng:NextNumber(-70, 70))
+				for _ = 1, math.min(rng:NextInteger(2, 4), MAX_GULLS - #gulls) do
+					local o = Vector3.new(rng:NextNumber(-14, 14), 0, rng:NextNumber(-14, 14))
+					table.insert(gulls, makeGull(Vector3.new(c.X + o.X, 0, c.Z + o.Z)))
+				end
+			end
+			-- Re-check a couple of gulls' heights each time (new walls, trees, cliffs).
+			for _ = 1, math.min(3, #gulls) do
+				local g = gulls[rng:NextInteger(1, #gulls)]
+				g.target = safeHeight(g.centre, g.radius) + (g :: any).clear
 			end
 			-- Butterflies over grass in the daytime.
 			for i = #flies, 1, -1 do

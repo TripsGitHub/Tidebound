@@ -11,6 +11,8 @@ Last checked 2026-12-01.
 - Totems and tribe respawn (2026-12-02): needs a two-player test. Start a tribe, place a totem (chief, level 12 real), die and check both wake at the totem; break it and check both wash up on the same island; watch the payout rise past 1 after 10 minutes.
 - Building rework (2026-12-02) is untested in Studio: wall snapping on bases and off them, surfaces on wall tops, bases on the sea and raised (stilts, steps), base break saving its pieces, Retrieve/Reset/Remove, hover menu and click-to-use. Old saved bases were built on 56/68/92 plates: their pieces come back on the new 60/72/96 plates but 2-12 studs in from the edge, off the new grid.
 - UI pass 2026-12-02 (tribe window, tab list, menu buttons, Shells badge, hotbar, mobile drag) was written without a Studio run: check the tribe window pages and the drawn banner, shell and crown look right at phone and desktop sizes.
+- Import `items7.obj` and `landmarks8.obj` into ReplicatedStorage.Models (see [[Models]]) and check the food, torch and landmarks in Play. Judge the Marble look on the fruit; tune in Meshes.lua or set7.py roles.
+- Seagull heights and Flames in Play (flame size per torch, smoke not too thick at night).
 - Cracks: bake 15 filled 4,227 columns. Any left: stand on it, `/where`, fix in WorldSettle or the terrain code, bump `WorldBake.VERSION`, rebake.
 - Sounds were picked without being heard; swap any that sound wrong (Sounds.lua).
 - Stale comments: Combat.lua header says no weapon is soul-fed (the Reaper swords are); Events.lua header says eruptions every 10-15 minutes and meteors most nights (Config says 15-25 minutes and 6% of nights); Config comment on LevelRewards says no crates until 30 (crates start at 20).

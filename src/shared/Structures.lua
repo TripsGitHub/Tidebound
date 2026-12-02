@@ -135,7 +135,7 @@ Structures.BASE_LIFT_MAX = 5
 -- blocking model (for the "... is in the way" message), or nil. Used by the build
 -- preview and the server, so the ghost goes red for the same reasons the server
 -- says no.
-local DRESSING = { CornerTorch = true, CornerTorchHead = true, Post = true, Plinth = true, Step = true, Brace = true }
+local DRESSING = { CornerTorch = true, CornerTorchHead = true, TorchCord = true, TorchCup = true, TorchCloth = true, TorchEmber = true, Post = true, Plinth = true, Step = true, Brace = true }
 local function modelOf(p: Instance, folder: Instance): Instance
 	local m = p
 	while m.Parent and m.Parent ~= folder and m.Parent ~= workspace do

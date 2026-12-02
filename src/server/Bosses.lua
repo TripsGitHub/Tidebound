@@ -9,6 +9,7 @@
 --
 -- Gates: a heavy iron gate shuts each lair. Hold E with a Maw Key to unlock it; the
 -- key is used up and the gate stays open a minute for your whole group.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -241,9 +242,7 @@ local function fireball(s, target: BasePart)
 	ball.Color = Color3.fromRGB(255, 110, 30)
 	ball.Size = Vector3.one * 3.5
 	ball.CFrame = CFrame.new(from)
-	local fire = Instance.new("Fire")
-	fire.Size, fire.Heat = 5, 6
-	fire.Parent = ball
+	Flames.add(ball, { size = 3.75 })
 	ball.Parent = folder()
 	local flight = 1.3
 	telegraph(at, 8, flight, function()
@@ -416,10 +415,7 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 			local bx = side * (dsz / 2 + 3.5)
 			part({ Name = "BrazierPost", Size = Vector3.new(1.6, 5, 1.6), CFrame = dlook * CFrame.new(bx, -dsz / 2 + 2.5, z), Color = dark, Material = Enum.Material.Slate })
 			local bowl = part({ Name = "Brazier", Size = Vector3.new(2.8, 1, 2.8), CFrame = dlook * CFrame.new(bx, -dsz / 2 + 5.4, z), Color = Color3.fromRGB(60, 50, 44), Material = Enum.Material.Metal })
-			local fire = Instance.new("Fire")
-			fire.Size, fire.Heat = 4, 6
-			fire.Color, fire.SecondaryColor = glowColour, Color3.fromRGB(255, 230, 160)
-			fire.Parent = bowl
+			Flames.add(bowl, { size = 3.0, colour = glowColour, tip = Color3.fromRGB(255, 230, 160) })
 			local pl = Instance.new("PointLight")
 			pl.Color, pl.Range, pl.Brightness = glowColour, 20, 1.6
 			pl.Parent = bowl
