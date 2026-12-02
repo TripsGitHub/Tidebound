@@ -187,4 +187,12 @@ Config.Events = {
 	Meteors = { 1, 2 },
 }
 
+-- Tribe Totem (Building.lua payout loop, Tribes.spawnFor). Every TotemPayEvery
+-- seconds each online tribe member gets min(TotemCap, 1 + floor(age / TotemStep))
+-- Shells, so the longer it stands the more it pays. Breaking it starts the count over.
+Config.TotemPayEvery = 120
+Config.TotemStep = 600
+Config.TotemCap = 12
+Config.TotemSpawnRadius = 10 -- tribe mates wake up this far (give or take) from their totem
+
 return Config

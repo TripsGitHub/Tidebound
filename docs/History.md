@@ -10,6 +10,9 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
+## 2026-12-02
+- Totems and tribe respawn: tribe mates wake up at their tribe totem, or with no totem all on one shared island (Tribes.spawnFor); totem tuning moved to Config (TotemPayEvery, TotemStep, TotemCap, TotemSpawnRadius); totems show their tribe and pay on hover and go quiet when their tribe disbands; TribeState carries island, totem and totemPay. See [[Tribes and totems]].
+
 ## 2026-12-01
 - Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
 - Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].

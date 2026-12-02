@@ -312,7 +312,7 @@ end
 
 -- Round 7 gear ---------------------------------------------------------------------
 -- Lights, beds, traps and ladders for your base.
-Items.tribe_totem = { name = "Tribe Totem", kind = "placeable", order = 37.5, structure = "TribeTotem", description = "Only a tribe chief can place one, one per tribe. While it stands, every tribe member online earns Shells every 2 minutes, more the longer it stands (up to 12). Guard it: if it is broken the count starts over." }
+Items.tribe_totem = { name = "Tribe Totem", kind = "placeable", order = 37.5, structure = "TribeTotem", description = "Only a tribe chief can place one, one per tribe. While it stands, every tribe member online earns Shells every 2 minutes, more the longer it stands (up to 12). Tribe mates wake up beside it when they die. Guard it: if it is broken the count starts over." }
 Items.torch = { name = "Torch", kind = "placeable", order = 37, structure = "Torch", description = "A tall torch on a stake. Lights up your base at night." }
 Items.lamp = { name = "Lantern Post", kind = "placeable", order = 37.1, structure = "Lamp", description = "A glass lantern hung on a post: a bigger, steadier light than a torch." }
 Items.bed = { name = "Bed", kind = "placeable", order = 37.2, structure = "Bed", description = "Sleep here once and you'll wake up here when you die." }
