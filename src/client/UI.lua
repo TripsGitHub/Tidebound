@@ -58,6 +58,9 @@ local noticeList: Frame
 local feedList: Frame
 local buildBar: Frame
 local buildName: TextLabel
+local buildStatus: TextLabel
+local buildHint: TextLabel
+local buildSizeRow: Frame
 local xpFill: Frame
 local xpText: TextLabel
 local levelLeft: TextLabel
@@ -1026,10 +1029,26 @@ UI.popup = popup
 
 -- Build bar ------------------------------------------------------------------------
 
-function UI.setBuild(itemId: string?)
+-- resizeKind: what [ and ] do for this piece ("size" for surfaces, "height" for
+-- bases, nil for the rest); the bar shows matching - and + buttons (for phones too).
+function UI.setBuild(itemId: string?, resizeKind: string?)
 	buildBar.Visible = itemId ~= nil
 	if itemId then
 		buildName.Text = Items[itemId].name
+		buildSizeRow.Visible = resizeKind ~= nil
+		local what = buildSizeRow:FindFirstChild("What") :: TextLabel?
+		if what then
+			what.Text = if resizeKind == "height" then "Height" else "Size"
+		end
+		buildHint.Text = "Click to place  ·  R rotate" .. (if resizeKind then "  ·  [ ] " .. resizeKind else "") .. "  ·  X cancel"
+	end
+end
+
+-- The line under the build bar: what's in the way, or the piece's size or height.
+function UI.setBuildStatus(text: string, ok: boolean)
+	if buildStatus then
+		buildStatus.Text = text
+		buildStatus.TextColor3 = if ok then C.text else Color3.fromRGB(255, 150, 140)
 	end
 end
 
@@ -1967,7 +1986,25 @@ function UI.init(cb)
 	UIKit.closeButton({ Parent = buildBar, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(56, 24), TextScaled = false, TextSize = 20 }, function()
 		callbacks.onCancelBuild()
 	end)
-	label({ Parent = buildBar, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(440, 18), Text = "Click to place  ·  R rotate  ·  X cancel", TextScaled = false, TextSize = 16 })
+	buildHint = label({ Parent = buildBar, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(440, 18), Text = "Click to place  ·  R rotate  ·  X cancel", TextScaled = false, TextSize = 16 })
+	buildStatus = label({ Parent = buildBar, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 88), Size = UDim2.fromOffset(440, 18), Text = "", TextScaled = false, TextSize = 16 })
+	-- Buttons for the same controls, so phones can rotate and resize too.
+	local controls = new("Frame", { Parent = buildBar, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 110), Size = UDim2.fromOffset(300, 30), BackgroundTransparency = 1 }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	UIKit.button({ Parent = controls, LayoutOrder = 1, Text = "Rotate", Size = UDim2.fromOffset(84, 28), TextScaled = false, TextSize = 16 }, function()
+		callbacks.onBuildRotate()
+	end)
+	buildSizeRow = new("Frame", { Parent = controls, LayoutOrder = 2, Size = UDim2.fromOffset(150, 28), BackgroundTransparency = 1, Visible = false }, {
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	UIKit.button({ Parent = buildSizeRow, LayoutOrder = 1, Text = "-", Size = UDim2.fromOffset(30, 28), TextScaled = false, TextSize = 20 }, function()
+		callbacks.onBuildResize(-1)
+	end)
+	label({ Parent = buildSizeRow, LayoutOrder = 2, Name = "What", Size = UDim2.fromOffset(70, 28), Text = "Size", TextScaled = false, TextSize = 16 })
+	UIKit.button({ Parent = buildSizeRow, LayoutOrder = 3, Text = "+", Size = UDim2.fromOffset(30, 28), TextScaled = false, TextSize = 20 }, function()
+		callbacks.onBuildResize(1)
+	end)
 
 	makePanel("quests", "Quest Board")
 	makePanel("shop", "Trader")

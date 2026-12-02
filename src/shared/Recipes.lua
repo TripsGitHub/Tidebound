@@ -61,9 +61,7 @@ local Recipes = {
 	{ id = "stone_wall", tab = "Buildables", level = 8, cost = { stone = 14, sticky_slime = 2 } },
 	{ id = "stone_gate", tab = "Buildables", level = 8, cost = { stone = 14, log = 4, sticky_slime = 2 } },
 	{ id = "wood_floor", tab = "Buildables", level = 3, cost = { log = 6 } },
-	{ id = "wood_roof", tab = "Buildables", level = 3, cost = { log = 8, leaves = 6 } },
 	{ id = "stone_floor", tab = "Buildables", level = 8, cost = { stone = 10 } },
-	{ id = "stone_roof", tab = "Buildables", level = 8, cost = { stone = 12, log = 4 } },
 
 	-- Round 7: lights, beds, traps, ladders, carts, rafts, shields, bows
 	{ id = "tribe_totem", tab = "Buildables", level = 6, cost = { log = 20, stone = 20, leaves = 10 } },
@@ -119,7 +117,6 @@ for i, ore in Ores do
 	table.insert(Recipes, { id = t .. "_wall", tab = "Buildables", level = L, cost = cost(10, { stone = 6 }) })
 	table.insert(Recipes, { id = t .. "_gate", tab = "Buildables", level = L, cost = cost(10, { stone = 6, log = 4 }) })
 	table.insert(Recipes, { id = t .. "_floor", tab = "Buildables", level = L, cost = cost(6, { stone = 4 }) })
-	table.insert(Recipes, { id = t .. "_roof", tab = "Buildables", level = L, cost = cost(7, { log = 4 }) })
 	table.insert(Recipes, { id = t .. "_chest", tab = "Buildables", level = L, cost = cost(8, { log = 8 }) })
 	local Items = require(script.Parent.Items)
 	local bowId = if Items[t .. "_crossbow"] then t .. "_crossbow" else t .. "_bow"

@@ -10,6 +10,9 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
+## 2026-12-02
+- Building rework (branch claude/project-thread-dd3nxp): 12-stud build grid; bases 60/72/96 so walls fill each side; walls overlap at the ends and gate fill closes the doorway (no cracks); smart wall snapping (base grid lines, wall ends); floors and roofs merged into resizable Surfaces (1x1 to 4x4, roofs migrate); the preview runs the server's in-the-way check and names the blocker; bases on the sea and an optional height (earth footing by default, stilts and steps when raised); a broken base takes everything on it but saves what was standing; Retrieve, Reset and Remove owner buttons with warnings; hover menu and click-to-use before proximity; tool classes (weapon, ranged, harvest) decide who breaks builds; own and tribe builds can't be hit. See [[Building and gates]].
+
 ## 2026-12-01
 - Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
 - Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].

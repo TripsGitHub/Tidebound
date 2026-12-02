@@ -22,6 +22,7 @@ local Audio = require(Client.Audio)
 local Locks = require(Client.Locks)
 local Nameplates = require(Client.Nameplates)
 local Minimap = require(Client.Minimap)
+local Interact = require(Client.Interact)
 
 local player = Players.LocalPlayer
 local equipped: string? = nil
@@ -76,6 +77,12 @@ UI.init({
 	onCancelBuild = function()
 		Remotes.CancelBuild:FireServer()
 	end,
+	onBuildRotate = function()
+		BuildMode.rotate()
+	end,
+	onBuildResize = function(step)
+		BuildMode.resize(step)
+	end,
 	onPickupDrop = function(target)
 		Remotes.PickUp:FireServer(target)
 		UI.selectDrop(nil)
@@ -111,6 +118,7 @@ InventoryScreen.init(UI.root :: ScreenGui, {
 	end,
 })
 Hover.start()
+BuildMode.onStatus = UI.setBuildStatus
 require(script.Parent.Prompts).start()
 require(script.Parent.Sea).start()
 require(script.Parent.Ambience).start()
@@ -121,6 +129,7 @@ task.spawn(Locks.start)
 task.spawn(require(Client.Mobile).noDropDrag)
 Nameplates.start()
 Minimap.init(UI.root :: ScreenGui)
+Interact.init(UI.root :: ScreenGui)
 require(script.Parent.BossBar).init(UI.root :: ScreenGui)
 require(script.Parent.PlayerList).init(UI.root :: ScreenGui)
 require(script.Parent.Markers).start()
@@ -166,8 +175,8 @@ local function trySwing()
 		return
 	end
 	local target = if info.target and info.kind ~= "drop" and info.kind ~= "structure" and info.inRange and Hover.aimOk(info.target, info.kind) then info.target else nil
-	if not target and info.target and info.kind == "structure" and info.inRange then
-		target = info.target -- structures only when you point right at them
+	if not target and info.target and info.kind == "structure" and info.inRange and not Interact.isFriendly(info.target) then
+		target = info.target -- structures only when you point right at them (never your own or your tribe's)
 	end
 	if not target then
 		-- Not pointing at anything in reach: the tool hits whatever it touches.
@@ -275,6 +284,11 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			return
 		end
 		UI.selectDrop(nil)
+		-- Pointing at something you can use (your gate, a chest, a trader): click
+		-- uses it instead of swinging.
+		if Interact.click() then
+			return
+		end
 		primaryAction()
 	elseif KEYS[input.KeyCode] then
 		equipSlot(KEYS[input.KeyCode])
@@ -319,6 +333,9 @@ local function touchAct(pos: Vector3, hold: boolean)
 		return
 	end
 	UI.selectDrop(nil)
+	if not hold and Interact.click() then
+		return
+	end
 	primaryAction()
 	if not hold then
 		holdingClick = false -- a tap is one swing
@@ -384,7 +401,7 @@ Remotes.Inventory.OnClientEvent:Connect(function(items, newEquipped, armour, bag
 	InventoryScreen.set(items, newEquipped, armour)
 	Tutorial.update(items, newEquipped)
 	BuildMode.setItem(newEquipped)
-	UI.setBuild(BuildMode.current())
+	UI.setBuild(BuildMode.current(), BuildMode.resizeKind())
 end)
 Remotes.Notify.OnClientEvent:Connect(UI.notify)
 -- World events (eruptions, meteors, boss gates and kills) also go in the chat for everyone.

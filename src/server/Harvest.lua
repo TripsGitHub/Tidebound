@@ -42,9 +42,29 @@ local function setVisible(model: Model, visible: boolean)
 	end
 end
 
+-- A tree or rock never grows back inside someone's base (it would poke through the
+-- floor and block building): it's gone for good there.
+local Structures = require(Shared.Structures)
+local function underBase(p: Vector3): boolean
+	local structures = workspace:FindFirstChild("Structures")
+	for _, m in if structures then structures:GetChildren() else {} do
+		local st = m:GetAttribute("StructureType")
+		local core = m:IsA("Model") and m.PrimaryPart
+		if st and core and Structures.isBase(st) then
+			local rel = core.CFrame:PointToObjectSpace(p)
+			if math.abs(rel.X) <= core.Size.X / 2 + 2 and math.abs(rel.Z) <= core.Size.Z / 2 + 2 and rel.Y < 40 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function respawnLater(model: Model, def, home: CFrame)
 	task.delay(def.respawn, function()
-		if model.Parent then
+		if model.Parent and underBase(home.Position) then
+			model:Destroy()
+		elseif model.Parent then
 			model:PivotTo(home)
 			model:SetAttribute("HP", def.hp)
 			model:SetAttribute("Depleted", false)
@@ -131,8 +151,8 @@ local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
 	-- takes the sword's damage off the seal, so a better sword is just quicker.
 	if def.seal then
 		local held = Inventory.getEquipped(player) or ""
-		if not item.ranged and (item.swing ~= "slash" or not (string.find(held, "sword") or string.find(held, "blade"))) then
-			Remotes.Notify:FireClient(player, "Cave seals can only be broken with a sword", "warn")
+		if not item.breaksBuilds then
+			Remotes.Notify:FireClient(player, "Cave seals can only be broken with a weapon", "warn")
 			return
 		end
 		local dmg = item.damage or 1
@@ -177,13 +197,31 @@ local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
 end
 
 local function hitStructure(player: Player, model: Model, item)
-	-- Bases are broken with weapons: harvesters and the rock can't damage them.
-	if item.swing ~= "slash" and not item.ranged then
-		Remotes.Notify:FireClient(player, "Use a weapon to break structures", "warn")
+	-- Buildings are broken with weapons (swords, clubs, blades, the scythe, the
+	-- cleaver) and bows: the rock and harvesters can't damage them (Items: class).
+	if not item.breaksBuilds then
+		warnOnce(player, "build", "Use a weapon to break buildings: the rock and harvesters can't")
 		return false
+	end
+	-- Your own builds and your tribe's never take your hits: take your own back with
+	-- Remove in the info bar instead.
+	local owner = model:GetAttribute("OwnerId")
+	if owner == player.UserId then
+		warnOnce(player, "own", "That's yours: point at it and use Remove to take it back")
+		return false
+	end
+	local tribe = player:GetAttribute("Tribe")
+	if owner and tribe ~= nil then
+		local ownerPlayer = Players:GetPlayerByUserId(owner)
+		local ownerTribe = if ownerPlayer then ownerPlayer:GetAttribute("Tribe") else model:GetAttribute("OwnerTribe")
+		if ownerTribe == tribe then
+			warnOnce(player, "tribe", "That belongs to your tribe")
+			return false
+		end
 	end
 	local hp = (model:GetAttribute("HP") or 0) - (item.damage or Config.UnarmedDamage)
 	model:SetAttribute("HP", hp)
+	model:SetAttribute("HitAt", os.clock()) -- no Retrieve or Remove for a while (Building.lua)
 	Remotes.HitFeedback:FireAllClients(model)
 	if hp <= 0 then
 		model:Destroy()
