@@ -1153,25 +1153,44 @@ function Building.removePlayer(player: Player)
 end
 Players.PlayerRemoving:Connect(Building.removePlayer)
 
--- Tribe totems pay out: every TOTEM_EVERY seconds each online member of the tribe
--- gets Shells, 1 at first plus 1 for every 10 minutes the totem has stood, up to
--- TOTEM_CAP. Breaking the totem resets it (a new one starts from 1 again).
-local TOTEM_EVERY, TOTEM_CAP = 120, 12
+-- Tribe totems pay out: every Config.TotemPayEvery seconds each online member of the
+-- tribe gets Shells, 1 at first plus 1 for every Config.TotemStep seconds the totem
+-- has stood, up to Config.TotemCap. Breaking the totem resets it (a new one starts
+-- from 1 again). The totem shows its tribe and current pay on hover (DisplayName),
+-- and carries TotemPay (Shells per payout) and NextPay (os.time of the next one).
+function Building.totemPay(m: Model): number
+	local age = os.time() - (m:GetAttribute("PlacedAt") or os.time())
+	return math.min(Config.TotemCap, 1 + math.floor(math.max(0, age) / Config.TotemStep))
+end
+
 task.spawn(function()
 	local Progression = require(script.Parent.Progression)
 	while true do
-		task.wait(TOTEM_EVERY)
+		task.wait(5)
 		local structures = workspace:FindFirstChild("Structures")
+		local now = os.time()
 		for _, m in if structures then structures:GetChildren() else {} do
 			local tribe = m:GetAttribute("TotemTribe")
-			if tribe and (m:GetAttribute("HP") or 0) > 0 then
-				local age = os.time() - (m:GetAttribute("PlacedAt") or os.time())
-				local pay = math.min(TOTEM_CAP, 1 + math.floor(age / 600))
-				for _, p in Players:GetPlayers() do
-					if p:GetAttribute("Tribe") == tribe then
-						Progression.addShells(p, pay)
-						Remotes.Notify:FireClient(p, "+" .. pay .. " Shells from your tribe totem", "good")
+			if m:GetAttribute("StructureType") == "TribeTotem" then
+				if not tribe then
+					m:SetAttribute("DisplayName", "Tribe Totem (no tribe)")
+				elseif (m:GetAttribute("HP") or 0) > 0 then
+					local pay = Building.totemPay(m)
+					local nextPay = m:GetAttribute("NextPay")
+					if type(nextPay) ~= "number" then
+						nextPay = now + Config.TotemPayEvery
+					elseif now >= nextPay then
+						nextPay = now + Config.TotemPayEvery
+						for _, p in Players:GetPlayers() do
+							if p:GetAttribute("Tribe") == tribe then
+								Progression.addShells(p, pay)
+								Remotes.Notify:FireClient(p, "+" .. pay .. " Shells from your tribe totem", "good")
+							end
+						end
 					end
+					m:SetAttribute("NextPay", nextPay)
+					m:SetAttribute("TotemPay", pay)
+					m:SetAttribute("DisplayName", tribe .. " Totem (+" .. pay .. (if pay >= Config.TotemCap then " Shells, max)" else " Shells)"))
 				end
 			end
 		end

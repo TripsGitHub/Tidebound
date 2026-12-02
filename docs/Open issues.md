@@ -8,6 +8,7 @@ Last checked 2026-12-01.
 
 ## To check
 - Performance (see [[Performance]]): after the streaming change, check on a phone that distant islands still look right, nothing is missing near you, and teleports and respawns land on solid ground. Banana palms (344 pieces each) and server-moved animals are the next biggest costs.
+- Totems and tribe respawn (2026-12-02): needs a two-player test. Start a tribe, place a totem (chief, level 12 real), die and check both wake at the totem; break it and check both wash up on the same island; watch the payout rise past 1 after 10 minutes.
 - Cracks: bake 15 filled 4,227 columns. Any left: stand on it, `/where`, fix in WorldSettle or the terrain code, bump `WorldBake.VERSION`, rebake.
 - Sounds were picked without being heard; swap any that sound wrong (Sounds.lua).
 - Stale comments: Combat.lua header says no weapon is soul-fed (the Reaper swords are); Events.lua header says eruptions every 10-15 minutes and meteors most nights (Config says 15-25 minutes and 6% of nights); Config comment on LevelRewards says no crates until 30 (crates start at 20).

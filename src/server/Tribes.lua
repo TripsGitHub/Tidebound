@@ -3,13 +3,18 @@
 -- over the chief's role. Tribe mates can't hurt each other (Combat.canHurt) and can
 -- use each other's builds unless locked (Access.lua). Tribes last for the server.
 --   player attributes: Tribe (name), TribeColor (Color3), TribeChief (true for the chief)
---   TribeState (server -> all): the list of tribes, sent on every change
+--   TribeState (server -> all): the list of tribes, sent on every change. Each entry:
+--     name, color, members { id, name, level, chief }, island (where the tribe wakes
+--     up, or nil until one is picked), totem (true while its totem stands), totemPay
+-- Respawn (Tribes.spawnFor, called from Main.server.lua): tribe mates wake up next to
+-- their tribe's totem, or, with no totem, all on the same island.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
+local Config = require(Shared.Config)
 
 local Tribes = {}
 
@@ -20,7 +25,7 @@ Tribes.COLORS = {
 local MAX_MEMBERS = 8
 local INVITE_SECONDS = 30
 
-type Tribe = { name: string, color: Color3, chief: Player, members: { Player } }
+type Tribe = { name: string, color: Color3, chief: Player, members: { Player }, island: string? }
 local tribes: { [string]: Tribe } = {}
 local invites: { [Player]: { [string]: number } } = {} -- invited player -> tribe -> expiry
 local requests: { [string]: { [Player]: number } } = {} -- tribe -> asking player -> expiry
@@ -30,6 +35,17 @@ local function tribeOf(player: Player): Tribe?
 	return name and tribes[name] or nil
 end
 
+-- The tribe's standing totem (Building.lua tags it TotemTribe = tribe name).
+local function totemOf(tribe: string): Model?
+	local structures = workspace:FindFirstChild("Structures")
+	for _, m in if structures then structures:GetChildren() else {} do
+		if m:GetAttribute("TotemTribe") == tribe and (m:GetAttribute("HP") or 0) > 0 and m:IsA("Model") and m.PrimaryPart then
+			return m
+		end
+	end
+	return nil
+end
+
 local function broadcast()
 	local list = {}
 	for _, t in tribes do
@@ -37,7 +53,15 @@ local function broadcast()
 		for _, m in t.members do
 			table.insert(members, { id = m.UserId, name = m.DisplayName, level = m:GetAttribute("Level") or 1, chief = m == t.chief })
 		end
-		table.insert(list, { name = t.name, color = t.color, members = members })
+		local totem = totemOf(t.name)
+		table.insert(list, {
+			name = t.name,
+			color = t.color,
+			members = members,
+			island = t.island,
+			totem = totem ~= nil,
+			totemPay = totem and totem:GetAttribute("TotemPay") or nil,
+		})
 	end
 	table.sort(list, function(a, b)
 		return a.name < b.name
@@ -76,6 +100,14 @@ local function leave(player: Player, why: string?)
 	if #t.members == 0 then
 		tribes[t.name] = nil
 		requests[t.name] = nil
+		-- The tribe is gone: its totem goes quiet (a new tribe with the same name
+		-- must not inherit it).
+		local structures = workspace:FindFirstChild("Structures")
+		for _, m in if structures then structures:GetChildren() else {} do
+			if m:GetAttribute("TotemTribe") == t.name then
+				m:SetAttribute("TotemTribe", nil)
+			end
+		end
 	else
 		if t.chief == player then
 			t.chief = t.members[1]
@@ -242,10 +274,103 @@ function Tribes.start()
 	Players.PlayerAdded:Connect(function()
 		task.delay(3, broadcast)
 	end)
+	-- A totem going up or down: tell the tribe and refresh the tribe panel.
+	task.spawn(function()
+		local structures = workspace:WaitForChild("Structures")
+		structures.ChildAdded:Connect(function(m)
+			if m.Name == "TribeTotem" then
+				task.defer(broadcast) -- TotemTribe is set right after it's parented
+			end
+		end)
+		structures.ChildRemoved:Connect(function(m)
+			local tribe = m:GetAttribute("TotemTribe")
+			local t = type(tribe) == "string" and tribes[tribe]
+			if t then
+				for _, member in t.members do
+					Remotes.Notify:FireClient(member, "Your tribe totem is gone", "warn")
+				end
+				broadcast()
+			end
+		end)
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		leave(player, "left the game and")
 		invites[player] = nil
 	end)
+end
+
+-- Where a tribe member wakes up after dying, or nil to use the normal spawn.
+--   1. Next to the tribe's totem, if one stands: a clear spot Config.TotemSpawnRadius
+--      (give or take) round it.
+--   2. Otherwise all tribe mates share one island: the first mate to need it picks one
+--      of the spawn spots, and everyone in the tribe washes up there after that.
+-- spots is WorldBuilder.SpawnSpots ({ at, place }); allowIsland is false while the
+-- player is still in the guided start on Clover Island.
+function Tribes.spawnFor(player: Player, spots: { { at: Vector3, place: string } }, allowIsland: boolean): (Vector3?, string?)
+	local t = tribeOf(player)
+	if not t then
+		return nil, nil
+	end
+	local totem = totemOf(t.name)
+	if totem then
+		local core = totem.PrimaryPart :: BasePart
+		local foot = core.Position - Vector3.new(0, core.Size.Y / 2, 0)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local skip = { totem }
+		for _, p in Players:GetPlayers() do
+			if p.Character then
+				table.insert(skip, p.Character)
+			end
+		end
+		for _, name in { "Drops", "Animals", "LootSacks", "Nodes" } do
+			local f = workspace:FindFirstChild(name)
+			if f then
+				table.insert(skip, f)
+			end
+		end
+		params.FilterDescendantsInstances = skip
+		local start = math.random() * math.pi * 2
+		for i = 0, 11 do
+			local a = start + i * (math.pi * 2 / 12)
+			local r = Config.TotemSpawnRadius + (math.random() - 0.5) * 4
+			local probe = foot + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+			local hit = workspace:Raycast(probe + Vector3.new(0, 14, 0), Vector3.new(0, -40, 0), params)
+			-- Stand on ground or a floor about level with the totem, not on a wall top
+			-- or in the sea, and with head room.
+			if hit and hit.Material ~= Enum.Material.Water and math.abs(hit.Position.Y - foot.Y) < 6 then
+				local room = workspace:Raycast(hit.Position + Vector3.new(0, 0.2, 0), Vector3.new(0, 7, 0), params)
+				if not room then
+					return hit.Position + Vector3.new(0, 3, 0), "your tribe totem"
+				end
+			end
+		end
+		return foot + Vector3.new(0, core.Size.Y + 2, 0), "your tribe totem" -- crowded: on top of it
+	end
+	if not allowIsland or #spots == 0 then
+		return nil, nil
+	end
+	local here = {}
+	if t.island then
+		for _, s in spots do
+			if s.place == t.island then
+				table.insert(here, s)
+			end
+		end
+	end
+	if #here == 0 then
+		local pick = spots[math.random(1, #spots)]
+		t.island = pick.place
+		here = { pick }
+		for _, m in t.members do
+			Remotes.Notify:FireClient(m, t.name .. " now washes up on " .. pick.place, "good")
+		end
+		broadcast()
+	end
+	local pick = here[math.random(1, #here)]
+	-- Spread mates out a little so they don't land in one pile.
+	local a = math.random() * math.pi * 2
+	return pick.at + Vector3.new(math.cos(a) * 3, 0, math.sin(a) * 3), pick.place
 end
 
 Tribes.leave = leave

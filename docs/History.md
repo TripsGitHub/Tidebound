@@ -12,6 +12,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 
 ## 2026-12-02
 - Loading and performance: streaming turned on (the whole 265k-piece map was being sent to every player before they could load in), players let in once Clover Island is grown, minimap land and sea floor made once in Studio as bake extras instead of on every server, NPC rigs made once per look and copied. See [[Performance]].
+- Totems and tribe respawn: tribe mates wake up at their tribe totem, or with no totem all on one shared island (Tribes.spawnFor); totem tuning moved to Config (TotemPayEvery, TotemStep, TotemCap, TotemSpawnRadius); totems show their tribe and pay on hover and go quiet when their tribe disbands; TribeState carries island, totem and totemPay. See [[Tribes and totems]].
 
 ## 2026-12-01
 - Balance (Miles, evening list): healing 2.4 health a second (HealChunk 1.2, was 1.5); food heals rebalanced, cooked meat 15 -> 9 heal and 35 -> 30 hunger, green slime 14 -> 9, pink slime 30 -> 24, cooked fish 12 -> 10, smaller cuts to berries, banana, mango, watermelon, fruit salad; Soul cooldown 30s (was 90); recipes x0.75 (was 0.85), low-value ones x0.6. See [[Survival]], [[Crafting, smelting and farming]].
