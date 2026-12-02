@@ -13,6 +13,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 ## 2026-12-01
 - Balance (Miles, evening list): healing 2.4 health a second (HealChunk 1.2, was 1.5); food heals rebalanced, cooked meat 15 -> 9 heal and 35 -> 30 hunger, green slime 14 -> 9, pink slime 30 -> 24, cooked fish 12 -> 10, smaller cuts to berries, banana, mango, watermelon, fruit salad; Soul cooldown 30s (was 90); recipes x0.75 (was 0.85), low-value ones x0.6. See [[Survival]], [[Crafting, smelting and farming]].
 - Starter Rock soft lock fixed: the last Rock can't be dropped, stored, sold or traded, and the hotbar always shows it. See [[Survival]], [[Inventory and hotbar]].
+- Map fixes (round 11): pings and notes land where you click (the click had the top bar taken off twice); notes up to 120 characters with 8 icons and 6 colours, open into a card (Edit, Move, Ping, Delete) and expand on mouse hover; right-drag or finger-drag pans; one close button on the big map. See [[Map]].
 - Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
 - Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].
 - Model polish: new Blender set 6 for the rock tool, stone, stick, leaves, leather, raw and cooked meat (`items6.obj`), used by ItemModels with the old meshes as fallback. See [[Models]].
