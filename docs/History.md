@@ -10,6 +10,11 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
+## 2026-12-02
+- Model pass 2 (branch `claude/project-thread-afrjq1`, not imported yet): Blender set 7, 22 smooth glossy food, crop, slime and seed meshes plus the torch (`items7.obj`); set 8, landmark pieces (`landmarks8.obj`) used by Landmarks.lua in place of blocks. New material endings Marble, Gloss, Goo. See [[Models]].
+- Roblox's default Fire and Smoke replaced everywhere by Tidebound flames (`Flames.lua`); round torches. See [[World and terrain]].
+- Seagulls: flocks of up to 10, height worked out from everything under their circle so they no longer clip walls or fly low. See [[World and terrain]].
+
 ## 2026-12-01
 - Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
 - Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].
