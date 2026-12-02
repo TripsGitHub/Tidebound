@@ -425,7 +425,7 @@ end)
 -- Joining with wandering traders already out: log where the rarest one is.
 task.spawn(function()
 	local name = workspace:GetAttribute("MerchantName")
-	local folder = workspace:WaitForChild("Wanderers", 30)
+	local folder = workspace:WaitForChild("Wanderers", 600)
 	if name and folder then
 		for _, m in folder:GetChildren() do
 			if m:GetAttribute("TraderKind") == name and m:GetAttribute("Place") then

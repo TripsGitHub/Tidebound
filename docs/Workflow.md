@@ -17,6 +17,10 @@
 - Rebake the map (edit mode, about 172 seconds). Needed whenever `WorldBake.VERSION` changes:
   `local s = game.ServerScriptService.Server:Clone() s.Parent = game.ServerStorage require(s.WorldBake).bakeInStudio() s:Destroy()`
   Output ends with "[WorldBake] baked version N".
+- Bake extras (minimap land and sea-floor dressing, about 30 seconds, edit mode; rebakes make them by themselves). Run after a rebake that predates them, then save the place:
+  `local s = game.ServerScriptService.Server:Clone() s.Parent = game.ServerStorage require(s.WorldBake).bakeExtras() s:Destroy()`
+  Output ends with "[WorldBake] extras made in Ns".
+- Streaming must be on in the place (edit mode command bar, then save): `workspace.StreamingEnabled = true workspace.StreamingTargetRadius = 2048 workspace.StreamingMinRadius = 128 workspace.StreamingIntegrityMode = Enum.StreamingIntegrityMode.MinimumRadiusPause`. Check in Play: `print(workspace.StreamingEnabled, workspace:GetAttribute("BuildTimes"))`.
 - Crack audit: same clone, then `require(s.WorldSettle).cracks(2600, 16, 4)`.
 - Publish: Alt+P. Output shows "Published new changes in Tidebound to Roblox". The current version was v150 on 2026-12-01.
 - Play test: F5, then Play on the title screen; Shift+F5 stops.

@@ -40,14 +40,9 @@ local function value(parent: Instance, name: string, text: string): StringValue
 	return v
 end
 
-function Minimap.publish(islands: { any }, network, groundAt)
-	local old = ReplicatedStorage:FindFirstChild("MapData")
-	if old then
-		old:Destroy()
-	end
-	local data = Instance.new("Folder")
-	data.Name = "MapData"
-
+-- Writes the Land values into `data`. It only reads the terrain, so for a baked map it
+-- is worked out once in Studio (WorldBake.bakeExtras) and servers copy the result.
+function Minimap.writeLand(data: Instance, islands: { any })
 	-- Land: two characters a cell, its material letter and its height (or, for water,
 	-- its depth) as string.char(33 + v), v in steps of 1.5 studs. Rows go into values
 	-- of ROWS_PER_VALUE rows each so no value gets too long.
@@ -109,6 +104,26 @@ function Minimap.publish(islands: { any }, network, groundAt)
 	land:SetAttribute("Cols", cols)
 	land:SetAttribute("Rows", cols)
 	land:SetAttribute("Chunks", chunk)
+end
+
+function Minimap.publish(islands: { any }, network, groundAt)
+	local old = ReplicatedStorage:FindFirstChild("MapData")
+	if old then
+		old:Destroy()
+	end
+	local data = Instance.new("Folder")
+	data.Name = "MapData"
+
+	-- Land: from the bake when it has it (about 15 seconds of raycasts saved), else
+	-- worked out here.
+	local baked = require(script.Parent.WorldBake).extra("MapLand")
+	if baked then
+		for _, v in baked:GetChildren() do
+			v:Clone().Parent = data
+		end
+	else
+		Minimap.writeLand(data, islands)
+	end
 
 	-- Caves
 	local chunks, current, size = {}, {}, 0

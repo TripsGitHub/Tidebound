@@ -254,7 +254,7 @@ local RARITY_COLOUR = {
 	Legendary = rgb(250, 200, 60),
 }
 local function drawMerchant()
-	local folder = workspace:WaitForChild("Wanderers", 60)
+	local folder = workspace:WaitForChild("Wanderers", 600)
 	if not folder then
 		return
 	end
