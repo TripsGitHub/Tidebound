@@ -268,7 +268,7 @@ local function bagCard(id: string)
 	-- Drag the card onto a hotbar slot to put it there.
 	card.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			require(script.Parent.UI).beginDrag(id)
+			require(script.Parent.UI).beginDrag(id, nil, nil, input)
 		end
 	end)
 	local name = label({ Parent = card, Position = UDim2.fromOffset(2, 84), Size = UDim2.new(1, -4, 0, 22), Text = item.name, TextScaled = false, TextSize = 18 })

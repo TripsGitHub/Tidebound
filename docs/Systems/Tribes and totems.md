@@ -3,7 +3,9 @@
 Files: `src/server/Tribes.lua`, `src/client/UI.lua` (tribe panel), `src/server/Building.lua` (totem builder, placement rules, payouts), `src/shared/Structures.lua`, `src/shared/Recipes.lua`.
 
 ## Tribes (press T)
-- Start a tribe with a name and colour, invite players (30s to accept), ask to join, leave. The chief can kick or hand over the chief role. Max 8 members. Tribes last for the server only.
+- Start a tribe with a name, a colour (12 swatches or R/G/B sliders, any Color3; very dark colours are lifted to value 0.25), a member limit (2 to 8, default 5) and open or invite only. Invite players (30s to accept), ask to join, leave. Open tribes take a joiner straight in; invite-only ones send the chief a request. The chief can kick, hand over the chief role, and change open/invite only and the limit (`settings` action, never below the current count). Tribes last for the server only.
+- Tribe window (T), `rebuildTribe` in UI.lua, 700x440, three pages: list (tribe cards left, picked tribe right in a border of its colour, Join / Ask to join / full), create ("Tribe Creation": name, live banner preview, colour, max members, who can join, Back to list / Create tribe), mine (banner, count, open tag, chief settings, totem line if the server sends `totem`, Leave; members with level coins and a crown for the chief, Kick / Chief, then Invite islanders). Banners are drawn with Glyphs.banner (cloth in the tribe colour, swallowtail, the first letter).
+- Tab list (PlayerList.lua): grouped by tribe. Each tribe has a header in its colour with a small banner, name and count; members have a colour stripe, a level coin (UIKit.levelBadge: wood under 25, silver 25-49, gold 50-74, red-gold 75+), name (yours gold) and a crown for the chief. No tribe last.
 - Player attributes: Tribe (name), TribeColor, TribeChief (true for the chief).
 - Tribe mates can't hurt each other and can use each other's builds unless locked.
 

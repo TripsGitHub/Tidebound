@@ -97,9 +97,18 @@ function UI.hotbarIds(): { [number]: string }
 end
 
 -- Dragging an item onto the bar ---------------------------------------------------
+-- A drag belongs to the one finger or mouse press that started it and follows only
+-- that input. It always ends: when that input lifts, or, if the lift is lost (the
+-- finger slid off onto another button or out of the window), as soon as the press is
+-- seen to be over. On phones a drag starts only after holding still for a moment, so
+-- scrolling the bag or swiping the camera never picks an item up.
 local slotButtons: { [number]: GuiObject } = {}
-local drag: { id: string, start: Vector2, ghost: GuiObject?, from: number? }? = nil
+type Drag = { id: string, start: Vector2, at: number, ghost: GuiObject?, from: number?, input: InputObject?, touch: boolean }
+local drag: Drag? = nil
 local dragEndedAt = 0
+local TOUCH_HOLD = 0.28 -- seconds a finger rests on an item before it lifts
+local TOUCH_SLIP = 14 -- pixels a finger may wander while resting; more is a scroll
+local MOUSE_START = 8 -- pixels the mouse moves before the item lifts
 
 function UI.hotbarSlotAt(pos: Vector2): number?
 	for i, b in slotButtons do
@@ -113,13 +122,27 @@ function UI.hotbarSlotAt(pos: Vector2): number?
 	return nil
 end
 
--- Start dragging an item (from a bag card or a slot); it follows the mouse once it
--- has moved a little, and lands in whichever slot you let go over.
 local function mouseAt(): Vector2
 	return UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
 end
-function UI.beginDrag(id: string, _start: Vector2?, from: number?)
-	drag = { id = id, start = mouseAt(), from = from }
+-- Where this drag's own pointer is (a touch's position is already in GUI space).
+local function dragPos(d: Drag): Vector2
+	if d.touch and d.input then
+		return Vector2.new(d.input.Position.X, d.input.Position.Y)
+	end
+	return mouseAt()
+end
+
+-- Start dragging an item (from a bag card or a slot). `input` is the press that
+-- started it; without one the mouse is assumed.
+function UI.beginDrag(id: string, _start: Vector2?, from: number?, input: InputObject?)
+	if drag and drag.ghost then
+		drag.ghost:Destroy()
+	end
+	local touch = input ~= nil and input.UserInputType == Enum.UserInputType.Touch
+	local d: Drag = { id = id, start = Vector2.zero, at = os.clock(), from = from, input = input, touch = touch }
+	d.start = dragPos(d)
+	drag = d
 end
 
 function UI.justDragged(): boolean
@@ -129,27 +152,83 @@ end
 -- The dragged item lives on its own unscaled layer, so it sits exactly under the
 -- pointer whatever the HUD's scale is.
 local dragLayer: ScreenGui? = nil
-UserInputService.InputChanged:Connect(function(input)
-	local d = drag
-	if not d or input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
+local function lift(d: Drag)
+	if not dragLayer then
+		dragLayer = new("ScreenGui", { Name = "HotbarDrag", ResetOnSpawn = false, DisplayOrder = 60, IgnoreGuiInset = false, Parent = player:WaitForChild("PlayerGui") })
+	end
+	local px = 62
+	local slot1 = slotButtons[1]
+	if slot1 and slot1.Parent then
+		px = slot1.AbsoluteSize.X
+	end
+	local g = new("Frame", { Parent = dragLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(px, px), BackgroundColor3 = C.panel, BackgroundTransparency = 0.2, ZIndex = 50, Active = false }, { UIKit.round(), stroke(C.star, 3) })
+	local vf = Icons.make(d.id, g, UDim2.fromScale(0.82, 0.82), UDim2.fromScale(0.5, 0.5))
+	vf.AnchorPoint = Vector2.new(0.5, 0.5)
+	vf.ZIndex = 51
+	Icons.spin(vf, 1.6)
+	-- Lifted with a little pop so you can feel it come off.
+	local pop = new("UIScale", { Parent = g, Scale = 0.7 })
+	TweenService:Create(pop, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = if d.touch then 1.15 else 1 }):Play()
+	d.ghost = g
+end
+
+local function finishDrag(d: Drag)
+	if drag == d then
+		drag = nil
+	end
+	if not d.ghost then
 		return
 	end
-	local pos = mouseAt()
-	if not d.ghost and (pos - d.start).Magnitude > 8 then
-		if not dragLayer then
-			dragLayer = new("ScreenGui", { Name = "HotbarDrag", ResetOnSpawn = false, DisplayOrder = 60, IgnoreGuiInset = false, Parent = player:WaitForChild("PlayerGui") })
+	d.ghost:Destroy()
+	d.ghost = nil
+	dragEndedAt = os.clock()
+	local at = UI.hotbarSlotAt(dragPos(d))
+	if at then
+		Favourites.place(d.id, at)
+	elseif d.from then
+		-- Dragged off the bar: take it out of its slot.
+		Favourites.remove(d.id)
+	end
+end
+
+local function cancelDrag(d: Drag)
+	if drag == d then
+		drag = nil
+	end
+	if d.ghost then
+		d.ghost:Destroy()
+		d.ghost = nil
+		dragEndedAt = os.clock()
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	local d = drag
+	if not d then
+		return
+	end
+	-- The press is over even if its "ended" event was swallowed somewhere.
+	local over = if d.input then (d.input.UserInputState == Enum.UserInputState.End or d.input.UserInputState == Enum.UserInputState.Cancel) else not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+	if d.input and not d.touch and not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+		over = true
+	end
+	if over then
+		finishDrag(d)
+		return
+	end
+	local pos = dragPos(d)
+	if not d.ghost then
+		local moved = (pos - d.start).Magnitude
+		if d.touch then
+			if moved > TOUCH_SLIP then
+				cancelDrag(d) -- a scroll or a camera swipe, not a drag
+				return
+			elseif os.clock() - d.at >= TOUCH_HOLD then
+				lift(d)
+			end
+		elseif moved > MOUSE_START then
+			lift(d)
 		end
-		local px = 62
-		local slot1 = slotButtons[1]
-		if slot1 and slot1.Parent then
-			px = slot1.AbsoluteSize.X
-		end
-		local g = new("Frame", { Parent = dragLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(px, px), BackgroundColor3 = C.panel, BackgroundTransparency = 0.2, ZIndex = 50 }, { UIKit.round(), stroke(C.star, 3) })
-		local vf = Icons.make(d.id, g, UDim2.fromScale(0.82, 0.82), UDim2.fromScale(0.5, 0.5))
-		vf.AnchorPoint = Vector2.new(0.5, 0.5)
-		vf.ZIndex = 51
-		Icons.spin(vf, 1.6)
-		d.ghost = g
 	end
 	if d.ghost then
 		d.ghost.Position = UDim2.fromOffset(pos.X, pos.Y)
@@ -158,20 +237,11 @@ end)
 
 UserInputService.InputEnded:Connect(function(input)
 	local d = drag
-	if not d or input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+	if not d then
 		return
 	end
-	drag = nil
-	if d.ghost then
-		d.ghost:Destroy()
-		dragEndedAt = os.clock()
-		local at = UI.hotbarSlotAt(mouseAt())
-		if at then
-			Favourites.place(d.id, at)
-		elseif d.from then
-			-- Dragged off the bar: take it out of its slot.
-			Favourites.remove(d.id)
-		end
+	if input == d.input or (not d.input and input.UserInputType == Enum.UserInputType.MouseButton1) then
+		finishDrag(d)
 	end
 end)
 
@@ -428,130 +498,189 @@ local lastSelected: { [string]: boolean } = {}
 local SLOT = 66 -- hotbar slot size in pixels
 
 local spinSince: { [string]: number } = {} -- when each held item started turning
-local hotbarGhost: Frame? = nil
-local function rebuildHotbar()
-	-- The new slots' item pictures take a frame or two to draw, so the old slots
-	-- stay on top, frozen where they were, until then: no flicker on switching.
-	if not hotbarGhost or not hotbarGhost.Parent then
-		hotbarGhost = new("Frame", { Name = "HotbarGhost", Parent = hotbar.Parent, AnchorPoint = hotbar.AnchorPoint, Position = hotbar.Position, Size = hotbar.Size, BackgroundTransparency = 1, ZIndex = hotbar.ZIndex + 1 })
+
+-- Each slot is kept between updates and only redrawn when what it shows changes
+-- (a different item, picked or not, starred or not). Stack and arrow counts are
+-- written straight into the slot. Redrawing every slot on every bag change made the
+-- bar twitch (the item pictures take a frame to draw) and, on phones, swallowed taps
+-- when the button under the finger was swapped for a new one mid-tap.
+type SlotCache = { holder: Frame, face: Frame?, key: string, count: TextLabel?, arrows: TextLabel? }
+local slotCache: { [number]: SlotCache } = {}
+
+local function isSelected(id: string?): boolean
+	if not id then
+		return false
 	end
-	local ghost = hotbarGhost :: Frame
-	ghost.Position, ghost.Size = hotbar.Position, hotbar.Size
-	local origin = hotbar.AbsolutePosition
-	local old = {}
-	for _, c in hotbar:GetChildren() do
-		if c:IsA("GuiObject") then
-			local at = c.AbsolutePosition - origin
-			c.Position = UDim2.fromOffset(at.X, at.Y)
-			c.Parent = ghost
-			table.insert(old, c)
-		end
+	local item = Items[id]
+	return id == state.equipped or (item ~= nil and item.kind == "armour" and state.armour[item.slot] == id)
+end
+
+local function slotKey(id: string?): string
+	if not id then
+		return ""
 	end
-	if #old > 0 then
+	return id .. "|" .. tostring(isSelected(id)) .. "|" .. tostring(Favourites.has(id))
+end
+
+local function setCounts(entry: SlotCache, id: string?)
+	if not id then
+		return
+	end
+	if entry.arrows then
+		local arrows = state.items.arrow or 0
+		entry.arrows.Text = tostring(arrows)
+		entry.arrows.TextColor3 = if arrows > 0 then C.text else C.bad
+	end
+	if entry.count then
+		local n = state.items[id] or 0
+		entry.count.Text = if n > 1 then tostring(n) else ""
+	end
+end
+
+-- Draws one slot's face: the round tan button, the item, its name above and its count.
+local function buildFace(entry: SlotCache, i: number, id: string?): Frame
+	local item = id and Items[id]
+	local selected = isSelected(id)
+	local face = new("Frame", { Parent = entry.holder, Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+	local slot = new("TextButton", {
+		Parent = face,
+		Name = "Slot",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.fromOffset(SLOT, SLOT),
+		BackgroundColor3 = C.panel,
+		BackgroundTransparency = if id then UIKit.PANEL_ALPHA else 0.35,
+		Text = "",
+		AutoButtonColor = id ~= nil,
+	}, { UIKit.round(), stroke(if selected then C.star else C.rim, if selected then 3 else 2) })
+	-- A soft inner ring and a darker lower half give the slot some depth, like a
+	-- carved wooden bowl, instead of a flat disc.
+	new("Frame", { Parent = slot, Name = "Bowl", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, -8), BackgroundTransparency = 1, ZIndex = 0 }, {
+		UIKit.round(),
+		new("UIStroke", { Color = C.wood, Thickness = 1, Transparency = 0.6 }),
+	})
+	slotButtons[i] = slot
+	entry.count, entry.arrows = nil, nil
+	if not id or not item then
+		label({ Parent = slot, Size = UDim2.fromScale(1, 1), Text = tostring(i), TextScaled = false, TextSize = 14, TextTransparency = 0.55 })
+		return face
+	end
+	local icon = Icons.make(id, slot, UDim2.fromScale(0.82, 0.82), UDim2.fromScale(0.09, 0.05))
+	if selected then
+		-- The held item turns slowly round in its slot, over its tier's effect.
+		spinSince[id] = spinSince[id] or os.clock()
+		Icons.spin(icon, 1.1, spinSince[id])
+		tierFx(slot, id)
+	end
+	-- Long names shrink to fit the slot so neighbours never overlap.
+	local name = label({ Parent = face, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1, -2, 0, 16), ZIndex = if selected then 3 else 1, Text = item.name, TextScaled = true, TextStrokeTransparency = 0.4, TextColor3 = if selected then C.star else C.text })
+	new("UITextSizeConstraint", { Parent = name, MaxTextSize = 15 })
+	if item.ranged then
+		-- Bows and crossbows show how many Arrows you have: a small arrow and the count.
+		local tag = new("Frame", { Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(52, 18), BackgroundTransparency = 1, ZIndex = 3 })
+		Icons.make("arrow", tag, UDim2.fromOffset(18, 18), UDim2.fromOffset(0, 0))
+		entry.arrows = label({ Parent = tag, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(34, 18), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 15, ZIndex = 3 })
+	else
+		entry.count = label({ Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(44, 16), Text = "", TextScaled = false, TextSize = 15, ZIndex = 3 })
+	end
+	setCounts(entry, id)
+	if item.soulBoost then
+		-- Soul cooldown: a dark cover over the slot that drains away as it recharges.
+		local cover = new("Frame", { Parent = slot, Name = "Cooldown", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 4, Visible = false }, { UIKit.round() })
+		local secs = label({ Parent = slot, Size = UDim2.fromScale(1, 1), Text = "", TextScaled = false, TextSize = 16, ZIndex = 5 })
 		task.spawn(function()
-			RunService.RenderStepped:Wait()
-			RunService.RenderStepped:Wait()
-			RunService.RenderStepped:Wait()
-			for _, c in old do
-				c:Destroy()
+			while cover.Parent do
+				local ready = player:GetAttribute("SoulReadyAt") or 0
+				local total = player:GetAttribute("SoulCooldown") or Config.SoulCooldown
+				local left = ready - workspace:GetServerTimeNow()
+				if left > 0 then
+					cover.Visible = true
+					cover.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))
+					secs.Text = tostring(math.ceil(left))
+				else
+					cover.Visible = false
+					secs.Text = ""
+				end
+				task.wait(0.1)
 			end
 		end)
 	end
+	if Favourites.has(id) then
+		label({ Parent = slot, Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(14, 14), Text = "★", TextColor3 = C.star, TextScaled = false, TextSize = 13, ZIndex = 3 })
+	end
+	-- Activated fires for a click and for a tap on phones; a drag that just ended
+	-- (dropped on another slot) doesn't count as a tap.
+	slot.Activated:Connect(function()
+		if not UI.justDragged() then
+			callbacks.onSlot(i)
+		end
+	end)
+	slot.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			UI.beginDrag(id, nil, i, input)
+		end
+	end)
+	-- Pop: the slot you just picked jumps up and settles.
+	if selected and not lastSelected[id] then
+		local scale = new("UIScale", { Parent = slot, Scale = 1.22 })
+		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	return face
+end
+
+local function rebuildHotbar()
 	local ids = UI.hotbarIds()
-	table.clear(slotButtons)
-	for i = 1, UI.hotbarSize() do
+	local size = UI.hotbarSize()
+	for i = 1, size do
+		local entry = slotCache[i]
+		if not entry or not entry.holder.Parent then
+			local holder = new("Frame", { Parent = hotbar, Name = "Slot" .. i, LayoutOrder = i, Size = UDim2.fromOffset(SLOT + 8, SLOT + 22), BackgroundTransparency = 1 })
+			entry = { holder = holder, face = nil, key = "\0" }
+			slotCache[i] = entry
+		end
 		local id = ids[i]
-		local item = id and Items[id]
-		local worn = item ~= nil and item.kind == "armour" and state.armour[item.slot] == id
-		local selected = id ~= nil and (id == state.equipped or worn)
-		-- Round flat tan slot; the item's name sits above it, the stack count inside
-		-- at the bottom. All your slots always show, like Island Tribes; the held
-		-- item's slot gets a gold rim.
-		local holder = new("Frame", { Parent = hotbar, LayoutOrder = i, Size = UDim2.fromOffset(SLOT + 8, SLOT + 22), BackgroundTransparency = 1 })
-		local size = SLOT
-		local slot = new("TextButton", {
-			Parent = holder,
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, 0),
-			Size = UDim2.fromOffset(size, size),
-			BackgroundColor3 = C.panel,
-			BackgroundTransparency = if id then UIKit.PANEL_ALPHA else 0.35,
-			Text = "",
-			AutoButtonColor = id ~= nil,
-		}, { UIKit.round(), stroke(if selected then C.star else C.rim, if selected then 3 else 2) })
-		slotButtons[i] = slot
-		if id then
-			local icon = Icons.make(id, slot, UDim2.fromScale(0.82, 0.82), UDim2.fromScale(0.09, 0.05))
-			if selected then
-				-- The held item turns slowly round in its slot, over its tier's effect.
-				spinSince[id] = spinSince[id] or os.clock()
-				Icons.spin(icon, 1.1, spinSince[id])
-				tierFx(slot, id)
-			end
-			-- Long names shrink to fit the slot so neighbours never overlap.
-			local name = label({ Parent = holder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(1, -2, 0, 16), ZIndex = if selected then 3 else 1, Text = Items[id].name, TextScaled = true, TextStrokeTransparency = 0.4, TextColor3 = if selected then C.star else C.text })
-			new("UITextSizeConstraint", { Parent = name, MaxTextSize = 15 })
-			if item.ranged then
-				-- Bows and crossbows show how many Arrows you have: a small arrow and the count.
-				local arrows = state.items.arrow or 0
-				local tag = new("Frame", { Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(52, 18), BackgroundTransparency = 1, ZIndex = 3 })
-				Icons.make("arrow", tag, UDim2.fromOffset(18, 18), UDim2.fromOffset(0, 0))
-				label({ Parent = tag, Position = UDim2.fromOffset(18, 0), Size = UDim2.fromOffset(34, 18), Text = tostring(arrows), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 15, TextColor3 = if arrows > 0 then C.text else C.bad, ZIndex = 3 })
-			elseif (state.items[id] or 0) > 1 then
-				label({ Parent = slot, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(44, 16), Text = tostring(state.items[id]), TextScaled = false, TextSize = 15, ZIndex = 3 })
-			end
-			if item.soulBoost then
-				-- Soul cooldown: a dark cover over the slot that drains away as it recharges.
-				local cover = new("Frame", { Parent = slot, Name = "Cooldown", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, ZIndex = 4, Visible = false }, { UIKit.round() })
-				local secs = label({ Parent = slot, Size = UDim2.fromScale(1, 1), Text = "", TextScaled = false, TextSize = 16, ZIndex = 5 })
-				task.spawn(function()
-					while cover.Parent do
-						local ready = player:GetAttribute("SoulReadyAt") or 0
-						local total = player:GetAttribute("SoulCooldown") or 90
-						local left = ready - workspace:GetServerTimeNow()
-						if left > 0 then
-							cover.Visible = true
-							cover.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))
-							secs.Text = tostring(math.ceil(left))
-						else
-							cover.Visible = false
-							secs.Text = ""
-						end
-						task.wait(0.1)
+		local key = slotKey(id)
+		if key ~= entry.key then
+			-- The old face stays on top for two frames while the new item picture
+			-- draws underneath, then goes: the swap is seamless.
+			local old = entry.face
+			entry.key = key
+			entry.face = buildFace(entry, i, id)
+			if old then
+				old.ZIndex = 5
+				old.Name = "Leaving"
+				for _, d in old:GetDescendants() do
+					if d:IsA("GuiButton") then
+						d.Active = false
 					end
+				end
+				task.spawn(function()
+					RunService.RenderStepped:Wait()
+					RunService.RenderStepped:Wait()
+					old:Destroy()
 				end)
 			end
-			if Favourites.has(id) then
-				label({ Parent = slot, Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(14, 14), Text = "★", TextColor3 = C.star, TextScaled = false, TextSize = 13, ZIndex = 3 })
-			end
-			slot.MouseButton1Click:Connect(function()
-				if not UI.justDragged() then
-					callbacks.onSlot(i)
-				end
-			end)
-			slot.MouseButton1Down:Connect(function(x, y)
-				UI.beginDrag(id, Vector2.new(x, y), i)
-			end)
-			-- Pop: the slot you just picked jumps up and settles.
-			if selected and not lastSelected[id] then
-				local scale = new("UIScale", { Parent = slot, Scale = 1.28 })
-				TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-				slot.Position = UDim2.new(0.5, 0, 1, -8)
-				TweenService:Create(slot, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 1, 0) }):Play()
-			end
+		else
+			setCounts(entry, id)
+		end
+	end
+	for i = size + 1, #slotCache do
+		local entry = slotCache[i]
+		if entry then
+			entry.holder:Destroy()
+			slotCache[i] = nil
+			slotButtons[i] = nil
 		end
 	end
 	-- Forget the turn of anything no longer held, so picking it again starts fresh.
 	for id in spinSince do
-		local item = Items[id]
-		if not (id == state.equipped or (item and item.kind == "armour" and state.armour[item.slot] == id)) then
+		if not isSelected(id) then
 			spinSince[id] = nil
 		end
 	end
 	lastSelected = {}
 	for _, id in pairs(ids) do
-		local item = Items[id]
-		if id == state.equipped or (item.kind == "armour" and state.armour[item.slot] == id) then
+		if isSelected(id) then
 			lastSelected[id] = true
 		end
 	end
@@ -1480,34 +1609,154 @@ local function rebuildStore()
 	end
 end
 
--- Tribes (T): start one, invite players, ask to join, leave; the chief can kick or
--- hand over the chief's role. The server sends every tribe on each change.
+-- Tribes (T): one wide window with three pages, styled after the tribe screens of
+-- the old island games but in Tidebound's driftwood look:
+--   list    tribes on this server on the left, the picked one on the right with its
+--           banner, members and Join / Ask to join; "Start a tribe" under the list
+--   create  name, a banner that shows your colour and letter as you go, colour
+--           swatches and R/G/B sliders, a member limit slider, open or invite only
+--   mine    your banner and settings on the left (chief: open/invite only, limit),
+--           members with level coins on the right (chief: Kick, Make chief), then
+--           islanders you can invite
+-- The server sends every tribe on each change (Tribes.lua).
 local tribeList: { any } = {}
 local TRIBE_COLORS = {
 	Color3.fromRGB(214, 64, 52), Color3.fromRGB(236, 150, 40), Color3.fromRGB(240, 210, 60), Color3.fromRGB(90, 180, 70),
 	Color3.fromRGB(60, 170, 200), Color3.fromRGB(70, 100, 220), Color3.fromRGB(160, 80, 210), Color3.fromRGB(236, 120, 180),
+	Color3.fromRGB(120, 72, 44), Color3.fromRGB(46, 120, 96), Color3.fromRGB(110, 20, 70), Color3.fromRGB(230, 230, 220),
 }
-local newTribe = { name = "", color = 1 }
+local newTribe = { name = "", color = TRIBE_COLORS[1], max = 5, open = true }
+local tribeView = { page = "list", selected = nil :: string? }
+
+-- One slider drag at a time, shared by every slider in the tribe window, so
+-- rebuilding the window never leaves input hooks behind.
+local sliderDrag: { input: InputObject, set: (number) -> () }? = nil
+UserInputService.InputChanged:Connect(function(input)
+	local d = sliderDrag
+	if d and (input == d.input or (d.input.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+		d.set(input.Position.X)
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	local d = sliderDrag
+	if d and (input == d.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
+		sliderDrag = nil
+	end
+end)
+
+-- A chunky slider: a rounded groove and a round knob that shows the value on it.
+local function knobSlider(parent: Instance, props: { [string]: any }, min: number, max: number, value: number, fill: Color3, onChange: (number) -> ())
+	local track = new("TextButton", { Parent = parent, Position = props.Position, Size = props.Size, BackgroundColor3 = C.cardDark, Text = "", AutoButtonColor = false }, {
+		UIKit.round(),
+		new("UIStroke", { Color = C.wood, Thickness = 2 }),
+	})
+	local bar = new("Frame", { Parent = track, Size = UDim2.fromScale(0, 1), BackgroundColor3 = fill, BorderSizePixel = 0 }, { UIKit.round() })
+	local kpx = math.max(22, props.Size.Y.Offset + 16)
+	local knob = new("Frame", { Parent = track, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(kpx, kpx), BackgroundColor3 = C.wood, ZIndex = 3 }, {
+		UIKit.round(),
+		new("UIStroke", { Color = C.brass, Thickness = 2 }),
+	})
+	local num = label({ Parent = knob, Size = UDim2.fromScale(1, 1), Text = "", TextScaled = true, ZIndex = 4 })
+	new("UIPadding", { Parent = num, PaddingTop = UDim.new(0.2, 0), PaddingBottom = UDim.new(0.2, 0), PaddingLeft = UDim.new(0.12, 0), PaddingRight = UDim.new(0.12, 0) })
+	local function show(v: number)
+		local r = (v - min) / math.max(1, max - min)
+		bar.Size = UDim2.fromScale(r, 1)
+		knob.Position = UDim2.fromScale(r, 0.5)
+		num.Text = tostring(v)
+	end
+	show(value)
+	local function setFrom(x: number)
+		local r = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+		local v = math.floor(min + r * (max - min) + 0.5)
+		show(v)
+		onChange(v)
+	end
+	track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			sliderDrag = { input = input, set = setFrom }
+			setFrom(input.Position.X)
+		end
+	end)
+	return track, bar
+end
+
+-- A tribe's banner with its first letter on the cloth.
+local function tribeBanner(parent: Instance, props: { [string]: any }, colour: Color3, name: string?): Frame
+	props.Parent = parent
+	local holder = Glyphs.holder(props)
+	new("UIAspectRatioConstraint", { Parent = holder, AspectRatio = 0.8 })
+	local cloth = Glyphs.banner(holder, colour)
+	local letter = if name and #name > 0 then string.upper(string.sub(name, 1, 1)) else ""
+	local _, _, v = colour:ToHSV()
+	label({ Parent = cloth, Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), Text = letter, TextScaled = true, TextColor3 = if v > 0.85 and colour.R + colour.G + colour.B > 2.3 then C.wood else C.text, ZIndex = cloth.ZIndex + 2 })
+	return holder
+end
+
+-- A small tag: "Open" in green or "Invite only" in amber.
+local function openTag(parent: Instance, props: { [string]: any }, open: boolean)
+	props.BackgroundColor3 = if open then Color3.fromRGB(62, 120, 54) else Color3.fromRGB(150, 96, 40)
+	local f = new("Frame", props, { corner(5), new("UIStroke", { Color = C.wood, Thickness = 1.5 }) })
+	label({ Parent = f, Size = UDim2.fromScale(1, 1), Text = if open then "Open" else "Invite only", TextScaled = false, TextSize = 14, ZIndex = f.ZIndex + 1 })
+	return f
+end
+
+local function levelOf(m: any): number
+	local p = Players:GetPlayerByUserId(m.id)
+	return (p and p:GetAttribute("Level")) or m.level or 1
+end
+
+-- One member row: level coin, name, a crown for the chief, then any buttons.
+local function memberRow(parent: Instance, order: number, m: any, tint: Color3, buttons: { { text: string, color: Color3, onClick: () -> () } }?)
+	local row = new("Frame", { Parent = parent, LayoutOrder = order, Size = UDim2.new(1, -6, 0, 40), BackgroundColor3 = C.card }, {
+		corner(6),
+		new("UIStroke", { Color = C.wood, Thickness = 1.5, Transparency = 0.4 }),
+	})
+	new("Frame", { Parent = row, Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = tint, BorderSizePixel = 0 }, { corner(3) })
+	UIKit.levelBadge({ Parent = row, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(30, 30), ZIndex = 2 }, levelOf(m))
+	local nameX = 50
+	if m.chief then
+		local crown = Glyphs.holder({ Parent = row, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 48, 0.5, -1), Size = UDim2.fromOffset(20, 18), ZIndex = 2 })
+		Glyphs.crown(crown)
+		nameX = 72
+	end
+	label({ Parent = row, Position = UDim2.fromOffset(nameX, 0), Size = UDim2.new(1, -nameX - (#(buttons or {}) * 78) - 8, 1, 0), Text = m.name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18, TextColor3 = if m.id == player.UserId then C.star else C.text, TextTruncate = Enum.TextTruncate.AtEnd })
+	for i, b in buttons or {} do
+		button({ Parent = row, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8 - (i - 1) * 78, 0.5, 0), Size = UDim2.fromOffset(72, 28), BackgroundColor3 = b.color, Text = b.text, TextScaled = false, TextSize = 15 }, b.onClick)
+	end
+	return row
+end
+
+local function scroller(parent: Instance, props: { [string]: any }): ScrollingFrame
+	props.BackgroundTransparency = 1
+	props.BorderSizePixel = 0
+	props.ScrollBarThickness = 5
+	props.ScrollBarImageColor3 = C.rim
+	props.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	props.CanvasSize = UDim2.new()
+	props.Parent = parent
+	return new("ScrollingFrame", props, { new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }), new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }) })
+end
+
+local function bigButton(parent: Instance, props: { [string]: any }, text: string, colour: Color3, onClick: () -> ())
+	props.BackgroundColor3 = colour
+	props.Text = text
+	props.TextScaled = false
+	props.TextSize = props.TextSize or 22
+	props.Parent = parent
+	return button(props, onClick)
+end
+
 local function rebuildTribe()
-	local list = panelLists.tribe
-	clear(list)
+	local frame = panels.tribe
+	local body = frame:FindFirstChild("Body")
+	if body then
+		body:Destroy()
+	end
+	body = new("Frame", { Parent = frame, Name = "Body", Position = UDim2.fromOffset(16, 30), Size = UDim2.new(1, -32, 1, -44), BackgroundTransparency = 1 })
+	local titlePlank = frame:FindFirstChild("TitlePlank")
+	local titleLabel = titlePlank and titlePlank:FindFirstChildWhichIsA("TextLabel")
 	local mine = player:GetAttribute("Tribe")
 	local chief = player:GetAttribute("TribeChief") == true
-	local order = 0
-	local function nextOrder()
-		order += 1
-		return order
-	end
-	local function heading(text: string)
-		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 26), Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 20 })
-	end
-	local function personRow(name: string, level: number, tag: string?, buttons: { { text: string, color: Color3, onClick: () -> () } })
-		local r = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 40) })
-		label({ Parent = r, Position = UDim2.fromOffset(10, 0), Size = UDim2.new(1, -200, 1, 0), Text = name .. "  (Lv " .. level .. ")" .. (if tag then "  " .. tag else ""), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 17 })
-		for i, b in buttons do
-			button({ Parent = r, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8 - (i - 1) * 90, 0.5, 0), Size = UDim2.fromOffset(84, 28), BackgroundColor3 = b.color, Text = b.text, TextScaled = false, TextSize = 16 }, b.onClick)
-		end
-	end
 	local myTribe
 	for _, t in tribeList do
 		if t.name == mine then
@@ -1515,87 +1764,253 @@ local function rebuildTribe()
 		end
 	end
 	if myTribe then
-		local head = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 46) })
-		new("Frame", { Parent = head, Position = UDim2.fromOffset(10, 9), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = myTribe.color }, { corner(6), stroke(C.edge, 2) })
-		label({ Parent = head, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -150, 1, 0), Text = myTribe.name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 22 })
-		button({ Parent = head, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(84, 30), BackgroundColor3 = C.bad, Text = "Leave", TextScaled = false, TextSize = 17 }, function()
+		tribeView.page = "mine"
+	elseif tribeView.page == "mine" then
+		tribeView.page = "list"
+	end
+	if titleLabel then
+		titleLabel.Text = if tribeView.page == "create" then "Tribe Creation" elseif myTribe then "Your Tribe" else "Tribes"
+	end
+
+	-- Left column and right pane shared by the list and mine pages.
+	local left = UIKit.block({ Parent = body, Size = UDim2.new(0, 232, 1, 0), BackgroundColor3 = C.card })
+	local right = new("Frame", { Parent = body, Position = UDim2.fromOffset(246, 0), Size = UDim2.new(1, -246, 1, 0), BackgroundTransparency = 1 })
+
+	if tribeView.page == "mine" and myTribe then
+		local t = myTribe
+		left.Size = UDim2.new(0, 232, 1, 0)
+		tribeBanner(left, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(110, 138) }, t.color, t.name)
+		label({ Parent = left, Position = UDim2.fromOffset(8, 152), Size = UDim2.new(1, -16, 0, 30), Text = t.name, TextScaled = true })
+		label({ Parent = left, Position = UDim2.fromOffset(8, 184), Size = UDim2.new(0.5, -8, 0, 22), Text = #t.members .. " / " .. (t.max or 8), TextScaled = false, TextSize = 20 })
+		openTag(left, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 184), Size = UDim2.fromOffset(92, 22) }, t.open == true)
+		if chief then
+			bigButton(left, { Position = UDim2.fromOffset(12, 216), Size = UDim2.new(1, -24, 0, 32), TextSize = 16 }, if t.open then "Make invite only" else "Open to everyone", C.button, function()
+				Remotes.TribeAction:FireServer("settings", { open = not t.open })
+			end)
+			label({ Parent = left, Position = UDim2.fromOffset(12, 254), Size = UDim2.new(1, -24, 0, 18), Text = "Member limit", TextScaled = false, TextSize = 15 })
+			local limit = t.max or 8
+			knobSlider(left, { Position = UDim2.fromOffset(24, 280), Size = UDim2.new(1, -48, 0, 12) }, 2, 8, limit, t.color, function(v)
+				limit = v
+			end)
+			-- Send the limit when the drag ends, not on every step.
+			local sent = limit
+			task.spawn(function()
+				while body.Parent do
+					if not sliderDrag and limit ~= sent then
+						sent = limit
+						Remotes.TribeAction:FireServer("settings", { max = limit })
+					end
+					task.wait(0.2)
+				end
+			end)
+		end
+		-- Totem (Tribes.lua sends whether it stands and what it pays).
+		if t.totem ~= nil then
+			label({ Parent = left, Position = UDim2.fromOffset(8, 304), Size = UDim2.new(1, -16, 0, 36), Text = if t.totem then "Totem standing" .. (if t.totemPay then ", +" .. t.totemPay .. " Shells a payout" else "") else "No totem placed", TextWrapped = true, TextScaled = false, TextSize = 14, TextColor3 = if t.totem then C.star else C.text })
+		end
+		bigButton(left, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 40) }, "Leave tribe", C.bad, function()
 			Remotes.TribeAction:FireServer("leave")
 		end)
-		heading("Members (" .. #myTribe.members .. "/8)")
-		for _, m in myTribe.members do
-			local buttons = {}
-			if chief and m.id ~= player.UserId then
-				table.insert(buttons, { text = "Kick", color = C.bad, onClick = function()
-					Remotes.TribeAction:FireServer("kick", m.id)
-				end })
-				table.insert(buttons, { text = "Make chief", color = C.cardDark, onClick = function()
-					Remotes.TribeAction:FireServer("chief", m.id)
-				end })
-			end
-			personRow(m.name, m.level, if m.chief then "Chief" else nil, buttons)
+
+		-- Right: members inside a border in the tribe's colour, then invites.
+		local pane = UIKit.block({ Parent = right, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.card })
+		new("UIStroke", { Parent = pane, Color = t.color, Thickness = 4 })
+		local list = scroller(pane, { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -20) })
+		local order = 0
+		local function nextOrder()
+			order += 1
+			return order
 		end
-		heading("Invite")
+		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -6, 0, 26), Text = "Members", TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 21 })
+		for _, m in t.members do
+			local buttons = nil
+			if chief and m.id ~= player.UserId then
+				buttons = {
+					{ text = "Kick", color = C.bad, onClick = function()
+						Remotes.TribeAction:FireServer("kick", m.id)
+					end },
+					{ text = "Chief", color = C.button, onClick = function()
+						Remotes.TribeAction:FireServer("chief", m.id)
+					end },
+				}
+			end
+			memberRow(list, nextOrder(), m, t.color, buttons)
+		end
+		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -6, 0, 30), Text = "Invite islanders", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Bottom, TextScaled = false, TextSize = 21 })
 		local any = false
 		for _, p in Players:GetPlayers() do
 			if p ~= player and not p:GetAttribute("Tribe") then
 				any = true
-				personRow(p.DisplayName, p:GetAttribute("Level") or 1, nil, { { text = "Invite", color = C.good, onClick = function()
+				memberRow(list, nextOrder(), { id = p.UserId, name = p.DisplayName, level = p:GetAttribute("Level") or 1 }, C.cardDark, { { text = "Invite", color = C.good, onClick = function()
 					Remotes.TribeAction:FireServer("invite", p.UserId)
 				end } })
 			end
 		end
 		if not any then
-			label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 22), Text = "Everyone here is already in a tribe.", TextColor3 = C.textLight, TextScaled = false, TextSize = 15 })
+			label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -6, 0, 22), Text = "Everyone here is already in a tribe.", TextScaled = false, TextSize = 15 })
 		end
-		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 40), Text = "Tribe mates can't hurt each other and can use each other's builds, unless they're locked.", TextWrapped = true, TextColor3 = C.textLight, TextScaled = false, TextSize = 14 })
+		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -6, 0, 40), Text = "Tribe mates can't hurt each other and can use each other's builds, unless they're locked.", TextWrapped = true, TextScaled = false, TextSize = 14 })
 		return
 	end
-	-- Not in a tribe: start one, or ask to join one.
-	heading("Start a tribe")
-	local box = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 96) })
-	local input = new("TextBox", { Parent = box, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -120, 0, 32), BackgroundColor3 = C.cardDark, Text = newTribe.name, PlaceholderText = "Tribe name", PlaceholderColor3 = C.textLight, TextColor3 = C.text, FontFace = UIKit.FontFace, TextSize = 18, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left }, { corner(6), stroke(C.rim, 1.5), new("UIPadding", { PaddingLeft = UDim.new(0, 8) }) })
-	input:GetPropertyChangedSignal("Text"):Connect(function()
-		if #input.Text > 18 then
-			input.Text = string.sub(input.Text, 1, 18)
+
+	if tribeView.page == "create" then
+		left:Destroy()
+		right:Destroy()
+		-- Name across the top.
+		label({ Parent = body, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 20), Text = "Name", TextScaled = false, TextSize = 18 })
+		local nameBox = UIKit.block({ Parent = body, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = C.cardDark })
+		local input = new("TextBox", { Parent = nameBox, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = newTribe.name, PlaceholderText = "Name your tribe (3 to 18 letters)", PlaceholderColor3 = C.rim, TextColor3 = C.text, FontFace = UIKit.FontFace, TextSize = 24, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Center })
+		-- Banner preview on the left, redrawn as the name or colour changes.
+		local previewBox = UIKit.block({ Parent = body, Position = UDim2.fromOffset(0, 78), Size = UDim2.new(0, 190, 1, -136), BackgroundColor3 = C.card })
+		local previewName = label({ Parent = previewBox, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 26), Text = "", TextScaled = true })
+		local preview: Frame? = nil
+		local function redraw()
+			if preview then
+				preview:Destroy()
+			end
+			preview = tribeBanner(previewBox, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.new(0, 130, 1, -54) }, newTribe.color, newTribe.name)
+			previewName.Text = if #newTribe.name > 0 then newTribe.name else "Your tribe"
 		end
-		newTribe.name = input.Text
-	end)
-	button({ Parent = box, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(96, 32), BackgroundColor3 = C.good, Text = "Create", TextScaled = false, TextSize = 18 }, function()
-		Remotes.TribeAction:FireServer("create", newTribe.name, newTribe.color)
-	end)
-	local swatches = new("Frame", { Parent = box, Position = UDim2.fromOffset(10, 50), Size = UDim2.new(1, -20, 0, 38), BackgroundTransparency = 1 }, {
-		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }),
-	})
-	for i, col in TRIBE_COLORS do
-		local sw = new("TextButton", { Parent = swatches, LayoutOrder = i, Size = UDim2.fromOffset(32, 32), BackgroundColor3 = col, Text = "", AutoButtonColor = true }, { corner(6), stroke(if newTribe.color == i then Color3.new(1, 1, 1) else C.edge, if newTribe.color == i then 3 else 1.5) })
-		sw.MouseButton1Click:Connect(function()
-			newTribe.color = i
+		redraw()
+		input:GetPropertyChangedSignal("Text"):Connect(function()
+			if #input.Text > 18 then
+				input.Text = string.sub(input.Text, 1, 18)
+			end
+			local first = string.sub(newTribe.name, 1, 1)
+			newTribe.name = input.Text
+			if string.sub(newTribe.name, 1, 1) ~= first then
+				redraw()
+			else
+				previewName.Text = if #newTribe.name > 0 then newTribe.name else "Your tribe"
+			end
+		end)
+
+		-- Right: colour, member limit, who can join.
+		local opts = UIKit.block({ Parent = body, Position = UDim2.fromOffset(204, 78), Size = UDim2.new(1, -204, 1, -136), BackgroundColor3 = C.card })
+		label({ Parent = opts, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 20), Text = "Colour", TextScaled = false, TextSize = 20 })
+		local swatches = new("Frame", { Parent = opts, Position = UDim2.fromOffset(10, 26), Size = UDim2.new(1, -20, 0, 26), BackgroundTransparency = 1 }, {
+			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		local chip = new("Frame", { Parent = opts, Position = UDim2.fromOffset(14, 60), Size = UDim2.fromOffset(66, 70), BackgroundColor3 = newTribe.color }, { corner(8), new("UIStroke", { Color = C.wood, Thickness = 3 }) })
+		local function setColour(c: Color3)
+			newTribe.color = c
+			chip.BackgroundColor3 = c
+			redraw()
+		end
+		for i, col in TRIBE_COLORS do
+			local sw = new("TextButton", { Parent = swatches, LayoutOrder = i, Size = UDim2.fromOffset(24, 24), BackgroundColor3 = col, Text = "", AutoButtonColor = false }, { corner(6), new("UIStroke", { Color = C.wood, Thickness = 2 }) })
+			UIKit.juice(sw, 1.15)
+			sw.Activated:Connect(function()
+				newTribe.color = col
+				rebuildTribe()
+			end)
+		end
+		-- R, G, B: each groove is filled with its own channel colour.
+		local chans = { "R", "G", "B" }
+		local tints = { Color3.fromRGB(200, 60, 50), Color3.fromRGB(70, 170, 70), Color3.fromRGB(60, 110, 210) }
+		for k = 1, 3 do
+			local cur = { math.floor(newTribe.color.R * 255 + 0.5), math.floor(newTribe.color.G * 255 + 0.5), math.floor(newTribe.color.B * 255 + 0.5) }
+			knobSlider(opts, { Position = UDim2.fromOffset(108, 74 + (k - 1) * 26), Size = UDim2.new(1, -132, 0, 8) }, 0, 255, cur[k], tints[k], function(v)
+				local c = { math.floor(newTribe.color.R * 255 + 0.5), math.floor(newTribe.color.G * 255 + 0.5), math.floor(newTribe.color.B * 255 + 0.5) }
+				c[k] = v
+				setColour(Color3.fromRGB(c[1], c[2], c[3]))
+			end)
+			label({ Parent = opts, Position = UDim2.fromOffset(86, 68 + (k - 1) * 26), Size = UDim2.fromOffset(14, 20), Text = chans[k], TextScaled = false, TextSize = 13 })
+		end
+		label({ Parent = opts, Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), Text = "Max members", TextScaled = false, TextSize = 20 })
+		knobSlider(opts, { Position = UDim2.fromOffset(40, 168), Size = UDim2.new(1, -80, 0, 12) }, 2, 8, newTribe.max, C.xp, function(v)
+			newTribe.max = v
+		end)
+		label({ Parent = opts, Position = UDim2.fromOffset(0, 190), Size = UDim2.new(1, 0, 0, 20), Text = "Who can join", TextScaled = false, TextSize = 20 })
+		for i, o in { { true, "Open to all" }, { false, "Invite only" } } do
+			local on = newTribe.open == o[1]
+			local b = bigButton(opts, { AnchorPoint = Vector2.new(if i == 1 then 1 else 0, 0), Position = UDim2.new(0.5, if i == 1 then -6 else 6, 0, 214), Size = UDim2.fromOffset(128, 32), TextSize = 16 }, o[2], if on then (if o[1] then Color3.fromRGB(62, 120, 54) else Color3.fromRGB(150, 96, 40)) else C.cardDark, function()
+				newTribe.open = o[1]
+				rebuildTribe()
+			end)
+			if on then
+				(b:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = C.star
+			end
+		end
+
+		-- Bottom: back and create.
+		bigButton(body, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(0.5, -8, 0, 46), TextSize = 24 }, "Back to list", C.button, function()
+			tribeView.page = "list"
+			rebuildTribe()
+		end)
+		bigButton(body, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 0, 1, 0), Size = UDim2.new(0.5, -8, 0, 46), TextSize = 24 }, "Create tribe", C.good, function()
+			Remotes.TribeAction:FireServer("create", newTribe.name, newTribe.color, { max = newTribe.max, open = newTribe.open })
+		end)
+		return
+	end
+
+	-- List page: tribes on the left, the picked one on the right.
+	label({ Parent = left, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 22), Text = "On this island", TextScaled = false, TextSize = 19 })
+	local cards = scroller(left, { Position = UDim2.fromOffset(8, 34), Size = UDim2.new(1, -16, 1, -96) })
+	local picked
+	for _, t in tribeList do
+		if t.name == tribeView.selected then
+			picked = t
+		end
+	end
+	picked = picked or tribeList[1]
+	if #tribeList == 0 then
+		label({ Parent = cards, Size = UDim2.new(1, -6, 0, 60), Text = "No tribes yet.", TextScaled = false, TextSize = 16 })
+	end
+	for i, t in tribeList do
+		local sel = picked == t
+		local card = new("TextButton", { Parent = cards, LayoutOrder = i, Size = UDim2.new(1, -6, 0, 58), BackgroundColor3 = if sel then C.panel else C.cardDark, Text = "", AutoButtonColor = false }, {
+			corner(6),
+			new("UIStroke", { Color = if sel then C.star else C.wood, Thickness = if sel then 3 else 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		})
+		UIKit.juice(card, 1.03)
+		tribeBanner(card, { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(40, 50) }, t.color, t.name)
+		label({ Parent = card, Position = UDim2.fromOffset(52, 4), Size = UDim2.new(1, -58, 0, 26), Text = t.name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true })
+		label({ Parent = card, Position = UDim2.fromOffset(52, 32), Size = UDim2.fromOffset(50, 20), Text = #t.members .. "/" .. (t.max or 8), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 16 })
+		openTag(card, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 32), Size = UDim2.fromOffset(84, 20) }, t.open == true)
+		card.Activated:Connect(function()
+			tribeView.selected = t.name
 			rebuildTribe()
 		end)
 	end
-	heading("Tribes on this server")
-	if #tribeList == 0 then
-		label({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 22), Text = "No tribes yet. Start the first!", TextColor3 = C.textLight, TextScaled = false, TextSize = 15 })
+	bigButton(left, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 46) }, "Start a tribe", C.good, function()
+		tribeView.page = "create"
+		rebuildTribe()
+	end)
+
+	local pane = UIKit.block({ Parent = right, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.card })
+	if not picked then
+		tribeBanner(pane, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(120, 150) }, Color3.fromRGB(150, 140, 120), "?")
+		label({ Parent = pane, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 206), Size = UDim2.new(1, -40, 0, 60), Text = "No tribes on this island yet. Start one and lead the island.", TextWrapped = true, TextScaled = false, TextSize = 20 })
+		return
 	end
-	for _, t in tribeList do
-		local r = UIKit.block({ Parent = list, LayoutOrder = nextOrder(), Size = UDim2.new(1, -8, 0, 42) })
-		new("Frame", { Parent = r, Position = UDim2.fromOffset(10, 9), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = t.color }, { corner(5), stroke(C.edge, 1.5) })
-		label({ Parent = r, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -150, 1, 0), Text = t.name .. "  (" .. #t.members .. "/8)", TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18 })
-		button({ Parent = r, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 28), BackgroundColor3 = if #t.members < 8 then C.good else C.cardDark, Text = "Ask to join", TextScaled = false, TextSize = 15 }, function()
-			Remotes.TribeAction:FireServer("request", t.name)
-		end)
+	new("UIStroke", { Parent = pane, Color = picked.color, Thickness = 4 })
+	tribeBanner(pane, { Position = UDim2.fromOffset(14, 12), Size = UDim2.fromOffset(76, 96) }, picked.color, picked.name)
+	label({ Parent = pane, Position = UDim2.fromOffset(100, 14), Size = UDim2.new(1, -112, 0, 38), Text = picked.name, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true })
+	label({ Parent = pane, Position = UDim2.fromOffset(100, 58), Size = UDim2.fromOffset(110, 26), Text = #picked.members .. " / " .. (picked.max or 8) .. " members", TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18 })
+	openTag(pane, { Position = UDim2.fromOffset(222, 60), Size = UDim2.fromOffset(96, 24) }, picked.open == true)
+	local members = scroller(pane, { Position = UDim2.fromOffset(12, 116), Size = UDim2.new(1, -24, 1, -180) })
+	for i, m in picked.members do
+		memberRow(members, i, m, picked.color, nil)
 	end
+	local full = #picked.members >= (picked.max or 8)
+	bigButton(pane, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -40, 0, 44) }, if full then "Tribe is full" elseif picked.open then "Join tribe" else "Ask to join", if full then C.cardDark elseif picked.open then C.good else C.button, function()
+		if not full then
+			Remotes.TribeAction:FireServer("request", picked.name)
+		end
+	end)
 end
 
--- An invite (or, for a chief, someone asking to join): Accept / Decline, top centre.
+-- An invite (or, for a chief, someone asking to join): Accept / Decline, top centre,
+-- with the tribe's banner.
 local function tribePopup(kind: string, tribeName: string, color: Color3, fromName: string, fromId: number?)
-	local pop = UIKit.panel({ Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 110), Size = UDim2.fromOffset(380, 92), ZIndex = 20 })
-	new("Frame", { Parent = pop, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = color, ZIndex = 21 }, { corner(5), stroke(C.edge, 1.5) })
-	label({ Parent = pop, Position = UDim2.fromOffset(42, 8), Size = UDim2.new(1, -52, 0, 30), Text = if kind == "invite" then fromName .. " invited you to " .. tribeName else fromName .. " wants to join " .. tribeName, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 17, ZIndex = 21 })
+	local pop = UIKit.panel({ Parent = gui, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 110), Size = UDim2.fromOffset(400, 104), ZIndex = 20 })
+	tribeBanner(pop, { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(46, 58), ZIndex = 21 }, color, tribeName)
+	label({ Parent = pop, Position = UDim2.fromOffset(68, 8), Size = UDim2.new(1, -78, 0, 44), Text = if kind == "invite" then fromName .. " invited you to " .. tribeName else fromName .. " wants to join " .. tribeName, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 18, ZIndex = 21 })
 	local function close()
 		pop:Destroy()
 	end
-	button({ Parent = pop, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -6, 1, -10), Size = UDim2.fromOffset(110, 32), BackgroundColor3 = C.good, Text = "Accept", TextScaled = false, TextSize = 18, ZIndex = 21 }, function()
+	button({ Parent = pop, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, 26, 1, -10), Size = UDim2.fromOffset(120, 34), BackgroundColor3 = C.good, Text = "Accept", TextScaled = false, TextSize = 18, ZIndex = 21 }, function()
 		if kind == "invite" then
 			Remotes.TribeAction:FireServer("accept", tribeName)
 		else
@@ -1603,7 +2018,7 @@ local function tribePopup(kind: string, tribeName: string, color: Color3, fromNa
 		end
 		close()
 	end)
-	button({ Parent = pop, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 6, 1, -10), Size = UDim2.fromOffset(110, 32), BackgroundColor3 = C.bad, Text = "Decline", TextScaled = false, TextSize = 18, ZIndex = 21 }, function()
+	button({ Parent = pop, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 38, 1, -10), Size = UDim2.fromOffset(120, 34), BackgroundColor3 = C.bad, Text = "Decline", TextScaled = false, TextSize = 18, ZIndex = 21 }, function()
 		if kind == "invite" then
 			Remotes.TribeAction:FireServer("decline", tribeName)
 		end
@@ -1726,19 +2141,46 @@ function UI.setQuests(progress, claimed, path)
 	end
 end
 
--- Top-left menu: label above, an icon on a small tan square, and the key in a tiny
--- box on its corner.
+-- Top-left menu: carved wooden tiles. Each has its name above, the icon on a tan
+-- board set into a dark wood frame with brass nails in the corners, and its key on a
+-- small brass tag hanging off the corner. Hover lifts and tilts the tile a touch,
+-- pressing sinks it.
 local function menuButton(parent: Instance, order: number, text: string, key: string, icon: string, onClick: () -> ())
-	local holder = new("Frame", { Parent = parent, LayoutOrder = order, Size = UDim2.fromOffset(66, 74), BackgroundTransparency = 1 })
+	local holder = new("Frame", { Parent = parent, LayoutOrder = order, Size = UDim2.fromOffset(66, 76), BackgroundTransparency = 1 })
 	label({ Parent = holder, Size = UDim2.new(1, 0, 0, 16), Text = text, TextScaled = false, TextSize = 16 })
-	local b = new("TextButton", { Parent = holder, Name = "Menu" .. text, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.panel, BackgroundTransparency = UIKit.PANEL_ALPHA, Text = "", AutoButtonColor = true }, {
-		corner(8),
-		stroke(C.rim, 2),
+	local b = new("TextButton", { Parent = holder, Name = "Menu" .. text, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20), Size = UDim2.fromOffset(54, 54), BackgroundColor3 = C.panel, BackgroundTransparency = 0, Text = "", AutoButtonColor = false }, {
+		corner(9),
+		new("UIStroke", { Color = C.wood, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 250, 236), Color3.fromRGB(200, 184, 150)) }),
 	})
-	Icons.make(icon, b, UDim2.fromScale(0.84, 0.84), UDim2.fromScale(0.08, 0.08))
-	local cap = new("Frame", { Parent = b, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 4, 1, 4), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = C.cardDark, ZIndex = 3 }, { corner(4), stroke(C.rim, 1) })
-	label({ Parent = cap, Size = UDim2.fromScale(1, 1), Text = key, TextScaled = false, TextSize = 14, ZIndex = 3 })
-	b.MouseButton1Click:Connect(onClick)
+	-- inner stitch line, like the panels
+	new("Frame", { Parent = b, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -7, 1, -7), BackgroundTransparency = 1, ZIndex = 1 }, {
+		corner(6),
+		new("UIStroke", { Color = C.rim, Thickness = 1, Transparency = 0.3 }),
+	})
+	for _, c in { { 0, 0 }, { 1, 0 }, { 0, 1 } } do
+		new("Frame", { Parent = b, AnchorPoint = Vector2.new(c[1], c[2]), Position = UDim2.new(c[1], if c[1] == 0 then 3 else -3, c[2], if c[2] == 0 then 3 else -3), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = C.brass, ZIndex = 2 }, { UIKit.round() })
+	end
+	local pic = Icons.make(icon, b, UDim2.fromScale(0.8, 0.8), UDim2.fromScale(0.1, 0.08))
+	pic.ZIndex = 2
+	local cap = new("Frame", { Parent = b, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 5, 1, 5), Size = UDim2.fromOffset(19, 19), BackgroundColor3 = C.brass, ZIndex = 3 }, { corner(5), new("UIStroke", { Color = C.wood, Thickness = 2 }) })
+	label({ Parent = cap, Size = UDim2.fromScale(1, 1), Text = key, TextScaled = false, TextSize = 13, ZIndex = 3 })
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		cap.Visible = false
+	end
+	local scale = UIKit.juice(b, 1.08)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = -4 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+	end)
+	b.Activated:Connect(function()
+		-- a small bounce so a tap on a phone shows it landed
+		scale.Scale = 0.9
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		onClick()
+	end)
 end
 
 function UI.init(cb)
@@ -1799,15 +2241,28 @@ function UI.init(cb)
 	menuButton(menu, 4, "Settings", "P", "icon_settings", function()
 		UI.togglePanel("settings")
 	end)
-	-- Shells: a turning scallop shell over the count. Gaining some pops the shell,
-	-- counts the number up and floats a "+N" off it.
-	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 9, Size = UDim2.fromOffset(78, 74), BackgroundTransparency = 1 })
+	-- Shells: a drawn scallop shell on a round brass-rimmed badge, and the count on a
+	-- wooden plank under it. Gaining some pops the shell, counts the number up and
+	-- floats a "+N" off it. (The old turning 3D shell clipped out of its circle.)
+	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 9, Size = UDim2.fromOffset(78, 76), BackgroundTransparency = 1 })
 	label({ Parent = shellsHolder, Size = UDim2.new(1, 0, 0, 16), Text = "Shells", TextScaled = false, TextSize = 16 })
-	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = C.panel, BackgroundTransparency = UIKit.PANEL_ALPHA }, { UIKit.round(), stroke(C.rim, 2) })
+	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 19), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Color3.fromRGB(70, 138, 160), ZIndex = 2 }, {
+		UIKit.round(),
+		new("UIStroke", { Color = C.brass, Thickness = 3 }),
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 170, 190)) }),
+	})
 	local shellPop = new("UIScale", { Parent = shellBox })
-	local shellIcon = Icons.make("icon_shells", shellBox, UDim2.fromScale(1.15, 1.15), UDim2.fromScale(-0.075, -0.1))
-	Icons.spin(shellIcon, 0.35)
-	local shellsLabel = label({ Parent = shellsHolder, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 18), Text = "0", TextScaled = false, TextSize = 20 })
+	local shellArt = Glyphs.holder({ Parent = shellBox, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 3 })
+	Glyphs.shell(shellArt)
+	-- a slow, gentle rock instead of a spin
+	TweenService:Create(shellArt, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 8 }):Play()
+	shellArt.Rotation = -8
+	local plank = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.plank, ZIndex = 3 }, {
+		corner(5),
+		new("UIStroke", { Color = C.wood, Thickness = 2 }),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+	})
+	local shellsLabel = label({ Parent = plank, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = "0", TextScaled = false, TextSize = 18, TextColor3 = C.gold, ZIndex = 4 })
 	local shownShells = player:GetAttribute("Shells") or 0
 	local countTween = 0
 	local function gainShells(to: number)
@@ -2000,11 +2455,13 @@ function UI.init(cb)
 			end
 		end
 	end)
-	makePanel("tribe", "Tribe")
-	panels.tribe.Size = UDim2.fromOffset(460, 480)
+	makePanel("tribe", "Tribes")
+	panels.tribe.Size = UDim2.fromOffset(700, 440)
+	panelLists.tribe.Visible = false -- the tribe window lays itself out (rebuildTribe)
 	Remotes.TribeState.OnClientEvent:Connect(function(list)
 		tribeList = list
-		if openPanel == "tribe" then
+		-- Not while you're filling in a new tribe: it would drop the name box's focus.
+		if openPanel == "tribe" and tribeView.page ~= "create" then
 			rebuildTribe()
 		end
 	end)

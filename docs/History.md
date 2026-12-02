@@ -10,6 +10,9 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
+## 2026-12-02
+- UI pass (round 11): tribe window remade (list, Tribe Creation, your tribe pages; drawn banners; colour sliders, member limit, open or invite only), tab list grouped by tribe with tribe colours, banners, level coins and chief crowns, menu buttons as wooden tiles with hover/press, every UIKit.button raised with hover/press (UIKit.juice), Shells counter uses a drawn shell (Glyphs.shell) on a brass badge and a plank, hotbar no longer twitches (slots kept and redrawn only when they change), mobile hotbar taps fixed and drags can no longer get stuck on screen. See [[Tribes and totems]], [[Inventory and hotbar]], [[Mobile]].
+
 ## 2026-12-01
 - Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
 - Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].
