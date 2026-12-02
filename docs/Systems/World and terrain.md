@@ -18,6 +18,7 @@ Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/serv
 ## Bake (WorldBake.lua)
 - All terrain (islands, sea floor, caves, grottos) is baked once in Studio and saved in the place; servers only lay parts (trees, ores, props, NPCs) on top. Current `WorldBake.VERSION` is 16 (baked and published 2026-12-01). Bake 16 log: crack fill 4,210 columns, sliver fill 1,165,395 voxels, 80 cave path bits reopened after the fill; in Play 2 of 33,930 cave path samples are solid (was 204).
 - Bump VERSION whenever terrain code changes, then rebake (command in [[Workflow]]).
+- Bake extras (`ServerStorage.WorldBake.Extras`): the minimap land picture and the sea-floor dressing, made at the end of every rebake (or by `WorldBake.bakeExtras()`), copied by servers instead of rebuilt. See [[Performance]].
 
 ## Settle and crack fill (WorldSettle.lua)
 - After carving, everything is set back on the ground (decor, nodes, landmarks).

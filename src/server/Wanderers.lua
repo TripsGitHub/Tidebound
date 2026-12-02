@@ -399,6 +399,9 @@ local function arrive(stay: number)
 	if not model then
 		return
 	end
+	-- Always sent to every player, even far off (the map streams in round you): the big
+	-- map pins every wandering trader from where it really stands.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local leaves = workspace:GetServerTimeNow() + stay
 	local entry: Live = { model = model, kind = kind, fixed = false, sells = {}, buys = {}, swaps = {}, used = {}, place = stop.place, stop = stop, leaves = leaves }
 	model:SetAttribute("TraderKind", kind.name)

@@ -217,7 +217,7 @@ function Mobile.noDropDrag()
 			d.Enabled = false
 		end
 	end
-	local drops = workspace:WaitForChild("Drops", 30)
+	local drops = workspace:WaitForChild("Drops", 600)
 	if not drops then
 		return
 	end

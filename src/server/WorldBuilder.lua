@@ -1893,20 +1893,53 @@ end
 -- NPCs are ordinary Roblox avatars (R15, with the official idle animation), with a
 -- dark name bar and a level badge over their heads like a player's.
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox's own R15 idle
+-- Making a rig from a description waits on Roblox's asset servers (hair, face) every
+-- time, which held the world build up for seconds. Each hair and face pair is made
+-- once and copied after that, recoloured for its outfit.
+local npcRigs: { [string]: Model } = {}
+local function npcRig(outfit: { shirt: Color3, pants: Color3, skin: Color3, hair: number?, face: number? }): Model?
+	local key = tostring(outfit.hair or 0) .. ":" .. tostring(outfit.face or 0)
+	local rig = npcRigs[key]
+	if not rig then
+		local desc = Instance.new("HumanoidDescription")
+		if outfit.hair then
+			desc.HairAccessory = tostring(outfit.hair)
+		end
+		if outfit.face then
+			desc.Face = outfit.face
+		end
+		local ok, made = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+		if not ok or not made then
+			return nil
+		end
+		rig = made
+		npcRigs[key] = made
+	end
+	local model = rig:Clone()
+	local colours = model:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
+	colours.HeadColor3, colours.LeftArmColor3, colours.RightArmColor3 = outfit.skin, outfit.skin, outfit.skin
+	colours.TorsoColor3, colours.LeftLegColor3, colours.RightLegColor3 = outfit.shirt, outfit.pants, outfit.pants
+	colours.Parent = model
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			local n = p.Name
+			if n == "Head" or string.find(n, "Arm") or string.find(n, "Hand") then
+				p.Color = outfit.skin
+			elseif string.find(n, "Torso") then
+				p.Color = outfit.shirt
+			elseif string.find(n, "Leg") or string.find(n, "Foot") then
+				p.Color = outfit.pants
+			end
+		end
+	end
+	return model
+end
+
 local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shirt: Color3, pants: Color3, skin: Color3, hair: number?, face: number? }): Model?
-	local desc = Instance.new("HumanoidDescription")
-	if outfit.hair then
-		desc.HairAccessory = tostring(outfit.hair)
-	end
-	if outfit.face then
-		desc.Face = outfit.face
-	end
-	desc.HeadColor, desc.LeftArmColor, desc.RightArmColor = outfit.skin, outfit.skin, outfit.skin
-	desc.TorsoColor, desc.LeftLegColor, desc.RightLegColor = outfit.shirt, outfit.pants, outfit.pants
-	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-	end)
-	if not ok or not model then
+	local model = npcRig(outfit)
+	if not model then
 		return nil
 	end
 	model.Name = name
@@ -2349,14 +2382,13 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		end
 		populate(nodes, isl, local_)
 		decorate(isl)
+		if isl == ISLANDS[1] and not bakeOnly then
+			-- Clover Island (the spawn) is grown: let players in now (see Main). The
+			-- other islands, caves, camps, the map and the animals keep building
+			-- round them, far off, instead of everyone waiting on a loading screen.
+			workspace:SetAttribute("SpawnReady", true)
+		end
 		task.wait()
-	end
-
-	-- The islands, their trees and rocks and the spawn are all in place: let players
-	-- in now (see Main). Caves, camps, the map and the animals keep building around
-	-- them for the next half a minute or so.
-	if not bakeOnly then
-		workspace:SetAttribute("SpawnReady", true)
 	end
 
 	-- Stone Shelf's cave mouth faces north.

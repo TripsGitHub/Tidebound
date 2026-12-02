@@ -119,6 +119,19 @@ local function applyLowDetail()
 	end
 end
 
+-- The map streams in round you (StreamingEnabled), so decor that arrives after the
+-- setting was applied gets it too.
+workspace.DescendantAdded:Connect(function(d)
+	if not Settings.get("lowDetail") then
+		return
+	end
+	if d:FindFirstAncestor("Decor") or d:FindFirstAncestor("Ambient") then
+		lowDetailPart(d, true)
+	elseif d:IsA("ParticleEmitter") and not d:FindFirstAncestorWhichIsA("Model") then
+		lowDetailPart(d, true)
+	end
+end)
+
 local function apply(key: string?)
 	local v = function(k)
 		return Settings.get(k)
