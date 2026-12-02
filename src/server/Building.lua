@@ -1,5 +1,6 @@
 -- Placing structures. The client sends where it wants to build;
 -- the server snaps it to the grid, checks it, and builds it.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -153,10 +154,7 @@ function builders.Campfire(model: Model, cf: CFrame, size: Vector3)
 		local a = i * math.pi / 2 + 0.4
 		part(model, false, { Name = "Log", Size = Vector3.new(0.8, 0.8, size.X * 0.55), CFrame = cf * CFrame.new(math.cos(a) * 1.3, -size.Y / 2 + 1.2, math.sin(a) * 1.3) * CFrame.Angles(0, -a + math.pi / 2, 0) * CFrame.Angles(math.rad(35), 0, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
 	end
-	local fire = Instance.new("Fire")
-	fire.Size = 9
-	fire.Heat = 12
-	fire.Parent = core
+	Flames.add(core, { size = 6.75 })
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 160, 80)
 	light.Range = 32
@@ -197,16 +195,35 @@ function builders.TribeTotem(model: Model, cf: CFrame, size: Vector3, owner: Pla
 	return core
 end
 
--- A torch on a stake: wrapped head, a flame and a warm light.
+-- A round torch head on top of a stake: cord wraps, a small iron cup, a pitch-soaked
+-- cloth ball with glowing embers, and a Tidebound flame (Flames.lua). top is the
+-- CFrame at the top of the stake; k scales it. Returns the ember (the light's home).
+local CORD = Color3.fromRGB(204, 176, 122)
+local function torchHead(model: Model, top: CFrame, k: number): BasePart
+	local up = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X; stand them up
+	for i = 0, 2 do
+		part(model, false, { Name = "TorchCord", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16 * k, 0.66 * k, 0.66 * k), CFrame = top * CFrame.new(0, -(1.0 + i * 0.28) * k, 0) * up, Color = CORD, Material = Enum.Material.Fabric, CanQuery = false })
+	end
+	part(model, false, { Name = "TorchCup", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5 * k, 1.05 * k, 1.05 * k), CFrame = top * CFrame.new(0, 0.05 * k, 0) * up, Color = Color3.fromRGB(70, 64, 60), Material = Enum.Material.Metal, CanQuery = false })
+	part(model, false, { Name = "TorchCloth", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.95 * k, CFrame = top * CFrame.new(0, 0.42 * k, 0), Color = Color3.fromRGB(86, 58, 38), Material = Enum.Material.Fabric, CanQuery = false })
+	local ember = part(model, false, { Name = "TorchEmber", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6 * k, CFrame = top * CFrame.new(0, 0.7 * k, 0), Color = Color3.fromRGB(255, 150, 50), Material = Enum.Material.Neon, CanQuery = false })
+	ember.CastShadow = false
+	Flames.add(ember, { size = 2.4 * k })
+	return ember
+end
+
+-- A torch on a round stake: an invisible core for hits and placing, and a round
+-- tapered stake with the torch head on top.
 function builders.Torch(model: Model, cf: CFrame, size: Vector3)
-	local core = part(model, true, { Name = "Core", Size = Vector3.new(0.7, size.Y, 0.7), CFrame = cf, Color = WOOD_DARK, Material = Enum.Material.Wood })
-	local head = part(model, false, { Name = "Head", Size = Vector3.new(1, 1.1, 1), CFrame = cf * CFrame.new(0, size.Y / 2 - 0.3, 0), Color = Color3.fromRGB(120, 86, 52), Material = Enum.Material.Fabric })
-	local fire = Instance.new("Fire")
-	fire.Size, fire.Heat = 3, 6
-	fire.Parent = head
+	local core = part(model, true, { Name = "Core", Size = Vector3.new(0.7, size.Y, 0.7), CFrame = cf, Transparency = 1 })
+	local h = size.Y - 0.8
+	local up = CFrame.Angles(0, 0, math.pi / 2)
+	part(model, false, { Name = "Stake", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 0.5, 0.5), CFrame = cf * CFrame.new(0, -0.4, 0) * up, Color = WOOD_DARK, Material = Enum.Material.Wood })
+	part(model, false, { Name = "StakeFoot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 0.62, 0.62), CFrame = cf * CFrame.new(0, -size.Y / 2 + 0.25, 0) * up, Color = WOOD_DARK:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.Wood })
+	local ember = torchHead(model, cf * CFrame.new(0, size.Y / 2 - 0.8, 0), 1)
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 170, 90), 26, 1.8, true
-	light.Parent = head
+	light.Parent = ember
 	return core
 end
 
@@ -702,7 +719,7 @@ end
 -- and bushes only where they meet the ground (a trunk or a boulder), so a tree's
 -- canopy hanging over the base never stops a wall going up under it.
 -- Base dressing (corner torches, posts) never blocks a build.
-local DRESSING = { CornerTorch = true, CornerTorchHead = true, Post = true }
+local DRESSING = { CornerTorch = true, CornerTorchHead = true, TorchCord = true, TorchCup = true, TorchCloth = true, TorchEmber = true, Post = true }
 local function blocked(cf: CFrame, size: Vector3, structuresOnly: boolean?, wallLike: boolean?): boolean
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
@@ -766,13 +783,9 @@ local function dressBase(model: Model, params: RaycastParams)
 	end
 	for _, c in { Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1) } do
 		local at = core.CFrame * CFrame.new(c.X * (half.X - 0.8), half.Y + 2.2, c.Y * (half.Z - 0.8))
-		local stick = part(model, false, { Name = "CornerTorch", Size = Vector3.new(0.6, 4.4, 0.6), CFrame = at, Color = WOOD_DARK, Material = Enum.Material.Wood })
+		local stick = part(model, false, { Name = "CornerTorch", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4.4, 0.5, 0.5), CFrame = at * CFrame.Angles(0, 0, math.pi / 2), Color = WOOD_DARK, Material = Enum.Material.Wood })
 		stick.CanQuery = false
-		local head = part(model, false, { Name = "CornerTorchHead", Size = Vector3.new(0.95, 1, 0.95), CFrame = at * CFrame.new(0, 2.5, 0), Color = Color3.fromRGB(120, 86, 52), Material = Enum.Material.Fabric })
-		head.CanQuery = false
-		local fire = Instance.new("Fire")
-		fire.Size, fire.Heat = 3, 6
-		fire.Parent = head
+		local head = torchHead(model, at * CFrame.new(0, 2.2, 0), 0.95)
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 170, 90), 30, 1.8, false
 		light.Parent = head

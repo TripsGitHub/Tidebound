@@ -4,6 +4,7 @@
 -- hand-designed shape (CloverIsland.lua, IslandFields.lua) with named zones that
 -- decide what grows where.
 -- (The hand-built v2 map replaces this in a later milestone.)
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1444,19 +1445,15 @@ local function torch(parent: Instance, wall: Vector3, normal: Vector3)
 	stick.CanCollide = false
 	local flame = part(m, {
 		Name = "Flame",
-		Size = Vector3.new(0.5, 0.7, 0.5),
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 0.55,
 		CFrame = stick.CFrame * CFrame.new(0, 1.3, 0),
 		Color = TORCH_GLOW,
 		Material = Enum.Material.Neon,
 	})
 	flame.CanCollide = false
 	flame.CanQuery = false
-	local fire = Instance.new("Fire")
-	fire.Size = 2
-	fire.Heat = 4
-	fire.Color = Color3.fromRGB(255, 150, 60)
-	fire.SecondaryColor = Color3.fromRGB(255, 220, 120)
-	fire.Parent = flame
+	Flames.add(flame, { size = 1.5, colour = Color3.fromRGB(255, 150, 60), tip = Color3.fromRGB(255, 220, 120) })
 	local light = Instance.new("PointLight")
 	light.Color = TORCH_GLOW
 	light.Range = 16

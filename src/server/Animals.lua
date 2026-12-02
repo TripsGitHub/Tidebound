@@ -1,5 +1,6 @@
 -- Animals that wander the island. Hit one and it runs, then turns and fights back.
 -- Kill it for meat and leather.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -381,9 +382,10 @@ local function magmaGolem(): Model
 			seam.CFrame = CFrame.new(seam.Position.X, seam.Position.Y, 3.9) * CFrame.Angles(0, 0, rng:NextNumber(-0.8, 0.8))
 		end
 	end
-	local fire = Instance.new("Fire")
-	fire.Size, fire.Heat, fire.Color, fire.SecondaryColor = 7, 5, lava, Color3.fromRGB(255, 200, 80)
-	fire.Parent = m:FindFirstChild("Head")
+	local flameAt = m:FindFirstChild("Head")
+	if flameAt then
+		Flames.add(flameAt, { size = 5.25, colour = lava, tip = Color3.fromRGB(255, 200, 80) })
+	end
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = lava, 32, 2.5
 	light.Parent = core
@@ -426,10 +428,7 @@ local function withMesh(kind: string, fallback: () -> Model): () -> Model
 		if kind == "MagmaGolem" then
 			local head = model:FindFirstChild("Head")
 			if head then
-				local fire = Instance.new("Fire")
-				fire.Size, fire.Heat = 7, 5
-				fire.Color, fire.SecondaryColor = Color3.fromRGB(255, 110, 30), Color3.fromRGB(255, 200, 80)
-				fire.Parent = head
+				Flames.add(head, { size = 5.25, colour = Color3.fromRGB(255, 110, 30), tip = Color3.fromRGB(255, 200, 80) })
 			end
 		end
 		return model

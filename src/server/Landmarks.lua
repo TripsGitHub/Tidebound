@@ -4,6 +4,7 @@
 -- rooms deep in the caves, which are kept empty for traders and events later.
 local Landmarks = {}
 
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Props = require(script.Parent.Props)
 local WorldBake = require(script.Parent.WorldBake)
 local Meshes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Meshes"))
@@ -158,12 +159,7 @@ function BUILDERS.ember(m: Model, c: Vector3, groundAt)
 		T:FillBall(p, 5 + (i % 2), Enum.Material.Basalt)
 	end
 	local core = part(m, { Name = "Smoke", Size = Vector3.one, CFrame = CFrame.new(c + Vector3.new(0, 2, 0)), Transparency = 1, CanCollide = false, CanQuery = false })
-	local smoke = Instance.new("Smoke")
-	smoke.Color = Color3.fromRGB(80, 76, 80)
-	smoke.Size = 12
-	smoke.RiseVelocity = 8
-	smoke.Opacity = 0.25
-	smoke.Parent = core
+	Flames.smoke(core, { size = 12, colour = Color3.fromRGB(80, 76, 80), rise = 8, opacity = 0.3 })
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 120, 50)
 	light.Range = 26
@@ -580,10 +576,7 @@ function Landmarks.mawGate(mouth: Vector3, out: Vector3, groundAt): Model
 		-- Brazier on a plinth, out in front of the pillar.
 		block("Plinth", Vector3.new(4, 6, 4), Vector3.new(side * 23, 2, -6), stone)
 		local bowl = Props.part(m, { Name = "Brazier", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 5, 5), CFrame = look * CFrame.new(side * 23, 6, -6) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(60, 54, 50), Material = Enum.Material.Metal })
-		local fire = Instance.new("Fire")
-		fire.Size, fire.Heat = 6, 9
-		fire.Color, fire.SecondaryColor = Color3.fromRGB(255, 120, 40), Color3.fromRGB(255, 200, 80)
-		fire.Parent = bowl
+		Flames.add(bowl, { size = 4.5, colour = Color3.fromRGB(255, 120, 40), tip = Color3.fromRGB(255, 200, 80) })
 		local l = Instance.new("PointLight")
 		l.Color, l.Range, l.Brightness = Color3.fromRGB(255, 140, 70), 26, 1.6
 		l.Parent = bowl

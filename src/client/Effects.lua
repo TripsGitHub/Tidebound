@@ -1,6 +1,7 @@
 -- Swings, hit shakes, a few chips, bobbing slime and optional sounds.
 -- If Config.Animations.Swing has an id, a real keyframed animation plays instead
 -- of the built-in code swing.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -412,12 +413,7 @@ local function fireball(size: number, color: Color3, heat: Color3): Part
 	trail.Transparency = NumberSequence.new(0.1, 1)
 	trail.WidthScale = NumberSequence.new(1, 0.2)
 	trail.Parent = p
-	local fire = Instance.new("Fire")
-	fire.Size = size * 1.6
-	fire.Heat = 20
-	fire.Color = heat
-	fire.SecondaryColor = color
-	fire.Parent = p
+	Flames.add(p, { size = (size * 1.6) * 0.75, colour = heat, tip = color })
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	smoke.Color = ColorSequence.new(Color3.fromRGB(60, 50, 50))
