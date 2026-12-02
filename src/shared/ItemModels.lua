@@ -905,18 +905,32 @@ function builders.golem_harvester(m)
 end
 
 -- Menu icons (not items): drawn the same way so the menu matches the hotbar.
--- A scallop shell: ribs fanning up from the hinge, cream to coral.
+-- A scallop shell: a full fan of broad ribs that overlap into one solid shell, each
+-- ending in a rounded lobe so the rim is scalloped. Ribs alternate a light ridge and a
+-- deeper groove, warm cream in the middle to coral at the sides, with the two square
+-- ears at the hinge. (The old thin spokes read as a spiky fan, not a shell.)
 function builders.icon_shells(m)
-	local hinge = part(m, Vector3.new(0.7, 0.3, 0.22), CFrame.new(0, -0.95, 0), Color3.fromRGB(236, 170, 130), Enum.Material.SmoothPlastic)
-	for sx = -1, 1, 2 do
-		part(m, Vector3.new(0.34, 0.3, 0.2), CFrame.new(sx * 0.42, -0.95, 0), Color3.fromRGB(250, 214, 170), Enum.Material.SmoothPlastic)
-	end
-	local n = 7
+	local hingeAt = CFrame.new(0, -0.85, 0)
+	local n = 9
 	for i = 0, n - 1 do
-		local a = math.rad(-66 + i * (132 / (n - 1)))
-		local col = if i % 2 == 0 then Color3.fromRGB(255, 196, 150) else Color3.fromRGB(236, 120, 92)
-		part(m, Vector3.new(0.36, 1.75, 0.2), CFrame.new(0, -0.9, 0) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.95, 0), col, Enum.Material.SmoothPlastic)
+		local t = i / (n - 1) -- 0 left .. 1 right
+		local side = math.abs(t - 0.5) * 2 -- 0 middle .. 1 edge
+		local a = math.rad(-68 + t * 136)
+		local len = 1.85 - side * 0.35
+		local ridge = i % 2 == 0
+		local light = Color3.fromRGB(255, 222, 184):Lerp(Color3.fromRGB(244, 150, 112), side)
+		local deep = Color3.fromRGB(240, 170, 130):Lerp(Color3.fromRGB(214, 100, 76), side)
+		local col = if ridge then light else deep
+		local z = if ridge then 0.06 else 0
+		local cf = hingeAt * CFrame.Angles(0, 0, a)
+		part(m, Vector3.new(0.5, len, 0.22), cf * CFrame.new(0, len / 2, z), col, Enum.Material.SmoothPlastic)
+		part(m, Vector3.new(0.22, 0.5, 0.5), cf * CFrame.new(0, len, z) * CFrame.Angles(0, math.rad(90), 0), col, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
 	end
+	-- ears and hinge, in front
+	for sx = -1, 1, 2 do
+		part(m, Vector3.new(0.42, 0.36, 0.24), CFrame.new(sx * 0.36, -0.9, 0.1), Color3.fromRGB(246, 196, 156), Enum.Material.SmoothPlastic)
+	end
+	local hinge = part(m, Vector3.new(0.4, 0.42, 0.28), CFrame.new(0, -0.88, 0.12), Color3.fromRGB(232, 150, 116), Enum.Material.SmoothPlastic)
 	return hinge
 end
 -- A cog.

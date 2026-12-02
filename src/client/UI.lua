@@ -2260,28 +2260,33 @@ function UI.init(cb)
 	menuButton(menu, 4, "Settings", "P", "icon_settings", function()
 		UI.togglePanel("settings")
 	end)
-	-- Shells: a drawn scallop shell on a round brass-rimmed badge, and the count on a
-	-- wooden plank under it. Gaining some pops the shell, counts the number up and
-	-- floats a "+N" off it. (The old turning 3D shell clipped out of its circle.)
-	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 9, Size = UDim2.fromOffset(78, 76), BackgroundTransparency = 1 })
+	-- Shells: the same carved wooden tile as the menu buttons beside it, with the
+	-- shell drawn like their icons (a small 3D model, fitted inside the tile so it
+	-- can't clip), and the count on a dark wood tag with a brass edge, like the key
+	-- tags. Gaining some pops the tile, counts the number up and floats a "+N" off it.
+	local shellsHolder = new("Frame", { Parent = menu, LayoutOrder = 9, Size = UDim2.fromOffset(66, 76), BackgroundTransparency = 1 })
 	label({ Parent = shellsHolder, Size = UDim2.new(1, 0, 0, 16), Text = "Shells", TextScaled = false, TextSize = 16 })
-	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 19), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = Color3.fromRGB(70, 138, 160), ZIndex = 2 }, {
-		UIKit.round(),
-		new("UIStroke", { Color = C.brass, Thickness = 3 }),
-		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 170, 190)) }),
+	local shellBox = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20), Size = UDim2.fromOffset(54, 54), BackgroundColor3 = C.panel }, {
+		corner(9),
+		new("UIStroke", { Color = C.wood, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 250, 236), Color3.fromRGB(200, 184, 150)) }),
 	})
+	new("Frame", { Parent = shellBox, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -7, 1, -7), BackgroundTransparency = 1 }, {
+		corner(6),
+		new("UIStroke", { Color = C.rim, Thickness = 1, Transparency = 0.3 }),
+	})
+	for _, c in { { 0, 0 }, { 1, 0 } } do
+		new("Frame", { Parent = shellBox, AnchorPoint = Vector2.new(c[1], c[2]), Position = UDim2.new(c[1], if c[1] == 0 then 3 else -3, 0, 3), Size = UDim2.fromOffset(5, 5), BackgroundColor3 = C.brass, ZIndex = 2 }, { UIKit.round() })
+	end
 	local shellPop = new("UIScale", { Parent = shellBox })
-	local shellArt = Glyphs.holder({ Parent = shellBox, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 3 })
-	Glyphs.shell(shellArt)
-	-- a slow, gentle rock instead of a spin
-	TweenService:Create(shellArt, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 8 }):Play()
-	shellArt.Rotation = -8
-	local plank = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.plank, ZIndex = 3 }, {
+	local shellPic = Icons.make("icon_shells", shellBox, UDim2.fromScale(0.72, 0.72), UDim2.fromScale(0.14, 0.06))
+	shellPic.ZIndex = 2
+	local plank = new("Frame", { Parent = shellsHolder, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(0, 19), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.wood, ZIndex = 3 }, {
 		corner(5),
-		new("UIStroke", { Color = C.wood, Thickness = 2 }),
-		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+		new("UIStroke", { Color = C.brass, Thickness = 2 }),
+		new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
 	})
-	local shellsLabel = label({ Parent = plank, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = "0", TextScaled = false, TextSize = 18, TextColor3 = C.gold, ZIndex = 4 })
+	local shellsLabel = label({ Parent = plank, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = "0", TextScaled = false, TextSize = 15, TextColor3 = C.gold, ZIndex = 4 })
 	local shownShells = player:GetAttribute("Shells") or 0
 	local countTween = 0
 	local function gainShells(to: number)
