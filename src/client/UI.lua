@@ -1824,8 +1824,15 @@ local function rebuildTribe()
 			end)
 		end
 		-- Totem (Tribes.lua sends whether it stands and what it pays).
+		-- The chief places it straight from here: no crafting (Tribes.lua action "totem").
 		if t.totem ~= nil then
-			label({ Parent = left, Position = UDim2.fromOffset(8, 300), Size = UDim2.new(1, -16, 0, 34), Text = if t.totem then "Totem standing" .. (if t.totemPay then ", +" .. t.totemPay .. " Shells a payout" else "") else "No totem placed", TextWrapped = true, TextScaled = false, TextSize = 13, TextColor3 = if t.totem then C.star else C.text })
+			label({ Parent = left, Position = UDim2.fromOffset(8, 296), Size = UDim2.new(1, -16, 0, 18), Text = if t.totem then "Totem standing" .. (if t.totemPay then ", +" .. t.totemPay .. " Shells a payout" else "") else "No totem placed", TextWrapped = true, TextScaled = false, TextSize = 13, TextColor3 = if t.totem then C.star else C.text })
+		end
+		if chief and not t.totem then
+			bigButton(left, { Position = UDim2.fromOffset(12, 316), Size = UDim2.new(1, -24, 0, 28), TextSize = 16 }, "Place tribe totem", C.good, function()
+				Remotes.TribeAction:FireServer("totem")
+				UI.closePanels()
+			end)
 		end
 		bigButton(left, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 40) }, "Leave tribe", C.bad, function()
 			Remotes.TribeAction:FireServer("leave")
@@ -2502,8 +2509,9 @@ function UI.init(cb)
 	panelLists.tribe.Visible = false -- the tribe window lays itself out (rebuildTribe)
 	Remotes.TribeState.OnClientEvent:Connect(function(list)
 		tribeList = list
-		-- Not while you're filling in a new tribe: it would drop the name box's focus.
-		if openPanel == "tribe" and tribeView.page ~= "create" then
+		-- Not while you're filling in a new tribe (it would drop the name box's focus),
+		-- unless the tribe you just made has arrived: then go straight to its page.
+		if openPanel == "tribe" and (tribeView.page ~= "create" or player:GetAttribute("Tribe") ~= nil) then
 			rebuildTribe()
 		end
 	end)

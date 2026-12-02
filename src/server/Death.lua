@@ -19,7 +19,7 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 	end
 	local lost: { string } = {}
 	local held = Inventory.getEquipped(player)
-	if held and held ~= "rock" then
+	if held and held ~= "rock" and held ~= "tribe_totem" then -- the totem comes from the tribe menu, not loot
 		table.insert(lost, held)
 	end
 	-- Everything brought out during the fight goes too.
