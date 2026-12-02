@@ -1882,7 +1882,7 @@ local function prompt(parent: BasePart, action: string, object: string, panel: s
 	p.MaxActivationDistance = 10
 	p.RequiresLineOfSight = false
 	p.Parent = parent
-	p.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(p, function(player)
 		Remotes.OpenPanel:FireClient(player, panel)
 	end)
 end
@@ -2018,7 +2018,7 @@ local function crypticTalk(npc: Model, name: string, line: string)
 	p.RequiresLineOfSight = false
 	p.Parent = root
 	local busyUntil = 0
-	p.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(p, function(player)
 		Remotes.Notify:FireClient(player, name .. ": " .. line, "info")
 		if not head or os.clock() < busyUntil then
 			return
@@ -2075,7 +2075,7 @@ local function merchant(npc: Model?, kindId: string, place: string)
 	p.MaxActivationDistance = 10
 	p.RequiresLineOfSight = false
 	p.Parent = root
-	p.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(p, function(player)
 		Remotes.OpenPanel:FireClient(player, "wanderer", npc)
 	end)
 end
@@ -2498,7 +2498,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			prompt.MaxActivationDistance = 12
 			prompt.RequiresLineOfSight = false
 			prompt.Parent = core
-			prompt.Triggered:Connect(function(player)
+			require(script.Parent.Use).bind(prompt, function(player)
 				local char = player.Character
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if char and hum and hum.Health > 0 then
@@ -3069,7 +3069,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 					p.MaxActivationDistance = 10
 					p.RequiresLineOfSight = false
 					p.Parent = root
-					p.Triggered:Connect(function(player)
+					require(script.Parent.Use).bind(p, function(player)
 						Remotes.OpenPanel:FireClient(player, "wanderer", m)
 					end)
 				end

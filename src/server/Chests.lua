@@ -73,7 +73,7 @@ function Chests.setup(model: Model, saved: any)
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = c
-		prompt.Triggered:Connect(function(player)
+		require(script.Parent.Use).bind(prompt, function(player)
 			if not canOpen(player, model) then
 				Remotes.Notify:FireClient(player, if model:GetAttribute("Locked") then "That chest is locked" else "That chest isn't yours", "warn")
 				return

@@ -211,6 +211,7 @@ Remotes.Eat.OnServerEvent:Connect(function(player, itemId)
 end)
 Remotes.Place.OnServerEvent:Connect(Building.onPlace)
 Remotes.BaseAction.OnServerEvent:Connect(Building.onBaseAction)
+Remotes.Use.OnServerEvent:Connect(require(script.Parent.Use).onUse)
 Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 800 then
 		player:SetAttribute("HotbarLayout", text)

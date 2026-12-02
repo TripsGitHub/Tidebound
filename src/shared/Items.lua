@@ -338,8 +338,8 @@ for _, tier in Tiers.list do
 	if not tier.mythic then
 		local n = tier.name:gsub("%s", "")
 		-- One piece for floors and roofs: a surface. [ and ] change its size (1x1 to 4x4
-		-- cells of 12 studs); 1x1 and 2x2 use one, 3x3 uses three, 4x4 uses four.
-		Items[tier.id .. "_floor"] = { name = tier.name .. " Surface", kind = "placeable", order = 34.7 + tier.rank * 0.01, structure = n .. "Floor", tier = tier.id, description = "A floor or a roof: lay it on the ground, on your base, or on top of your walls. [ and ] change the size (24x24 by default)." }
+		-- cells of 20 studs); 1x1 and 2x2 use one, 3x3 uses three, 4x4 uses four.
+		Items[tier.id .. "_floor"] = { name = tier.name .. " Surface", kind = "placeable", order = 34.7 + tier.rank * 0.01, structure = n .. "Floor", tier = tier.id, description = "A floor or a roof: lay it on the ground, on your base, or on top of your walls. [ and ] change the size (20x20 by default, up to 80x80)." }
 		table.insert(Items.BUILD_TIERS, tier.id)
 	end
 end

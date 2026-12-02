@@ -127,9 +127,15 @@ function Interact.click(): boolean
 	if not model or not Interact.canUse(model) then
 		return false
 	end
+	-- Clicking wins over proximity: the thing you point at is used, whichever prompt
+	-- happens to be nearest, and from a little further than its prompt reaches (the
+	-- server does it through Use.lua when its prompt isn't up).
 	for _, prompt in list do
-		if Prompts.shown[prompt] and prompt.Name ~= "LockPrompt" and prompt.Name ~= "PackPrompt" then
-			return Prompts.fire(prompt)
+		if prompt.Name ~= "LockPrompt" and prompt.Name ~= "PackPrompt" then
+			if not (Prompts.shown[prompt] and Prompts.fire(prompt)) then
+				Remotes.Use:FireServer(model, prompt.Name)
+			end
+			return true
 		end
 	end
 	return false

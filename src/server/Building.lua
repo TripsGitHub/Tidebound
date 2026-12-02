@@ -87,7 +87,7 @@ function builders.LargeStoneBase(model: Model, cf: CFrame, size: Vector3)
 end
 
 function builders.WoodWall(model: Model, cf: CFrame, size: Vector3)
-	-- Full length: walls overlap their neighbours (Structures.buildSize), no cracks.
+	-- Full length: walls meet their neighbours end to end, no cracks.
 	local core = part(model, true, { Name = "Core", Size = size - Vector3.new(0, 0, 0.3), CFrame = cf, Color = WOOD, Material = Enum.Material.Wood })
 	-- Upright logs with pointed tops, like a palisade.
 	local logs = math.max(7, math.round(size.X / 1.4))
@@ -256,7 +256,7 @@ function builders.Bed(model: Model, cf: CFrame, size: Vector3, owner: Player?)
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = core
-	prompt.Triggered:Connect(function(who)
+	require(script.Parent.Use).bind(prompt, function(who)
 		if who.UserId ~= model:GetAttribute("OwnerId") then
 			Remotes.Notify:FireClient(who, "That bed isn't yours", "warn")
 			return
@@ -406,24 +406,44 @@ end
 -- The invisible core covers the whole gate (hits, placement) but doesn't collide; the
 -- pillars, lintel and door do. The door swings open on its hinge (see setupGate).
 local DOOR_W, DOOR_H = 6, 11
+
+-- A stretched Blender mesh along a piece: a long wall gets several copies side by
+-- side (about 10 studs each) so its logs keep their shape instead of being pulled
+-- wide. Returns the parts (not query-able), or nil if the mesh isn't loaded.
+local function meshRow(name: string, cf: CFrame, size: Vector3, tile: boolean?): { BasePart }?
+	local count = if tile then math.max(1, math.round(size.X / 10)) else 1
+	local w = size.X / count
+	local parts = {}
+	for i = 0, count - 1 do
+		local mesh = Meshes.build(name, { fit = Vector3.new(w, size.Y, size.Z), collide = false })
+		if not mesh then
+			return nil
+		end
+		mesh:PivotTo(cf * CFrame.new(-size.X / 2 + w * (i + 0.5), -size.Y / 2, 0))
+		for _, p in mesh:GetChildren() do
+			(p :: BasePart).CanQuery = false
+			table.insert(parts, p :: BasePart)
+		end
+		mesh:Destroy()
+	end
+	return parts
+end
+
 local function wallPiece(model: Model, wallName: string, cf: CFrame, size: Vector3)
 	local temp = Instance.new("Model")
 	local core = builders[wallName](temp, cf, size)
 	if wallName == "WoodWall" then
-		local mesh = Meshes.build("woodwall", { fit = size, collide = false })
-		if mesh then
+		local parts = meshRow("woodwall", cf, size, true)
+		if parts then
 			for _, p in temp:GetChildren() do
 				if p ~= core and p:IsA("BasePart") then
 					p:Destroy()
 				end
 			end
 			core.Transparency = 1
-			mesh:PivotTo(cf * CFrame.new(0, -size.Y / 2, 0))
-			for _, p in mesh:GetChildren() do
-				(p :: BasePart).CanQuery = false
+			for _, p in parts do
 				p.Parent = temp
 			end
-			mesh:Destroy()
 		end
 	end
 	core.Name = "Segment"
@@ -565,7 +585,7 @@ local function setupGate(model: Model, core: BasePart)
 			end
 		end
 	end
-	prompt.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(prompt, function(player)
 		if not Access.canUse(player, model) then
 			Remotes.Notify:FireClient(player, if model:GetAttribute("Locked") then "That gate is locked" else "That gate isn't yours", "warn")
 			return
@@ -610,15 +630,32 @@ end
 -- Structures that have a Blender mesh. The builder still makes the invisible core
 -- (collision, hits, fire, prompts); the mesh replaces the block decoration.
 local STRUCTURE_MESHES = {
-	WoodWall = { mesh = "woodwall", stretch = true },
+	WoodWall = { mesh = "woodwall", stretch = true, tile = true },
 	WoodBase = { mesh = "woodfloor", stretch = true },
 	Campfire = { mesh = "campfire" },
 }
 
 local function dressWithMesh(model: Model, core: BasePart, structure: string, cf: CFrame, size: Vector3)
 	local spec = STRUCTURE_MESHES[structure]
-	local mesh = spec and Meshes.build(spec.mesh, if spec.stretch then { fit = size, collide = false } else { width = size.X, collide = false })
-	if not mesh then
+	if not spec then
+		return
+	end
+	local parts: { BasePart }? = nil
+	if spec.stretch then
+		parts = meshRow(spec.mesh, cf, size, spec.tile)
+	else
+		local mesh = Meshes.build(spec.mesh, { width = size.X, collide = false })
+		if mesh then
+			mesh:PivotTo(cf * CFrame.new(0, -size.Y / 2, 0))
+			parts = {}
+			for _, p in mesh:GetChildren() do
+				(p :: BasePart).CanQuery = false
+				table.insert(parts :: { BasePart }, p :: BasePart)
+			end
+			mesh:Destroy()
+		end
+	end
+	if not parts then
 		return
 	end
 	for _, p in model:GetChildren() do
@@ -627,12 +664,9 @@ local function dressWithMesh(model: Model, core: BasePart, structure: string, cf
 		end
 	end
 	core.Transparency = 1
-	mesh:PivotTo(cf * CFrame.new(0, -size.Y / 2, 0))
-	for _, p in mesh:GetChildren() do
-		(p :: BasePart).CanQuery = false
+	for _, p in parts do
 		p.Parent = model
 	end
-	mesh:Destroy()
 end
 
 -- Builds the structure at cf, owned by userId. No checks: callers check first.

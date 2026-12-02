@@ -4,17 +4,17 @@ local Config = require(script.Parent.Config)
 local Structures = {
 	Campfire = { size = Vector3.new(10, 2.6, 10), hp = 120 },
 	-- Bases: the plot your home stands on. One per player; what's built on it saves.
-	-- Every side is a whole number of 12-stud wall lengths (5, 6 and 8 walls), so
+	-- Every side is a whole number of 20-stud wall lengths (3, 4 and 5 walls), so
 	-- walls snapped along the rim fill it exactly with no gap at the end.
 	WoodBase = { size = Vector3.new(60, 1.6, 60), hp = 1500 },
-	StoneBase = { size = Vector3.new(72, 1.8, 72), hp = 4000 },
-	LargeStoneBase = { size = Vector3.new(96, 2, 96), hp = 7000 },
-	WoodWall = { size = Vector3.new(12, 24, 1.6), hp = 300, tier = "wood", wall = true, plain = true },
-	StoneWall = { size = Vector3.new(12, 24, 2.6), hp = 900, tier = "stone", wall = true, plain = true },
+	StoneBase = { size = Vector3.new(80, 1.8, 80), hp = 4000 },
+	LargeStoneBase = { size = Vector3.new(100, 2, 100), hp = 7000 },
+	WoodWall = { size = Vector3.new(20, 24, 1.6), hp = 300, tier = "wood", wall = true, plain = true },
+	StoneWall = { size = Vector3.new(20, 24, 2.6), hp = 900, tier = "stone", wall = true, plain = true },
 	-- Gates: a wall with a door in the middle that its owner (and their tribe, unless
 	-- it's locked) can open and close.
-	WoodGate = { size = Vector3.new(12, 24, 1.6), hp = 250, tier = "wood", gate = true, wallOf = "WoodWall", plain = true },
-	StoneGate = { size = Vector3.new(12, 24, 2.6), hp = 760, tier = "stone", gate = true, wallOf = "StoneWall", plain = true },
+	WoodGate = { size = Vector3.new(20, 24, 1.6), hp = 250, tier = "wood", gate = true, wallOf = "WoodWall", plain = true },
+	StoneGate = { size = Vector3.new(20, 24, 2.6), hp = 760, tier = "stone", gate = true, wallOf = "StoneWall", plain = true },
 	Chest = { size = Vector3.new(6, 4.2, 4.2), hp = 260 },
 }
 
@@ -36,20 +36,20 @@ do
 		if tier.rank >= 3 and not tier.mythic then
 			local name = tier.name:gsub("%s", "")
 			local wallHp = math.floor(900 * (1 + (tier.rank - 2) * 0.55))
-			Structures[name .. "Wall"] = { size = Vector3.new(12, 24, 2.4), hp = wallHp, tier = tier.id, wall = true }
-			Structures[name .. "Gate"] = { size = Vector3.new(12, 24, 2.4), hp = math.floor(wallHp * 0.85), tier = tier.id, gate = true, wallOf = name .. "Wall" }
+			Structures[name .. "Wall"] = { size = Vector3.new(20, 24, 2.4), hp = wallHp, tier = tier.id, wall = true }
+			Structures[name .. "Gate"] = { size = Vector3.new(20, 24, 2.4), hp = math.floor(wallHp * 0.85), tier = tier.id, gate = true, wallOf = name .. "Wall" }
 			Structures[name .. "Chest"] = { size = Vector3.new(6, 4.2, 4.2), hp = 260 + tier.rank * 220, tier = tier.id, chest = Config.ChestCapacity + (tier.rank - 2) * 150 }
 		end
 	end
 	-- Surfaces for every building tier (floors and roofs are one piece now): lay them
 	-- on the ground, on a base, or on top of your walls for an upper floor or a roof.
-	-- One cell is 12x12 (a wall length); a surface is 1 to 4 cells a side ([ and ]),
-	-- 2x2 by default. The key stays "...Floor" so saved bases still load.
+	-- One cell is 20x20 (a wall length); a surface is 1 to 4 cells a side ([ and ]),
+	-- 1x1 by default. The key stays "...Floor" so saved bases still load.
 	for _, tier in Tiers.list do
 		if not tier.mythic then
 			local name = tier.name:gsub("%s", "")
 			local k = 1 + (tier.rank - 1) * 0.5
-			Structures[name .. "Floor"] = { size = Vector3.new(12, 1, 12), hp = math.floor(220 * k), tier = tier.id, tile = true }
+			Structures[name .. "Floor"] = { size = Vector3.new(20, 1, 20), hp = math.floor(220 * k), tier = tier.id, tile = true }
 		end
 	end
 	for i, t in { "wood", "stone", "silver", "gold" } do
@@ -72,8 +72,8 @@ Structures.isBase = Structures.isFloor
 
 -- The build grid: one cell is one wall length. Bases, surfaces and wall snapping all
 -- line up on it, so rooms close with no gaps.
-Structures.CELL = 12
-Structures.SURFACE_MIN, Structures.SURFACE_MAX, Structures.SURFACE_DEFAULT = 1, 4, 2
+Structures.CELL = 20
+Structures.SURFACE_MIN, Structures.SURFACE_MAX, Structures.SURFACE_DEFAULT = 1, 4, 1
 
 function Structures.isSurface(structure: string): boolean
 	local def = Structures[structure]
@@ -113,16 +113,10 @@ function Structures.hpFor(structure: string, tiles: number?): number
 	return def.hp
 end
 
--- Walls and gates are built a little longer than their 12-stud slot (half their
--- thickness past each end), so two walls side by side overlap instead of leaving a
--- crack, and two walls meeting at a corner close it.
+-- The size a piece is built at. Walls and gates are exactly one cell long and meet
+-- their neighbours end to end (no overlap, no gap).
 function Structures.buildSize(structure: string, tiles: number?): Vector3
-	local def = Structures[structure]
-	local size = Structures.sizeFor(structure, tiles)
-	if def.wall or def.gate then
-		return size + Vector3.new(size.Z, 0, 0)
-	end
-	return size
+	return Structures.sizeFor(structure, tiles)
 end
 
 -- Bases can be raised on stilts: 0 sits on the ground (on an earth footing), each
@@ -154,8 +148,8 @@ function Structures.blockedBy(cf: CFrame, size: Vector3, opts: { wallLike: boole
 		box = Vector3.new(math.max(1, box.X - o.inset * 2), box.Y, math.max(1, box.Z - o.inset * 2))
 	end
 	if o.wallLike then
-		-- Walls overlap their neighbours by half their thickness at each end (see
-		-- buildSize), so a wall's own ends never count.
+		-- A wall's ends never count: a wall meeting it at a corner overlaps them by
+		-- half its thickness.
 		box = Vector3.new(math.max(1, size.X - size.Z * 2 - 0.3), box.Y, box.Z)
 	end
 	if structures then

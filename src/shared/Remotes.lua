@@ -33,6 +33,7 @@ local NAMES = {
 	"EatDrop", -- (dropModel)
 	"Place", -- (itemId, position, rotation, tiles?, lift?) tiles: surface size in cells; lift: base height steps
 	"BaseAction", -- ("retrieve" | "reset") your base
+	"Use", -- (model, promptName?) clicked a thing: do its action (server Use.lua)
 	"CancelBuild", -- () put the buildable away; refunds it if it was just crafted
 	"ClaimQuest", -- (questId)
 	"Buy", -- (shopEntryId)

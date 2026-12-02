@@ -33,7 +33,7 @@ Config.RangedSwingScale = 0.75
 Config.PickupRange = 18 -- how far you can pick up dropped items from
 Config.BuildRange = 36 -- how far away you can place a structure
 Config.SeaLevel = 0 -- the top of the sea (WorldBuilder fills water up to y = 0); bases can float on it
-Config.InteractRange = 18 -- how far away the hover menu offers a thing's actions
+Config.InteractRange = 18 -- how far away a click (or tap) uses a thing: gates, chests, traders (Interact.lua, Use.lua)
 Config.GridSize = 2 -- structures snap to this grid
 Config.MaxStructures = 250 -- per player; saved and rebuilt when you come back
 Config.MaxLooseStructures = 120 -- per player, built away from their base (not saved)

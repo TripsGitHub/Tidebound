@@ -1,7 +1,7 @@
 -- While you hold a buildable: a see-through preview with a green (fits) or red (no)
 -- outline. R rotates, [ and ] change a surface's size or a base's height, click places.
 --
--- Snapping (all on the 12-stud build grid, one cell = one wall length):
+-- Snapping (all on the 20-stud build grid, one cell = one wall length):
 -- * Walls and gates on a base or a surface snap onto its grid lines, turned to
 --   whichever line you aim nearest, so a row of walls fills a side exactly and inner
 --   walls meet the outer ones. Off a base they snap to the end of a wall you aim near:
@@ -237,12 +237,12 @@ local function snapWall(hitPos: Vector3, size: Vector3): (CFrame?, boolean)
 	end
 	-- Off a base: snap to the end of a wall or gate you aim near.
 	local folder = structuresFolder()
-	local best, bestD = nil, 7
+	local best, bestD = nil, 10
 	for _, m in if folder then folder:GetChildren() else {} do
 		local st = m:GetAttribute("StructureType")
 		local sdef = st and Structures[st]
 		local wcore = m:IsA("Model") and m.PrimaryPart
-		if sdef and wcore and (sdef.wall or sdef.gate) and (wcore.Position - hitPos).Magnitude < 30 then
+		if sdef and wcore and (sdef.wall or sdef.gate) and (wcore.Position - hitPos).Magnitude < 40 then
 			local f = flatFrame(wcore)
 			local rel = f:PointToObjectSpace(hitPos)
 			local bottom = wcore.Position.Y - sdef.size.Y / 2

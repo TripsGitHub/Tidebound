@@ -503,7 +503,7 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 			prompt.Enabled = true
 		end)
 	end
-	prompt.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(prompt, function(player)
 		if open then
 			return
 		end
