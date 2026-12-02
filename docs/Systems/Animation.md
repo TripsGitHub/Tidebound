@@ -16,6 +16,7 @@ Miles: animations weren't smooth and looked "too AI". Fixed in `Anim.lua`:
 - Keys are joined by a Catmull-Rom spline (speed carries through each key) instead of easing to a stop at every key. `stop = true` on a key pauses there (the hang at the top of a wind-up).
 - A new action blends in over 0.08s (`BLEND_IN`) from wherever the arm is, so swinging again mid-swing, or right after drawing, never snaps the arm.
 - Joints an action or the hold lets go of ease back into Roblox's animation over 0.18s (`FADE_OUT`) instead of snapping.
+- Body sinking fix (2026-12-02, Miles: "the player shifts downward for some animations"): Roblox's idle doesn't drive every joint (the Root among them), so a joint we stopped driving kept our last Transform, and blending from it compounded. After a run, pick-up or swing the body could stay lowered and leaning. `apply` now remembers what it wrote (`written`): when Roblox wrote nothing over it, blends start from rest, and `release` puts any joint nobody drove this frame back to rest. The swings no longer dip the body (their RootPos keys were removed); only crouching actions (pick-up, landing, leggings, boots) lower it.
 
 ## Swings (2026-12-02, matched to Miles's Island Tribes clips)
 - `swing` (harvesters, Rock): overhead chop. Up behind the head by 0.12s, holds a beat, strikes straight down in front at 0.2s, follows through, back to the hold at 0.5s.

@@ -85,8 +85,8 @@ local ANIMS: { [string]: { Key } } = {
 	swing = {
 		{ t = 0 },
 		{ t = 0.12, stop = true, pose = { RightShoulder = V(141, 10, -3), RightElbow = V(67, 0, 0), RightWrist = V(3, 0, 0), Waist = V(5, -10, 0), Neck = V(5, 0, 0) } },
-		{ t = 0.2, pose = { RightShoulder = V(51, -34, -24), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-12, 8, 0), Neck = V(-8, 0, 0), RootPos = V(0, -0.1, 0) } },
-		{ t = 0.3, pose = { RightShoulder = V(26, -36, -29), RightElbow = V(0, 0, 0), RightWrist = V(-20, 0, 0), Waist = V(-7, 5, 0), Neck = V(-4, 0, 0), RootPos = V(0, -0.05, 0) } },
+		{ t = 0.2, pose = { RightShoulder = V(51, -34, -24), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-12, 8, 0), Neck = V(-8, 0, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(26, -36, -29), RightElbow = V(0, 0, 0), RightWrist = V(-20, 0, 0), Waist = V(-7, 5, 0), Neck = V(-4, 0, 0) } },
 		{ t = 0.5 },
 	},
 	-- Weapons (clubs and swords) swing as a two-hit combo (Effects.swing alternates
@@ -96,15 +96,15 @@ local ANIMS: { [string]: { Key } } = {
 	slash = {
 		{ t = 0 },
 		{ t = 0.13, stop = true, pose = { RightShoulder = V(122, -14, 17), RightElbow = V(39, 0, 0), RightWrist = V(-3, 0, 0), Waist = V(4, -25, 0), Neck = V(0, 10, 0) } },
-		{ t = 0.22, pose = { RightShoulder = V(85, 40, -18), RightElbow = V(0, 0, 0), RightWrist = V(-23, 0, 0), Waist = V(-10, 15, 0), Neck = V(-4, -5, 0), RootPos = V(0, -0.1, -0.1) } },
-		{ t = 0.3, pose = { RightShoulder = V(46, 31, -43), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-8, 28, 0), Neck = V(-3, -10, 0), RootPos = V(0, -0.08, -0.05) } },
+		{ t = 0.22, pose = { RightShoulder = V(85, 40, -18), RightElbow = V(0, 0, 0), RightWrist = V(-23, 0, 0), Waist = V(-10, 15, 0), Neck = V(-4, -5, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(46, 31, -43), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-8, 28, 0), Neck = V(-3, -10, 0) } },
 		{ t = 0.55 },
 	},
 	slashBack = {
 		{ t = 0 },
 		{ t = 0.12, stop = true, pose = { RightShoulder = V(40, 110, 50), RightElbow = V(30, 0, 0), RightWrist = V(0, 0, 0), Waist = V(2, 30, 0), Neck = V(0, -10, 0) } },
-		{ t = 0.21, pose = { RightShoulder = V(72, 19, -33), RightElbow = V(0, 0, 0), RightWrist = V(-26, 0, 0), Waist = V(-6, -5, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.12) } },
-		{ t = 0.29, pose = { RightShoulder = V(66, -10, -1), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-4, -25, 0), Neck = V(0, 8, 0), RootPos = V(0, -0.04, -0.06) } },
+		{ t = 0.21, pose = { RightShoulder = V(72, 19, -33), RightElbow = V(0, 0, 0), RightWrist = V(-26, 0, 0), Waist = V(-6, -5, 0), Neck = V(-2, 0, 0) } },
+		{ t = 0.29, pose = { RightShoulder = V(66, -10, -1), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-4, -25, 0), Neck = V(0, 8, 0) } },
 		{ t = 0.55 },
 	},
 	-- Bow: raise it level, draw the string back to the cheek, loose.
@@ -470,6 +470,14 @@ local function jointFrame(motor: any): CFrame
 	return if a then a.CFrame else CFrame.identity
 end
 
+-- The Transform we last wrote to each joint, and which joints we wrote this frame.
+local written: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local touched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function sameFrame(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 1e-4 and a.LookVector:Dot(b.LookVector) > 0.99999 and a.UpVector:Dot(b.UpVector) > 0.99999
+end
+
 local function apply(character: Model, pose: Pose, weight: number?)
 	local rootPos = get(pose, "RootPos")
 	for joint, motor in motorsOf(character) do
@@ -489,10 +497,33 @@ local function apply(character: Model, pose: Pose, weight: number?)
 			cf = CFrame.new(base:VectorToObjectSpace(rootPos)) * cf
 		end
 		if weight and weight < 1 then
-			-- Blend from whatever Roblox's animation wrote this frame.
-			cf = motor.Transform:Lerp(cf, weight)
+			-- Blend from whatever Roblox's animation wrote this frame. If it wrote nothing
+			-- (Roblox's idle doesn't move every joint, the Root among them), the joint still
+			-- holds what we wrote last frame; blending from that kept the body bent and
+			-- lowered after a run, a pick-up or a swing ended, so blend from rest instead.
+			local from = motor.Transform
+			local mine = written[motor]
+			if mine and sameFrame(from, mine) then
+				from = CFrame.identity
+			end
+			cf = from:Lerp(cf, weight)
 		end
 		motor.Transform = cf
+		written[motor] = cf
+		touched[motor] = true
+	end
+end
+
+-- Puts back joints we drove last frame and nobody (us or Roblox) drove this frame,
+-- so a lowered or leaning pose can never stay stuck on the body.
+local function release(character: Model)
+	for _, motor in motorsOf(character) do
+		local mine = written[motor]
+		if mine and sameFrame(motor.Transform, mine) and not touched[motor] then
+			motor.Transform = CFrame.identity
+			written[motor] = nil
+		end
+		touched[motor] = nil
 	end
 end
 
@@ -708,6 +739,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 		end
 	end
 	s.last = pose
+	release(character)
 end
 
 -- Public -------------------------------------------------------------------------------------
