@@ -161,7 +161,7 @@ function Save.load(player: Player): boolean
 		Inventory.load(player, data)
 		Progression.load(player, data)
 		Quests.load(player, data.quests)
-		if type(data.mapNotes) == "string" and #data.mapNotes < 2000 then
+		if type(data.mapNotes) == "string" and #data.mapNotes < 4000 then
 			player:SetAttribute("MapNotes", data.mapNotes)
 		end
 		if type(data.hotbar) == "string" and #data.hotbar < 800 then

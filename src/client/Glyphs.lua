@@ -207,6 +207,51 @@ function Glyphs.foldButton(props: { [string]: any }, rotation: number, onClick: 
 	end
 end
 
+-- Map note icons: a star, a hut, crossed swords, a gem, a flag.
+function Glyphs.star(parent: GuiObject, colour: Color3)
+	for _, rot in { 0, 45 } do
+		part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.74, 0.74), Rotation = rot, BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.12)
+	end
+	for _, rot in { 0, 45 } do
+		part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.56, 0.56), Rotation = rot, BackgroundColor3 = colour, ZIndex = z(parent, 2) }, 0.12)
+	end
+	part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.2), BackgroundColor3 = DARK, ZIndex = z(parent, 3) }, 0.5)
+end
+
+function Glyphs.house(parent: GuiObject, colour: Color3)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromScale(0.74, 0.56), BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.1)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.69), Size = UDim2.fromScale(0.58, 0.42), BackgroundColor3 = colour, ZIndex = z(parent, 2) }, 0.08)
+	local roof = triangle(parent, 1, 0.5, DARK, z(parent, 3))
+	roof.Rotation = 180
+	roof.Position = UDim2.fromScale(0.5, 0.48)
+	roof.Size = UDim2.fromScale(0.98, 0.5)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromScale(0.18, 0.24), BackgroundColor3 = DARK, ZIndex = z(parent, 3) }, 0.2)
+end
+
+function Glyphs.swords(parent: GuiObject, colour: Color3)
+	for _, rot in { 45, -45 } do
+		part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.96), Rotation = rot, BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.4)
+	end
+	for _, rot in { 45, -45 } do
+		part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.1, 0.84), Rotation = rot, BackgroundColor3 = colour, ZIndex = z(parent, 2) }, 0.4)
+	end
+	for _, at in { { 0.26, 0.74, 45 }, { 0.74, 0.74, -45 } } do
+		part(parent, { Position = UDim2.fromScale(at[1], at[2]), Size = UDim2.fromScale(0.34, 0.12), Rotation = at[3], BackgroundColor3 = DARK, ZIndex = z(parent, 3) }, 0.4)
+	end
+end
+
+function Glyphs.gem(parent: GuiObject, colour: Color3)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), Rotation = 45, BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.12)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.52, 0.52), Rotation = 45, BackgroundColor3 = colour, ZIndex = z(parent, 2) }, 0.1)
+	part(parent, { Position = UDim2.fromScale(0.42, 0.4), Size = UDim2.fromScale(0.14, 0.14), Rotation = 45, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.3, ZIndex = z(parent, 3) }, 0.2)
+end
+
+function Glyphs.flag(parent: GuiObject, colour: Color3)
+	part(parent, { Position = UDim2.fromScale(0.3, 0.5), Size = UDim2.fromScale(0.14, 0.92), BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.4)
+	part(parent, { Position = UDim2.fromScale(0.58, 0.34), Size = UDim2.fromScale(0.6, 0.48), BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.12)
+	part(parent, { Position = UDim2.fromScale(0.58, 0.34), Size = UDim2.fromScale(0.46, 0.34), BackgroundColor3 = colour, ZIndex = z(parent, 2) }, 0.1)
+end
+
 -- A blank frame to draw a glyph into.
 function Glyphs.holder(props: { [string]: any }): Frame
 	local f = Instance.new("Frame")
