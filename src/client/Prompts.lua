@@ -76,22 +76,7 @@ end
 
 local ROW_H = 58
 
--- The interaction menu (Interact.lua) shows this model's actions itself: hide its
--- floating board meanwhile so the same buttons don't show twice.
-local suppressed: Instance? = nil
-function Prompts.suppress(model: Instance?)
-	if suppressed == model then
-		return
-	end
-	suppressed = model
-	for key, g in groups do
-		if g.board.Parent then
-			g.board.Enabled = not (model ~= nil and (key == model or key:IsDescendantOf(model)))
-		end
-	end
-end
-
--- The prompts on a model (shown or not), E first, for the interaction menu.
+-- The prompts on a model (shown or not), E first, for click-to-use (Interact.lua).
 function Prompts.on(model: Instance): { ProximityPrompt }
 	local list = {}
 	for _, d in model:GetDescendants() do
@@ -170,9 +155,6 @@ local function groupFor(prompt: ProximityPrompt, gui: Instance): Group
 	})
 	g = { board = board, list = list, count = 0 }
 	groups[key] = g
-	if suppressed and (key == suppressed or key:IsDescendantOf(suppressed)) then
-		board.Enabled = false
-	end
 	return g
 end
 

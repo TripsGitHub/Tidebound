@@ -32,7 +32,7 @@ local NAMES = {
 	"PickUp", -- (dropModel)
 	"EatDrop", -- (dropModel)
 	"Place", -- (itemId, position, rotation, tiles?, lift?) tiles: surface size in cells; lift: base height steps
-	"BaseAction", -- ("retrieve" | "reset") your base, or ("remove", structureModel) one of your own pieces
+	"BaseAction", -- ("retrieve" | "reset") your base
 	"CancelBuild", -- () put the buildable away; refunds it if it was just crafted
 	"ClaimQuest", -- (questId)
 	"Buy", -- (shopEntryId)

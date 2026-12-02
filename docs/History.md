@@ -11,6 +11,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-02
+- Interaction cut back to one menu: the floating hover menu and the Remove button are gone; you break your own walls to take them down again (tribe mates still can't hit yours). Click-to-use stays.
 - Base Retrieve and Reset moved to the base's information page in the bag (were under the info bar when pointing at the base), warnings kept. Remove for other pieces stays under the info bar.
 - Merged PRs 20 to 27 into feature/volcano. Conflicts: tribe list sends both the PR 26 fields (max, open, chief) and the PR 24 ones (island, totem, totemPay); hotbar takes the PR 26 rebuild (Soul cooldown still reads Config); build blocking stays in Structures.blockedBy with the PR 27 torch parts added to its dressing list. Still to do in Studio before publishing: import items7.obj and landmarks8.obj, streaming on, bake extras, Play check.
 - Loading and performance: streaming turned on (the whole 265k-piece map was being sent to every player before they could load in), players let in once Clover Island is grown, minimap land and sea floor made once in Studio as bake extras instead of on every server, NPC rigs made once per look and copied. See [[Performance]].

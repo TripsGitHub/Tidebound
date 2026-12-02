@@ -22,7 +22,6 @@ Files: `src/server/Building.lua` (place, check, build, base break/retrieve/reset
 - Broken base: everything on it goes down with it, and every piece still standing is kept in your save (chest contents too, nothing spills) and comes back on your next base (`watchBase`).
 - Base options are on the base's information page (open the base in the bag's craft list; Interact.baseAction, Remotes.BaseAction), shown while that base is placed:
   - Retrieve (with a warning): packs the base into your bag and saves everything on it; place it again anywhere to get it all back. Reset (with a warning): destroys everything built on the base, not refunded; chest contents go to your bag; the plate stays. You must be within half the base's width plus 40 studs of it.
-  - Pointing at any other piece of yours shows Remove under the info bar at the top: back into your bag (a surface refunds what it cost), chest contents too.
   - None work in a fight or within 90 s of any of your builds being hit (`RAID_LOCK`, the `HitAt` attribute set by Harvest.hitStructure).
 - When you leave, your pieces are removed (they're in your save).
 
@@ -34,11 +33,11 @@ Files: `src/server/Building.lua` (place, check, build, base break/retrieve/reset
 - Others: Campfire 120 HP, Plant Box 220, Torch 40, Lamp 90, Bed 150, Spike Trap 160, Ladder 120 (22 tall), Tribe Totem 2500.
 
 ## Breaking builds
-- Only weapons and bows break builds: `Items` sets `class` on every tool ("weapon" for slash swings: swords, clubs, Fang Blade, Soul swords, Reaper's Scythe, Ember Cleaver; "ranged" for bows and crossbows; "harvest" for the rock and harvesters) and `breaksBuilds`. Cave seals use the same rule (the club, scythe and cleaver used to be refused there).
-- Your own and your tribe's builds never take your hits (use Remove instead); the client doesn't even swing at them.
+- Only weapons and bows break builds: `Items` sets `class` on every tool ("weapon" for slash swings: swords, clubs, Fang Blade, Soul swords, Reaper's Scythe, Ember Cleaver; "ranged" for bows and crossbows; "harvest" for the rock and harvesters) and `breaksBuilds`. Cave seals use the same rule.
+- Take your own walls down by breaking them (there is no Remove button). Your tribe mates' builds never take your hits.
 
 ## Using things (Interact.lua)
-- Rest the mouse on anything with actions within 18 studs (Config.InteractRange): a menu pops up over it with each action as a button; out-of-reach ones are greyed "(closer)". Its floating prompt board is hidden meanwhile (Prompts.suppress).
+- One interaction menu: the prompt board over a gate, chest, cart, plant box or trader (Prompts.lua). The separate hover menu and the Remove bar were taken out (2026-12-02, Miles: two menus).
 - Click or tap something you can use and it does its main action (E prompt) instead of swinging. Someone else's gate or chest you can't use still takes the hit. E still works for the nearest prompt.
 
 ## Gates (Building.gateBuilder, setupGate)

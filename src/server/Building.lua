@@ -1327,11 +1327,10 @@ function Building.pendingBase(player: Player): string?
 	return p and p.itemId
 end
 
--- Base and piece options (the info bar over your own builds, client/Interact.lua) --
+-- Base options (the base's information page in the bag, client/Interact.lua) ------
 -- Retrieve: pack the base back into your bag; everything on it is saved and comes
 -- back when you place it again (anywhere). Reset: clear everything built on your
--- base for good (chest contents come back to you), keeping the plate. Remove: take
--- one of your own pieces back into your bag.
+-- base for good (chest contents come back to you), keeping the plate.
 -- None of them work in a fight or right after your builds were hit, so they can't be
 -- used to dodge a raid.
 local RAID_LOCK = 90 -- seconds after any of your builds was hit
@@ -1373,36 +1372,6 @@ function Building.onBaseAction(player: Player, action: unknown, target: unknown)
 	end
 	if Combat.inCombat(player) then
 		Remotes.Notify:FireClient(player, "Not while you're in a fight", "warn")
-		return
-	end
-	if action == "remove" then
-		if typeof(target) ~= "Instance" or not (target :: Instance):IsA("Model") or (target :: Instance).Parent ~= workspace.Structures then
-			return
-		end
-		local m = target :: Model
-		local st = m:GetAttribute("StructureType")
-		local itemId = m:GetAttribute("ItemId")
-		if m:GetAttribute("OwnerId") ~= player.UserId or not st or Structures.isBase(st) or type(itemId) ~= "string" or not Items[itemId] or not m.PrimaryPart then
-			return
-		end
-		local cf, size = m:GetBoundingBox()
-		local rel = cf:PointToObjectSpace(root.Position)
-		local half = size / 2
-		local closest = Vector3.new(math.clamp(rel.X, -half.X, half.X), math.clamp(rel.Y, -half.Y, half.Y), math.clamp(rel.Z, -half.Z, half.Z))
-		if (rel - closest).Magnitude > Config.InteractRange + 4 then
-			Remotes.Notify:FireClient(player, "Too far away", "warn")
-			return
-		end
-		if recentlyHit({ m }) then
-			Remotes.Notify:FireClient(player, "That was hit a moment ago. Try again soon", "warn")
-			return
-		end
-		emptyInto(player, m)
-		local name = m:GetAttribute("DisplayName") or "piece"
-		local refund = Structures.costFor(st, m:GetAttribute("Tiles"))
-		despawn(m)
-		giveOrDrop(player, itemId, refund, root.Position)
-		Remotes.Notify:FireClient(player, "Took back your " .. name, "good")
 		return
 	end
 	if action ~= "retrieve" and action ~= "reset" then

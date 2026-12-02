@@ -203,15 +203,10 @@ local function hitStructure(player: Player, model: Model, item)
 		warnOnce(player, "build", "Use a weapon to break buildings: the rock and harvesters can't")
 		return false
 	end
-	-- Your own builds and your tribe's never take your hits: take your own back with
-	-- Remove in the info bar instead.
+	-- Your tribe mates' builds never take your hits (your own you can still break).
 	local owner = model:GetAttribute("OwnerId")
-	if owner == player.UserId then
-		warnOnce(player, "own", "That's yours: point at it and use Remove to take it back")
-		return false
-	end
 	local tribe = player:GetAttribute("Tribe")
-	if owner and tribe ~= nil then
+	if owner and owner ~= player.UserId and tribe ~= nil then
 		local ownerPlayer = Players:GetPlayerByUserId(owner)
 		local ownerTribe = if ownerPlayer then ownerPlayer:GetAttribute("Tribe") else model:GetAttribute("OwnerTribe")
 		if ownerTribe == tribe then
@@ -221,7 +216,7 @@ local function hitStructure(player: Player, model: Model, item)
 	end
 	local hp = (model:GetAttribute("HP") or 0) - (item.damage or Config.UnarmedDamage)
 	model:SetAttribute("HP", hp)
-	model:SetAttribute("HitAt", os.clock()) -- no Retrieve or Remove for a while (Building.lua)
+	model:SetAttribute("HitAt", os.clock()) -- no Retrieve or Reset for a while (Building.lua)
 	Remotes.HitFeedback:FireAllClients(model)
 	if hp <= 0 then
 		model:Destroy()
