@@ -912,7 +912,7 @@ function Minimap.initBig(parent: ScreenGui, frame: Frame, light: Frame)
 			iconDraw(key)(h, NOTE_COLOURS[draftColour])
 		end
 		for i, b in colourButtons do
-			;(b:FindFirstChildOfClass("UIStroke") :: UIStroke).Transparency = if i == draftColour then 0 else 0.85
+			(b:FindFirstChildOfClass("UIStroke") :: UIStroke).Transparency = if i == draftColour then 0 else 0.85
 		end
 	end
 	for i, ic in NOTE_ICONS do
