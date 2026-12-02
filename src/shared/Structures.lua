@@ -22,7 +22,7 @@ local Structures = {
 Structures.PlantBox = { size = Vector3.new(7, 1.8, 7), hp = 220, planter = true }
 -- A tribe totem: only a tribe chief can place one (one per tribe). While it stands it
 -- pays every online member Shells, more the longer it has stood (Building.lua).
-Structures.TribeTotem = { size = Vector3.new(4, 11, 4), hp = 2500, totem = true }
+Structures.TribeTotem = { size = Vector3.new(7, 24, 7), hp = 2500, totem = true } -- matches TotemModel.SIZE
 Structures.Torch = { size = Vector3.new(1.6, 7, 1.6), hp = 40, small = true }
 Structures.Lamp = { size = Vector3.new(2.4, 9, 2.4), hp = 90, small = true }
 Structures.Bed = { size = Vector3.new(5.2, 2.4, 9.4), hp = 150 }

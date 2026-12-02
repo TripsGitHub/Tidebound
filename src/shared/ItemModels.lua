@@ -1335,6 +1335,16 @@ end
 
 -- Returns a new Model for the item, with PrimaryPart set. Every part is anchored,
 -- non-colliding and massless; callers change that if they need physics.
+-- The Tribe Totem in your hands and on its icon: the real carving, shrunk (TotemModel).
+builders.tribe_totem = function(m: Model)
+	local k = 0.13
+	local TotemModel = require(script.Parent.TotemModel)
+	TotemModel.build(m, CFrame.new(0, -TotemModel.SIZE.Y * k / 2, 0), k, Color3.fromRGB(214, 64, 52), false)
+	local centre = part(m, Vector3.new(0.2, 0.2, 0.2), CFrame.new(), Color3.new(1, 1, 1))
+	centre.Transparency = 1
+	return centre
+end
+
 function ItemModels.build(itemId: string): Model
 	local spec = ITEM_MESHES[itemId]
 	local mesh = ArmourModels.build(itemId)

@@ -313,6 +313,27 @@ function actions.chief(player: Player, targetId: any)
 	broadcast()
 end
 
+-- The chief places the tribe's totem straight from the tribe menu: no crafting. This
+-- puts one Tribe Totem in their hands (build mode opens); placing it still runs every
+-- check in Building.onPlace (chief, one per tribe, room, range).
+function actions.totem(player: Player)
+	local t = tribeOf(player)
+	if not t or t.chief ~= player then
+		Remotes.Notify:FireClient(player, "Only the chief can place the tribe totem", "warn")
+		return
+	end
+	if totemOf(t.name) then
+		Remotes.Notify:FireClient(player, "Your tribe already has a totem standing", "warn")
+		return
+	end
+	local Inventory = require(script.Parent.Inventory)
+	if Inventory.count(player, "tribe_totem") <= 0 then
+		Inventory.add(player, "tribe_totem", 1, true)
+	end
+	Inventory.setEquipped(player, "tribe_totem")
+	Remotes.Notify:FireClient(player, "Pick a spot for your tribe totem and click to place it", "good")
+end
+
 function Tribes.start()
 	Remotes.TribeAction.OnServerEvent:Connect(function(player, action, a, b, c)
 		local f = type(action) == "string" and actions[action]
