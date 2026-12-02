@@ -1399,7 +1399,11 @@ local function emptyInto(player: Player, m: Model)
 	end
 end
 
-function Building.onBaseAction(player: Player, action: unknown, target: unknown)
+local channelling: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local RETRIEVE_WAIT = 5 -- seconds of standing still before a base packs up
+
+local runBaseAction: (Player, unknown, boolean) -> ()
+function runBaseAction(player: Player, action: unknown, channelled: boolean)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root or type(action) ~= "string" then
 		return
@@ -1428,7 +1432,51 @@ function Building.onBaseAction(player: Player, action: unknown, target: unknown)
 		Remotes.Notify:FireClient(player, "Your base was attacked in the last " .. RAID_LOCK .. " seconds. Try again soon", "warn")
 		return
 	end
-	if action == "retrieve" then
+	if action == "retrieve" and not channelled then
+		-- Stand still for RETRIEVE_WAIT seconds (the client shows a countdown from the
+		-- RetrieveUntil attribute). Moving, getting hurt or a fight cancels it.
+		if channelling[player] then
+			return
+		end
+		channelling[player] = true
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local start, health = root.Position, if humanoid then humanoid.Health else 0
+		player:SetAttribute("RetrieveUntil", workspace:GetServerTimeNow() + RETRIEVE_WAIT)
+		Remotes.Notify:FireClient(player, "Packing up your base: stand still for " .. RETRIEVE_WAIT .. " seconds", "good")
+		task.spawn(function()
+			local why: string? = nil
+			local t0 = os.clock()
+			while os.clock() - t0 < RETRIEVE_WAIT do
+				task.wait(0.1)
+				local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if not player.Parent or not r or not h or h.Health <= 0 then
+					why = "Base packing cancelled"
+				elseif (r.Position - start).Magnitude > 1.5 then
+					why = "You moved: base packing cancelled"
+				elseif h.Health < health - 0.01 then
+					why = "You were hurt: base packing cancelled"
+				elseif Combat.inCombat(player) then
+					why = "You're in a fight: base packing cancelled"
+				end
+				if why then
+					break
+				end
+				health = math.max(health, h.Health)
+			end
+			channelling[player] = nil
+			if player.Parent then
+				player:SetAttribute("RetrieveUntil", nil)
+			end
+			if why then
+				if player.Parent then
+					Remotes.Notify:FireClient(player, why, "warn")
+				end
+			else
+				runBaseAction(player, "retrieve", true)
+			end
+		end)
+	elseif action == "retrieve" then
 		local entries = {}
 		for _, m in models do
 			table.insert(entries, entryFor(m, frame))
@@ -1451,6 +1499,10 @@ function Building.onBaseAction(player: Player, action: unknown, target: unknown)
 		pending[player] = nil
 		Remotes.Notify:FireClient(player, "Base reset: " .. #models .. " pieces cleared", "good")
 	end
+end
+
+function Building.onBaseAction(player: Player, action: unknown, _target: unknown)
+	runBaseAction(player, action, false)
 end
 
 -- Leaving: your pieces go with you (they're saved on your base).

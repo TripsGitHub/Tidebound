@@ -11,6 +11,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-02
+- Retrieve needs 5 seconds of standing still with an on-screen countdown; moving, getting hurt or combat cancels it. Still refused in combat and within 90 s of a hit.
 - Walls and gates 20 studs wide (were 12), bases 60/80/100 (3/4/5 walls a side), surfaces 20 to 80; walls meet end to end instead of overlapping (they phased into each other). Clicking now uses gates, chests and every other prompt from up to 18 studs through server Use.lua, ahead of proximity.
 - Interaction cut back to one menu: the floating hover menu and the Remove button are gone; you break your own walls to take them down again (tribe mates still can't hit yours). Click-to-use stays.
 - Base Retrieve and Reset moved to the base's information page in the bag (were under the info bar when pointing at the base), warnings kept. Remove for other pieces stays under the info bar.

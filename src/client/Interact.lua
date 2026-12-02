@@ -4,7 +4,8 @@
 -- gate, opens the chest) instead of swinging at it; somebody else's gate or chest
 -- still takes the hit, so raiding works as before. E still works for the nearest.
 -- Your base's Retrieve and Reset are on the base's information page in the bag
--- (InventoryScreen.lua, Interact.baseAction), each behind a warning.
+-- (InventoryScreen.lua, Interact.baseAction), each behind a warning; Retrieve then
+-- needs 5 seconds of standing still, with a countdown here.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -170,7 +171,7 @@ end
 -- information page, InventoryScreen.lua).
 function Interact.baseAction(action: string)
 	if action == "retrieve" then
-		confirm("Retrieve your base?", "Your base and everything built on it are packed up. The base goes back in your bag; walls, chests (with what's in them) and the rest are saved and come back when you place it again, anywhere. You can't do this in a fight or right after your base was hit.", "Retrieve", function()
+		confirm("Retrieve your base?", "Stand still for 5 seconds and your base and everything built on it are packed up. The base goes back in your bag; walls, chests (with what's in them) and the rest are saved and come back when you place it again, anywhere. Not in a fight or right after your base was hit; moving or getting hurt cancels it.", "Retrieve", function()
 			Remotes.BaseAction:FireServer("retrieve")
 		end)
 	elseif action == "reset" then
@@ -196,6 +197,21 @@ end
 
 function Interact.init(root: ScreenGui)
 	gui = root
+	-- Packing up a base: a countdown in the middle of the screen while you stand
+	-- still (server Building.lua sets RetrieveUntil; moving or getting hurt cancels).
+	local box = UIKit.panel({ Parent = root, Name = "RetrieveCountdown", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(300, 64), Visible = false })
+	local text = label({ Parent = box, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 30), Text = "", TextScaled = false, TextSize = 22 })
+	label({ Parent = box, Position = UDim2.fromOffset(10, 36), Size = UDim2.new(1, -20, 0, 20), Text = "Stand still. Moving or getting hit cancels it", TextScaled = false, TextSize = 14 })
+	game:GetService("RunService").RenderStepped:Connect(function()
+		local untilAt = player:GetAttribute("RetrieveUntil")
+		if type(untilAt) == "number" then
+			local left = math.max(0, untilAt - workspace:GetServerTimeNow())
+			text.Text = string.format("Packing up your base: %.1f", left)
+			box.Visible = true
+		elseif box.Visible then
+			box.Visible = false
+		end
+	end)
 end
 
 return Interact
