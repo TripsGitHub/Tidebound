@@ -1806,7 +1806,7 @@ local function rebuildTribe()
 		end
 		-- Totem (Tribes.lua sends whether it stands and what it pays).
 		if t.totem ~= nil then
-			label({ Parent = left, Position = UDim2.fromOffset(8, 304), Size = UDim2.new(1, -16, 0, 36), Text = if t.totem then "Totem standing" .. (if t.totemPay then ", +" .. t.totemPay .. " Shells a payout" else "") else "No totem placed", TextWrapped = true, TextScaled = false, TextSize = 14, TextColor3 = if t.totem then C.star else C.text })
+			label({ Parent = left, Position = UDim2.fromOffset(8, 300), Size = UDim2.new(1, -16, 0, 34), Text = if t.totem then "Totem standing" .. (if t.totemPay then ", +" .. t.totemPay .. " Shells a payout" else "") else "No totem placed", TextWrapped = true, TextScaled = false, TextSize = 13, TextColor3 = if t.totem then C.star else C.text })
 		end
 		bigButton(left, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 40) }, "Leave tribe", C.bad, function()
 			Remotes.TribeAction:FireServer("leave")
@@ -1917,14 +1917,14 @@ local function rebuildTribe()
 			end)
 			label({ Parent = opts, Position = UDim2.fromOffset(86, 68 + (k - 1) * 26), Size = UDim2.fromOffset(14, 20), Text = chans[k], TextScaled = false, TextSize = 13 })
 		end
-		label({ Parent = opts, Position = UDim2.fromOffset(0, 138), Size = UDim2.new(1, 0, 0, 20), Text = "Max members", TextScaled = false, TextSize = 20 })
-		knobSlider(opts, { Position = UDim2.fromOffset(40, 168), Size = UDim2.new(1, -80, 0, 12) }, 2, 8, newTribe.max, C.xp, function(v)
+		label({ Parent = opts, Position = UDim2.fromOffset(0, 144), Size = UDim2.new(1, 0, 0, 20), Text = "Max members", TextScaled = false, TextSize = 20 })
+		knobSlider(opts, { Position = UDim2.fromOffset(40, 174), Size = UDim2.new(1, -80, 0, 12) }, 2, 8, newTribe.max, C.xp, function(v)
 			newTribe.max = v
 		end)
-		label({ Parent = opts, Position = UDim2.fromOffset(0, 190), Size = UDim2.new(1, 0, 0, 20), Text = "Who can join", TextScaled = false, TextSize = 20 })
+		label({ Parent = opts, Position = UDim2.fromOffset(0, 194), Size = UDim2.new(1, 0, 0, 20), Text = "Who can join", TextScaled = false, TextSize = 20 })
 		for i, o in { { true, "Open to all" }, { false, "Invite only" } } do
 			local on = newTribe.open == o[1]
-			local b = bigButton(opts, { AnchorPoint = Vector2.new(if i == 1 then 1 else 0, 0), Position = UDim2.new(0.5, if i == 1 then -6 else 6, 0, 214), Size = UDim2.fromOffset(128, 32), TextSize = 16 }, o[2], if on then (if o[1] then Color3.fromRGB(62, 120, 54) else Color3.fromRGB(150, 96, 40)) else C.cardDark, function()
+			local b = bigButton(opts, { AnchorPoint = Vector2.new(if i == 1 then 1 else 0, 0), Position = UDim2.new(0.5, if i == 1 then -6 else 6, 0, 218), Size = UDim2.fromOffset(128, 32), TextSize = 16 }, o[2], if on then (if o[1] then Color3.fromRGB(62, 120, 54) else Color3.fromRGB(150, 96, 40)) else C.cardDark, function()
 				newTribe.open = o[1]
 				rebuildTribe()
 			end)
