@@ -422,6 +422,7 @@ local function meshRow(name: string, cf: CFrame, size: Vector3, tile: boolean?):
 		mesh:PivotTo(cf * CFrame.new(-size.X / 2 + w * (i + 0.5), -size.Y / 2, 0))
 		for _, p in mesh:GetChildren() do
 			(p :: BasePart).CanQuery = false
+			p.Parent = nil -- out before the Destroy below, or it goes with it (Parent locked)
 			table.insert(parts, p :: BasePart)
 		end
 		mesh:Destroy()
@@ -650,6 +651,7 @@ local function dressWithMesh(model: Model, core: BasePart, structure: string, cf
 			parts = {}
 			for _, p in mesh:GetChildren() do
 				(p :: BasePart).CanQuery = false
+				p.Parent = nil
 				table.insert(parts :: { BasePart }, p :: BasePart)
 			end
 			mesh:Destroy()
