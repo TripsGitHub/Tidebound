@@ -8,7 +8,8 @@ Files: `src/server/Inventory.lua` (bag, held item, worn armour; server-side so i
 
 ## Hotbar
 - 5 slots at the start, more with level (see [[Progression]]). Drag an item from the bag onto a slot, or star it, to pin it; drag slot to slot to swap. Slots stay empty until you fill them.
-- Rebuilding the hotbar keeps the old slots in a HotbarGhost overlay for 3 frames so switching items never flickers.
+- Slots are kept between updates (slotCache in UI.lua). A slot is redrawn only when its item, picked state or star changes; stack and arrow counts are written in place. When a slot is redrawn the old face stays on top for 2 frames while the new item picture draws. (The old full rebuild with a HotbarGhost overlay twitched because the ghost used scaled positions twice, and on phones it swapped the button under the finger mid-tap.)
+- Dragging (UI.beginDrag with the InputObject): follows only the press that started it and always ends when that press ends (checked every frame, so a lost "ended" event can't leave the item stuck on screen). Mouse: lifts after 8px. Touch: lifts after resting 0.28s within 14px; moving more first is a scroll or camera swipe and cancels. Slots use Activated, so taps on phones equip.
 - The held item spins in its slot; each tier has its own selection effect.
 - The Rock always has a slot: it can't be dragged off the bar, and if its slot is beyond the current bar size or every slot is full it shows in the first empty slot, or else the last.
 - Soul slot shows the Soul cooldown (see [[Combat and PvP]]).

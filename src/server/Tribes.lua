@@ -22,10 +22,13 @@ Tribes.COLORS = {
 	Color3.fromRGB(214, 64, 52), Color3.fromRGB(236, 150, 40), Color3.fromRGB(240, 210, 60), Color3.fromRGB(90, 180, 70),
 	Color3.fromRGB(60, 170, 200), Color3.fromRGB(70, 100, 220), Color3.fromRGB(160, 80, 210), Color3.fromRGB(236, 120, 180),
 }
-local MAX_MEMBERS = 8
+local MAX_MEMBERS = 8 -- the most a chief can set
+local MIN_MEMBERS = 2
 local INVITE_SECONDS = 30
 
-type Tribe = { name: string, color: Color3, chief: Player, members: { Player }, island: string? }
+-- max: the member limit the chief picked (2 to 8). open: anyone may join straight
+-- away; otherwise players ask and the chief lets them in, or the chief invites.
+type Tribe = { name: string, color: Color3, chief: Player, members: { Player }, max: number, open: boolean, island: string? }
 local tribes: { [string]: Tribe } = {}
 local invites: { [Player]: { [string]: number } } = {} -- invited player -> tribe -> expiry
 local requests: { [string]: { [Player]: number } } = {} -- tribe -> asking player -> expiry
@@ -58,6 +61,9 @@ local function broadcast()
 			name = t.name,
 			color = t.color,
 			members = members,
+			max = t.max,
+			open = t.open,
+			chief = t.chief.UserId,
 			island = t.island,
 			totem = totem ~= nil,
 			totemPay = totem and totem:GetAttribute("TotemPay") or nil,
@@ -137,7 +143,17 @@ end
 
 local actions = {}
 
-function actions.create(player: Player, name: any, colorIndex: any)
+-- A colour from the client: one of the swatches (a number) or a mixed colour
+-- (Color3). Very dark colours are lifted so the name stays readable on it.
+local function pickColor(c: any): Color3
+	if typeof(c) == "Color3" then
+		local h, s, v = c:ToHSV()
+		return Color3.fromHSV(h, math.clamp(s, 0, 1), math.clamp(v, 0.25, 1))
+	end
+	return Tribes.COLORS[if type(c) == "number" then math.clamp(math.floor(c), 1, #Tribes.COLORS) else 1]
+end
+
+function actions.create(player: Player, name: any, colorIndex: any, opts: any)
 	if tribeOf(player) then
 		Remotes.Notify:FireClient(player, "Leave your tribe first", "warn")
 		return
@@ -160,8 +176,16 @@ function actions.create(player: Player, name: any, colorIndex: any)
 		Remotes.Notify:FireClient(player, "There's already a tribe called " .. clean, "warn")
 		return
 	end
-	local color = Tribes.COLORS[if type(colorIndex) == "number" then math.clamp(math.floor(colorIndex), 1, #Tribes.COLORS) else 1]
-	local t: Tribe = { name = clean, color = color, chief = player, members = {} }
+	local color = pickColor(colorIndex)
+	local max = MAX_MEMBERS
+	local open = false
+	if type(opts) == "table" then
+		if type(opts.max) == "number" and opts.max == opts.max then
+			max = math.clamp(math.floor(opts.max), MIN_MEMBERS, MAX_MEMBERS)
+		end
+		open = opts.open == true
+	end
+	local t: Tribe = { name = clean, color = color, chief = player, members = {}, max = max, open = open }
 	tribes[clean] = t
 	join(player, t)
 	Remotes.WorldEvent:FireAllClients(player.DisplayName .. " founded the tribe " .. clean .. "!")
@@ -177,8 +201,8 @@ function actions.invite(player: Player, targetId: any)
 		Remotes.Notify:FireClient(player, target.DisplayName .. " is already in a tribe", "warn")
 		return
 	end
-	if #t.members >= MAX_MEMBERS then
-		Remotes.Notify:FireClient(player, "Your tribe is full (" .. MAX_MEMBERS .. ")", "warn")
+	if #t.members >= t.max then
+		Remotes.Notify:FireClient(player, "Your tribe is full (" .. t.max .. ")", "warn")
 		return
 	end
 	invites[target] = invites[target] or {}
@@ -194,7 +218,7 @@ function actions.accept(player: Player, tribeName: any)
 		Remotes.Notify:FireClient(player, "That invite has run out", "warn")
 		return
 	end
-	if #t.members >= MAX_MEMBERS then
+	if #t.members >= t.max then
 		Remotes.Notify:FireClient(player, t.name .. " is full", "warn")
 		return
 	end
@@ -211,6 +235,15 @@ end
 function actions.request(player: Player, tribeName: any)
 	local t = type(tribeName) == "string" and tribes[tribeName]
 	if not t or tribeOf(player) then
+		return
+	end
+	if #t.members >= t.max then
+		Remotes.Notify:FireClient(player, t.name .. " is full", "warn")
+		return
+	end
+	-- Open tribes take you straight in.
+	if t.open then
+		join(player, t)
 		return
 	end
 	requests[t.name] = requests[t.name] or {}
@@ -230,9 +263,25 @@ function actions.admit(player: Player, targetId: any)
 		return
 	end
 	requests[t.name][target] = nil
-	if #t.members < MAX_MEMBERS then
+	if #t.members < t.max then
 		join(target, t)
 	end
+end
+
+-- The chief's settings after founding: open or invite only, and the member limit
+-- (never below how many are in it now).
+function actions.settings(player: Player, opts: any)
+	local t = tribeOf(player)
+	if not t or t.chief ~= player or type(opts) ~= "table" then
+		return
+	end
+	if type(opts.open) == "boolean" then
+		t.open = opts.open
+	end
+	if type(opts.max) == "number" and opts.max == opts.max then
+		t.max = math.clamp(math.floor(opts.max), math.max(MIN_MEMBERS, #t.members), MAX_MEMBERS)
+	end
+	broadcast()
 end
 
 function actions.leave(player: Player)
@@ -265,10 +314,10 @@ function actions.chief(player: Player, targetId: any)
 end
 
 function Tribes.start()
-	Remotes.TribeAction.OnServerEvent:Connect(function(player, action, a, b)
+	Remotes.TribeAction.OnServerEvent:Connect(function(player, action, a, b, c)
 		local f = type(action) == "string" and actions[action]
 		if f then
-			f(player, a, b)
+			f(player, a, b, c)
 		end
 	end)
 	Players.PlayerAdded:Connect(function()

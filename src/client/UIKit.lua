@@ -173,7 +173,7 @@ function UIKit.textButton(props, onClick: () -> ())
 	b.MouseLeave:Connect(function()
 		b.TextColor3 = props.TextColor3
 	end)
-	b.MouseButton1Click:Connect(onClick)
+	b.Activated:Connect(onClick)
 	return b
 end
 
@@ -190,9 +190,73 @@ function UIKit.button(props, onClick: () -> ())
 		props.TextScaled = true
 	end
 	props.AutoButtonColor = true
-	local b = UIKit.shadowText(UIKit.new("TextButton", props, { UIKit.corner(6), UIKit.new("UIStroke", { Color = UIKit.Colors.wood, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) }))
-	b.MouseButton1Click:Connect(onClick)
+	props.AutoButtonColor = false
+	local b = UIKit.shadowText(UIKit.new("TextButton", props, {
+		UIKit.corner(6),
+		UIKit.new("UIStroke", { Color = UIKit.Colors.wood, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		-- Lit from above: the top of the pill a touch brighter than the bottom, so it
+		-- reads as a raised wooden peg instead of a flat sticker.
+		UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 186, 170)) }),
+	}))
+	UIKit.juice(b)
+	b.Activated:Connect(onClick)
 	return b
+end
+
+-- Makes a button feel alive: it swells a little and brightens under the mouse, sinks
+-- when pressed, and springs back when let go. Works for taps too.
+local TS = game:GetService("TweenService")
+function UIKit.juice(b: GuiButton, grow: number?)
+	local scale = b:FindFirstChild("Juice")
+	if not scale then
+		scale = UIKit.new("UIScale", { Name = "Juice", Parent = b })
+	end
+	local g = grow or 1.05
+	local hovering, pressed = false, false
+	local function go(to: number, t: number, style: Enum.EasingStyle)
+		TS:Create(scale, TweenInfo.new(t, style, Enum.EasingDirection.Out), { Scale = to }):Play()
+	end
+	local base = b.BackgroundColor3
+	local function settle()
+		if pressed then
+			go(0.93, 0.07, Enum.EasingStyle.Quad)
+		elseif hovering then
+			go(g, 0.14, Enum.EasingStyle.Back)
+		else
+			go(1, 0.16, Enum.EasingStyle.Back)
+		end
+		local h, s, v = base:ToHSV()
+		b.BackgroundColor3 = if hovering and not pressed then Color3.fromHSV(h, s * 0.92, math.min(1, v * 1.1)) else base
+	end
+	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		if b.BackgroundColor3 ~= base and not hovering then
+			base = b.BackgroundColor3
+		end
+	end)
+	b.MouseEnter:Connect(function()
+		hovering = true
+		settle()
+	end)
+	b.MouseLeave:Connect(function()
+		hovering, pressed = false, false
+		settle()
+	end)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			pressed = true
+			settle()
+		end
+	end)
+	b.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			pressed = false
+			if input.UserInputType == Enum.UserInputType.Touch then
+				hovering = false
+			end
+			settle()
+		end
+	end)
+	return scale
 end
 
 -- The red close pill used under every window.
@@ -383,6 +447,37 @@ function UIKit.slideBar(fill: Frame, ratio: number)
 		end
 		TweenService:Create(fill, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = target }):Play()
 	end
+end
+
+-- Level badges (tab list, tribe menu): a round coin with the level on it. The coin's
+-- metal climbs with level so a glance tells you who's strong: wood and brass to 24,
+-- iron and silver to 49, gold to 74, then red and gold.
+function UIKit.levelColors(level: number): (Color3, Color3)
+	if level >= 75 then
+		return Color3.fromRGB(140, 36, 32), Color3.fromRGB(255, 196, 84)
+	elseif level >= 50 then
+		return Color3.fromRGB(116, 84, 22), Color3.fromRGB(252, 216, 96)
+	elseif level >= 25 then
+		return Color3.fromRGB(64, 72, 84), Color3.fromRGB(214, 224, 236)
+	end
+	return UIKit.Colors.wood, UIKit.Colors.brass
+end
+
+function UIKit.levelBadge(props, level: number): (Frame, (number) -> ())
+	props.BackgroundColor3 = UIKit.Colors.wood
+	local f = UIKit.new("Frame", props, { UIKit.round() })
+	local ring = UIKit.new("UIStroke", { Parent = f, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local num = UIKit.label({ Parent = f, Name = "Num", Size = UDim2.fromScale(1, 1), Text = "", TextScaled = true, ZIndex = f.ZIndex + 1 })
+	UIKit.new("UIPadding", { Parent = num, PaddingTop = UDim.new(0.18, 0), PaddingBottom = UDim.new(0.18, 0), PaddingLeft = UDim.new(0.1, 0), PaddingRight = UDim.new(0.1, 0) })
+	local function set(l: number)
+		local back, rim = UIKit.levelColors(l)
+		f.BackgroundColor3 = back
+		ring.Color = rim
+		num.Text = tostring(l)
+		num.TextColor3 = rim
+	end
+	set(level)
+	return f, set
 end
 
 return UIKit

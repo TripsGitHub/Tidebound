@@ -178,6 +178,93 @@ function Glyphs.heart(parent: GuiObject, colour: Color3)
 	part(parent, { Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.5, 0.5), Rotation = 45, BackgroundColor3 = colour, ZIndex = z(parent, 1) }, 0.1)
 end
 
+-- A scallop shell (the Shells money): a fan of rounded ribs from a hinge, with the
+-- two little ears at the hinge. Drawn flat so it reads at any size, unlike a turning
+-- 3D model, which clipped and smeared in the small HUD circle.
+function Glyphs.shell(parent: GuiObject, colour: Color3?, rib: Color3?)
+	local a = colour or Color3.fromRGB(252, 204, 160)
+	local b = rib or Color3.fromRGB(238, 146, 108)
+	local hingeY, len = 0.84, 0.66
+	for pass = 1, 2 do
+		for k = -3, 3 do
+			local ang = math.rad(k * 21)
+			local l = len * (1 - math.abs(k) * 0.05) + (if pass == 1 then 0.06 else 0)
+			local w = (if pass == 1 then 0.25 else 0.19)
+			part(parent, {
+				Position = UDim2.fromScale(0.5 + math.sin(ang) * l / 2, hingeY - math.cos(ang) * l / 2),
+				Size = UDim2.fromScale(w, l),
+				Rotation = k * 21,
+				BackgroundColor3 = if pass == 1 then DARK else (if k % 2 == 0 then a else b),
+				ZIndex = z(parent, pass),
+			}, 0.5)
+		end
+	end
+	-- ears at the hinge
+	part(parent, { Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(0.44, 0.16), BackgroundColor3 = DARK, ZIndex = z(parent, 3) }, 0.3)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(0.36, 0.09), BackgroundColor3 = a, ZIndex = z(parent, 4) }, 0.3)
+	-- a little shine on the top rib
+	part(parent, { Position = UDim2.fromScale(0.45, 0.3), Size = UDim2.fromScale(0.07, 0.14), Rotation = -10, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, ZIndex = z(parent, 4) }, 0.5)
+end
+
+-- A small crown (tribe chiefs).
+function Glyphs.crown(parent: GuiObject, colour: Color3?)
+	local col = colour or Color3.fromRGB(250, 214, 90)
+	for pass = 1, 2 do
+		local grow = if pass == 1 then 0.1 else 0
+		local c = if pass == 1 then DARK else col
+		local zi = z(parent, pass)
+		part(parent, { Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromScale(0.8 + grow, 0.3 + grow), BackgroundColor3 = c, ZIndex = zi }, 0.15)
+		for _, x in { 0.2, 0.5, 0.8 } do
+			part(parent, { Position = UDim2.fromScale(x, if x == 0.5 then 0.42 else 0.48), Size = UDim2.fromScale(0.26 + grow, 0.26 + grow), Rotation = 45, BackgroundColor3 = c, ZIndex = zi }, 0.12)
+		end
+	end
+	part(parent, { Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromScale(0.14, 0.14), BackgroundColor3 = Color3.fromRGB(214, 64, 52), ZIndex = z(parent, 3) }, 0.5)
+end
+
+-- A tribe banner: a cloth in the tribe's colour hanging from a crossbar on a pole,
+-- with a swallowtail and two darker bands. Returns the cloth so the caller can put
+-- the tribe's letter on it.
+function Glyphs.banner(parent: GuiObject, colour: Color3): Frame
+	local h, s, v = colour:ToHSV()
+	local dark = Color3.fromHSV(h, s, v * 0.62)
+	local wood = Color3.fromRGB(96, 64, 36)
+	-- pole and crossbar
+	part(parent, { Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.86, 0.06), BackgroundColor3 = DARK, ZIndex = z(parent, 1) }, 0.5)
+	part(parent, { Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.8, 0.035), BackgroundColor3 = wood, ZIndex = z(parent, 2) }, 0.5)
+	for _, x in { 0.08, 0.92 } do
+		part(parent, { Position = UDim2.fromScale(x, 0.06), Size = UDim2.fromScale(0.07, 0.07), BackgroundColor3 = Color3.fromRGB(214, 172, 86), ZIndex = z(parent, 3) }, 0.5)
+	end
+	-- the cloth
+	local cloth = part(parent, { Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.72, 0.62), BackgroundColor3 = colour, ZIndex = z(parent, 2) }, 0.04)
+	local st = Instance.new("UIStroke")
+	st.Color = DARK
+	st.Thickness = 2
+	st.Parent = cloth
+	for _, y in { 0.1, 0.9 } do
+		part(cloth, { Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(1, 0.07), BackgroundColor3 = dark, ZIndex = z(parent, 3) })
+	end
+	-- swallowtail: two points hanging from the bottom
+	for _, x in { 0.32, 0.68 } do
+		local tail = Instance.new("Frame")
+		tail.BackgroundTransparency = 1
+		tail.AnchorPoint = Vector2.new(0.5, 0)
+		tail.Position = UDim2.fromScale(x, 0.705)
+		tail.Size = UDim2.fromScale(0.36, 0.2)
+		tail.ZIndex = z(parent, 2)
+		tail.Parent = parent
+		triangle(tail, 1, 0, DARK, z(parent, 1))
+		local inner = Instance.new("Frame")
+		inner.BackgroundTransparency = 1
+		inner.AnchorPoint = Vector2.new(0.5, 0)
+		inner.Position = UDim2.fromScale(0.5, -0.05)
+		inner.Size = UDim2.fromScale(0.8, 0.85)
+		inner.ZIndex = z(parent, 2)
+		inner.Parent = tail
+		triangle(inner, 1, 0, colour, z(parent, 2))
+	end
+	return cloth
+end
+
 -- A small wooden button with a drawn arrow on it, for folding a panel away. `rotation`
 -- points the arrow (0 down, 90 left, 180 up, 270 right); call the returned setter to
 -- turn it later.
