@@ -523,6 +523,29 @@ function Screen.details(recipe)
 	if isLocked then
 		label({ Parent = row, Size = UDim2.fromOffset(300, 60), Text = "??? Requirements hidden", TextScaled = false, TextSize = 22, TextColor3 = Color3.fromRGB(120, 120, 120) })
 	end
+	-- A base you have placed: Retrieve (pack it up to move it) and Reset (clear what's
+	-- built on it), each behind a warning (Interact.baseAction).
+	local Structures = require(Shared.Structures)
+	if not isLocked and item.structure and Structures.isBase(item.structure) then
+		local Interact = require(script.Parent.Interact)
+		local out = Interact.myBaseOut(recipe.id)
+		d.Size = UDim2.fromOffset(440, 450)
+		local opts = new("Frame", { Parent = d, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -50), Size = UDim2.new(1, -36, 0, 34), BackgroundTransparency = 1 }, {
+			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		if out then
+			UIKit.button({ Parent = opts, LayoutOrder = 1, Text = "Retrieve", Size = UDim2.fromOffset(130, 32), BackgroundColor3 = C.button, TextScaled = false, TextSize = 18 }, function()
+				Screen.closeDetails()
+				Interact.baseAction("retrieve")
+			end)
+			UIKit.button({ Parent = opts, LayoutOrder = 2, Text = "Reset", Size = UDim2.fromOffset(130, 32), BackgroundColor3 = C.bad, TextScaled = false, TextSize = 18 }, function()
+				Screen.closeDetails()
+				Interact.baseAction("reset")
+			end)
+		else
+			label({ Parent = opts, Size = UDim2.new(1, 0, 1, 0), Text = "Place this base to Retrieve or Reset it here", TextScaled = false, TextSize = 15, TextColor3 = Color3.fromRGB(255, 240, 200) })
+		end
+	end
 	Screen.detailFor = recipe.id
 	Screen.detailCraft = nil
 	if level >= recipe.level then

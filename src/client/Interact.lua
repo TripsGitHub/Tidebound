@@ -9,8 +9,8 @@
 --   locked gate or chest still takes the hit, so raiding works as before. Proximity
 --   keys (E) still work for whatever is nearest.
 -- * Your own builds: pointing at one shows owner buttons under the info bar at the
---   top: Remove (take a piece back into your bag), or on your base Retrieve (pack it
---   all up to move it) and Reset (clear everything built on it), each with a warning.
+--   top: Remove (take a piece back into your bag). Your base's Retrieve and Reset are
+--   on the base's information page in the bag (InventoryScreen.lua, Interact.baseAction).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -300,7 +300,7 @@ local function setOwner(model: Model?)
 	local kind = ""
 	if model then
 		local st = model:GetAttribute("StructureType")
-		kind = if st and Structures.isBase(st) then "base" else "piece"
+		kind = if st and Structures.isBase(st) then "" else "piece"
 	end
 	if model == ownerModel and kind == ownerKind then
 		return
@@ -311,18 +311,7 @@ local function setOwner(model: Model?)
 			c:Destroy()
 		end
 	end
-	if kind == "base" then
-		ownerButton(1, "Retrieve", C.button, function()
-			confirm("Retrieve your base?", "Your base and everything built on it are packed up. The base goes back in your bag; walls, chests (with what's in them) and the rest are saved and come back when you place it again, anywhere. You can't do this in a fight or right after your base was hit.", "Retrieve", function()
-				Remotes.BaseAction:FireServer("retrieve")
-			end)
-		end)
-		ownerButton(2, "Reset", C.bad, function()
-			confirm("Reset your base?", "Everything built on your base is destroyed for good and NOT refunded. Chest contents come back to your bag. The base plate stays. This can't be undone.", "Yes, reset", function()
-				Remotes.BaseAction:FireServer("reset")
-			end)
-		end)
-	elseif kind == "piece" then
+	if kind == "piece" then
 		local target = model
 		ownerButton(1, "Remove", C.button, function()
 			Remotes.BaseAction:FireServer("remove", target)
@@ -341,7 +330,35 @@ local function updateOwner()
 	elseif ownerModel and (now > ownerUntil or not ownerModel.Parent or BuildMode.current()) then
 		setOwner(nil)
 	end
-	ownerBar.Visible = ownerModel ~= nil
+	ownerBar.Visible = ownerModel ~= nil and ownerKind ~= ""
+end
+
+-- Retrieve or Reset your base, after a warning (the buttons on the base's
+-- information page, InventoryScreen.lua).
+function Interact.baseAction(action: string)
+	if action == "retrieve" then
+		confirm("Retrieve your base?", "Your base and everything built on it are packed up. The base goes back in your bag; walls, chests (with what's in them) and the rest are saved and come back when you place it again, anywhere. You can't do this in a fight or right after your base was hit.", "Retrieve", function()
+			Remotes.BaseAction:FireServer("retrieve")
+		end)
+	elseif action == "reset" then
+		confirm("Reset your base?", "Everything built on your base is destroyed for good and NOT refunded. Chest contents come back to your bag. The base plate stays. This can't be undone.", "Yes, reset", function()
+			Remotes.BaseAction:FireServer("reset")
+		end)
+	end
+end
+
+-- Is this base item the one I have placed right now?
+function Interact.myBaseOut(itemId: string): boolean
+	local folder = workspace:FindFirstChild("Structures")
+	for _, m in if folder then folder:GetChildren() else {} do
+		if m:GetAttribute("OwnerId") == player.UserId and m:GetAttribute("ItemId") == itemId then
+			local st = m:GetAttribute("StructureType")
+			if st and Structures.isBase(st) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 function Interact.init(root: ScreenGui)

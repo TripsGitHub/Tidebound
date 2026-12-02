@@ -20,9 +20,9 @@ Files: `src/server/Building.lua` (place, check, build, base break/retrieve/reset
 - Height: [ ] picks 0 to 5 steps of 4 studs (`Structures.BASE_LIFT_STEP/MAX`). At 0 it sits on the highest ground under it on an earth (wood) or slate (stone) footing ("Plinth"), not stilts. Raised, or over the sea, it stands on stilts (posts to the ground or sea floor, braces) with steps down on the side facing whoever placed it.
 - Bases can go on the sea: just above it (Config.SeaLevel + 1.5) plus the lift. Only bases go on water; everything else goes on the base.
 - Broken base: everything on it goes down with it, and every piece still standing is kept in your save (chest contents too, nothing spills) and comes back on your next base (`watchBase`).
-- Owner buttons under the info bar when you point at your own build (Interact.lua, Remotes.BaseAction):
-  - Base: Retrieve (with a warning): packs the base into your bag and saves everything on it; place it again anywhere to get it all back. Reset (with a warning): destroys everything built on the base, not refunded; chest contents go to your bag; the plate stays.
-  - Any other piece: Remove: back into your bag (a surface refunds what it cost), chest contents too.
+- Base options are on the base's information page (open the base in the bag's craft list; Interact.baseAction, Remotes.BaseAction), shown while that base is placed:
+  - Retrieve (with a warning): packs the base into your bag and saves everything on it; place it again anywhere to get it all back. Reset (with a warning): destroys everything built on the base, not refunded; chest contents go to your bag; the plate stays. You must be within half the base's width plus 40 studs of it.
+  - Pointing at any other piece of yours shows Remove under the info bar at the top: back into your bag (a surface refunds what it cost), chest contents too.
   - None work in a fight or within 90 s of any of your builds being hit (`RAID_LOCK`, the `HitAt` attribute set by Harvest.hitStructure).
 - When you leave, your pieces are removed (they're in your save).
 
