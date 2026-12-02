@@ -18,7 +18,7 @@ Files: `src/server/Harvest.lua` (every hit), `src/shared/Reach.lua` (reach share
 - Hitting or being hit by a player tags both for 15s (Config.CombatTagSeconds); the InCombat attribute shows crossed swords and the red warning over the hotbar: "In combat! Die or log out and you lose every weapon and tool you brought out, plus your armour!"
 - In combat you can switch freely. Every weapon or tool (kind "tool", not the Rock) you bring out is recorded in `combatOut`. The record clears when the tag ends.
 - Worn armour can't leave your bag at all mid-fight; the last one of anything held or brought out can't be dropped, stored or spent.
-- Healing from food is the same in combat as out: 3 health a second (Config.CombatHealChunk = Config.HealChunk 1.5 per 0.5s tick).
+- Healing from food is the same in combat as out: 2.4 health a second (Config.CombatHealChunk = Config.HealChunk 1.2 per 0.5s tick).
 - Leaving the game while tagged counts as dying (Death.combatLog).
 
 ## Death drops (Death.lua)
@@ -29,6 +29,6 @@ Files: `src/server/Harvest.lua` (every hit), `src/shared/Reach.lua` (reach share
 
 ## Souls
 - Soul: food, heals 16; for 60s food heals twice as much, twice as fast (SoulBoostUntil).
-- Eating Souls has a 90s cooldown (Config.SoulCooldown, attributes SoulReadyAt and SoulCooldown); the hotbar slot shows a dark cover draining away and the seconds left.
+- Eating Souls has a 30s cooldown (Config.SoulCooldown, attributes SoulReadyAt and SoulCooldown); the hotbar slot shows a dark cover draining away and the seconds left.
 
 Related: [[Survival]], [[Inventory and hotbar]], [[Items and tiers]]

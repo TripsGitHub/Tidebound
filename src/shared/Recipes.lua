@@ -179,10 +179,21 @@ for _, r in Recipes do
 	end
 end
 
--- Slightly cheaper crafting across the board (early recipes are no longer cut by a
--- third: the start was too quick).
+-- Cheaper crafting across the board (x0.75), and cheaper still (x0.6) for the
+-- everyday, low-value things: camp gear, lights, ladders, floors, roofs, chests,
+-- arrows, carts, rafts, wood gear and the first bag.
+local LOW_VALUE = {
+	campfire = true, torch = true, ladder = true, bed = true, plant_box = true, spike_trap = true,
+	lamp = true, storage_chest = true, arrow = true, wood_club = true, wood_bow = true,
+	wood_shield = true, leather_bag = true, wood_cart = true, stone_cart = true, log_raft = true,
+	wood_boots = true, wood_helmet = true, wood_legs = true, wood_body = true,
+}
+local function lowValue(id: string): boolean
+	return LOW_VALUE[id] == true or string.match(id, "_floor$") ~= nil or string.match(id, "_roof$") ~= nil
+		or string.match(id, "_chest$") ~= nil or string.match(id, "_surface$") ~= nil
+end
 for _, r in Recipes do
-	local k = 0.85
+	local k = if lowValue(r.id) then 0.6 else 0.75
 	for id, n in r.cost do
 		r.cost[id] = math.max(1, math.ceil(n * k))
 	end

@@ -33,19 +33,19 @@ local Items = {
 	explorer_pack = { name = "Explorer Pack", kind = "armour", slot = "bag", order = 45.2, bagSize = 160 },
 
 	-- Food -------------------------------------------------------------
-	berries = { name = "Berries", kind = "food", order = 20, hunger = 8, heal = 4 },
+	berries = { name = "Berries", kind = "food", order = 20, hunger = 8, heal = 3 },
 	coconut = { name = "Coconut", kind = "food", order = 21, hunger = 14, heal = 5 },
 	sunfruit = { name = "Sunfruit", kind = "food", order = 21.5, hunger = 18, heal = 8 },
-	banana = { name = "Banana", kind = "food", order = 21.6, hunger = 14, heal = 7 },
-	mango = { name = "Mango", kind = "food", order = 21.7, hunger = 16, heal = 8 },
+	banana = { name = "Banana", kind = "food", order = 21.6, hunger = 14, heal = 6 },
+	mango = { name = "Mango", kind = "food", order = 21.7, hunger = 16, heal = 7 },
 	mushroom = { name = "Mushroom", kind = "food", order = 21.8, hunger = 6, heal = 2 },
 	roast_mushroom = { name = "Roast Mushroom", kind = "food", order = 21.9, hunger = 14, heal = 8 },
 	raw_fish = { name = "Raw Fish", kind = "food", order = 22.1, hunger = 4, hurt = 3 },
-	cooked_fish = { name = "Cooked Fish", kind = "food", order = 22.2, hunger = 24, heal = 12 },
-	fruit_salad = { name = "Fruit Salad", kind = "food", order = 23.5, hunger = 45, heal = 25 },
+	cooked_fish = { name = "Cooked Fish", kind = "food", order = 22.2, hunger = 24, heal = 10 },
+	fruit_salad = { name = "Fruit Salad", kind = "food", order = 23.5, hunger = 45, heal = 22 },
 	banana_bread = { name = "Banana Bread", kind = "food", order = 23.6, hunger = 55, heal = 18 },
 	raw_meat = { name = "Raw Meat", kind = "food", order = 22, hunger = 5, hurt = 5 },
-	cooked_meat = { name = "Cooked Meat", kind = "food", order = 23, hunger = 35, heal = 15 },
+	cooked_meat = { name = "Cooked Meat", kind = "food", order = 23, hunger = 30, heal = 9 },
 
 	-- Buildables -------------------------------------------------------
 	campfire = { name = "Campfire", kind = "placeable", order = 30, structure = "Campfire" },
@@ -347,10 +347,10 @@ end
 Items.carrot = { name = "Carrot", kind = "food", order = 24.1, hunger = 12, heal = 4 }
 Items.potato = { name = "Potato", kind = "food", order = 24.2, hunger = 10, heal = 2 }
 Items.baked_potato = { name = "Baked Potato", kind = "food", order = 24.25, hunger = 30, heal = 10, description = "Roast a potato on a campfire." }
-Items.watermelon = { name = "Watermelon", kind = "food", order = 24.3, hunger = 26, heal = 10 }
-Items.green_slime = { name = "Green Slime", kind = "food", order = 24.4, hunger = 10, heal = 14, description = "Chewy and oddly healing." }
+Items.watermelon = { name = "Watermelon", kind = "food", order = 24.3, hunger = 26, heal = 9 }
+Items.green_slime = { name = "Green Slime", kind = "food", order = 24.4, hunger = 10, heal = 9, description = "Chewy and oddly healing." }
 Items.blue_slime = { name = "Blue Slime", kind = "food", order = 24.41, hunger = 30, heal = 4, description = "Fills you right up." }
-Items.pink_slime = { name = "Pink Slime", kind = "food", order = 24.42, hunger = 16, heal = 30, description = "A rare, sweet slime that heals a lot." }
+Items.pink_slime = { name = "Pink Slime", kind = "food", order = 24.42, hunger = 16, heal = 24, description = "A rare, sweet slime that heals a lot." }
 Items.gold_slime = { name = "Golden Slime", kind = "food", order = 24.43, hunger = 45, heal = 45, description = "The rarest slime. Fills and heals you completely." }
 Items.carrot_seeds = { name = "Carrot Seeds", kind = "seed", crop = "carrot", order = 25.1, description = "Plant in a Plant Box." }
 Items.potato_seeds = { name = "Potato Seeds", kind = "seed", crop = "potato", order = 25.2, description = "Plant in a Plant Box." }

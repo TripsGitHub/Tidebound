@@ -23,7 +23,7 @@ Miles. Time zone America/Chicago. Tests on his phone and in Studio on his PC. Th
 
 ## Design intent he has stated
 - Gates: no door model, open and close instantly with E, stay open until E again, so tribes slip in and out fast.
-- PvP: weapons must beat end-game armour; food heals 3 health a second, the same in and out of combat; fast hits; long reach; crossbows close to swords.
+- PvP: weapons must beat end-game armour; food heals 2.4 health a second, the same in and out of combat (slowed from 3 on 2026-12-01 at his ask), meat no stronger than other food; fast hits; long reach; crossbows close to swords.
 - In combat you may bring out any weapon or tool but lose all of it if you die; armour can't be dropped or taken off mid-fight.
 - Survival-game sound and feel.
 

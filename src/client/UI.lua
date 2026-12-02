@@ -507,7 +507,7 @@ local function rebuildHotbar()
 				task.spawn(function()
 					while cover.Parent do
 						local ready = player:GetAttribute("SoulReadyAt") or 0
-						local total = player:GetAttribute("SoulCooldown") or 90
+						local total = player:GetAttribute("SoulCooldown") or Config.SoulCooldown
 						local left = ready - workspace:GetServerTimeNow()
 						if left > 0 then
 							cover.Visible = true

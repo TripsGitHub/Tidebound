@@ -45,12 +45,11 @@ function Config.pvpDamage(damage: number): number
 	return math.min(damage, 10 + damage * 0.6)
 end
 Config.PvpArmourScale = 0.6
--- Healing from food while in combat: a slow trickle, so eating can't out-heal a fight.
-Config.SoulCooldown = 90 -- seconds between eating Souls
--- Food heals over time from a pool, one chunk every 0.5s (Survival.lua): 1.5 a tick is
--- 3 health a second (an empty 100 bar takes about half a minute). Same rate in and out
+Config.SoulCooldown = 30 -- seconds between eating Souls
+-- Food heals over time from a pool, one chunk every 0.5s (Survival.lua): 1.2 a tick is
+-- 2.4 health a second (an empty 100 bar takes about 40 seconds). Same rate in and out
 -- of combat.
-Config.HealChunk = 1.5
+Config.HealChunk = 1.2
 Config.CombatHealChunk = Config.HealChunk
 -- Combat (Island Tribes rules): hitting or being hit by a player tags you "in combat"
 -- for CombatTagSeconds. Leaving the game while tagged drops your held tool and armour

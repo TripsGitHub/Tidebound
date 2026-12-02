@@ -208,6 +208,12 @@ end
 -- Would taking `amount` of itemId take away gear the player has on, mid-combat?
 function Inventory.gearLocked(player: Player, itemId: string, amount: number): boolean
 	local d = data[player]
+	-- The starter Rock never leaves you: it can't be dropped, stored, sold or traded
+	-- away (losing it left new players with nothing to gather with).
+	if d and itemId == "rock" and (d.items.rock or 0) - amount < 1 then
+		Remotes.Notify:FireClient(player, "Your Rock always stays with you", "warn")
+		return true
+	end
 	if not d or not Inventory.inCombat(player) then
 		return false
 	end

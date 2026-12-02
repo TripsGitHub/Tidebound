@@ -10,6 +10,7 @@ Files: `src/server/Inventory.lua` (bag, held item, worn armour; server-side so i
 - 5 slots at the start, more with level (see [[Progression]]). Drag an item from the bag onto a slot, or star it, to pin it; drag slot to slot to swap. Slots stay empty until you fill them.
 - Rebuilding the hotbar keeps the old slots in a HotbarGhost overlay for 3 frames so switching items never flickers.
 - The held item spins in its slot; each tier has its own selection effect.
+- The Rock always has a slot: it can't be dragged off the bar, and if its slot is beyond the current bar size or every slot is full it shows in the first empty slot, or else the last.
 - Soul slot shows the Soul cooldown (see [[Combat and PvP]]).
 
 ## Drops

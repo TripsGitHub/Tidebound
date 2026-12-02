@@ -120,6 +120,9 @@ end
 
 -- Dragged off the bar: it leaves its slot and won't drop back in by itself.
 function Favourites.remove(id: string)
+	if id == "rock" then
+		return -- the Rock always keeps a slot (see layout)
+	end
 	local p = slotIn(pinned, id)
 	if p then
 		pinned[p] = nil
@@ -159,6 +162,28 @@ function Favourites.layout(size: number, have: (string) -> boolean, candidates: 
 		local id = pinned[i] or auto[i]
 		if id and have(id) then
 			out[i] = id
+		end
+	end
+	-- The Rock is always on the bar, so nobody is left with nothing to gather with:
+	-- if its slot is off the end of a small bar (or every slot is taken), it shows in
+	-- the first empty slot, or else the last one.
+	if have("rock") then
+		local shown = false
+		for i = 1, size do
+			if out[i] == "rock" then
+				shown = true
+				break
+			end
+		end
+		if not shown then
+			local at = size
+			for i = 1, size do
+				if not out[i] then
+					at = i
+					break
+				end
+			end
+			out[at] = "rock"
 		end
 	end
 	return out
