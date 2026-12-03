@@ -1,5 +1,13 @@
 -- Original role-specific wearables on ordinary Roblox R15 avatars. No custom
 -- body meshes or catalog dependencies: hats, work gear and bags follow the rig.
+--
+-- The gear is the sculpted set 9 meshes (assets/models/blender/set9.py, imported as
+-- gear9.obj into ReplicatedStorage.Models): each piece is modelled on the reference
+-- blocky R15 rig, centred on the part it's worn on, and fitted to the NPC's own part
+-- size like armour. Until those meshes are in the place, the old block pieces below
+-- (legacyApply) stand in.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Meshes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Meshes"))
 local Outfits = {}
 local rgb = Color3.fromRGB
 local leather, brass, linen = rgb(104, 70, 44), rgb(201, 163, 75), rgb(225, 208, 163)
@@ -24,10 +32,72 @@ local PROFILES = {
 	["Curio Dealer"] = { color = rgb(109, 65, 142), hat = "tall", bag = "satchel", gem = true },
 }
 Outfits.profiles = PROFILES
+-- R15 reference part sizes the meshes were modelled for.
+local REF = { Head = Vector3.new(1.2, 1.2, 1.2), UpperTorso = Vector3.new(2, 1.6, 1), LowerTorso = Vector3.new(2, 0.4, 1) }
+local PIECE_PART = {
+	gear_cap = "Head", gear_strawhat = "Head", gear_widehat = "Head", gear_hood = "Head", gear_goggles = "Head", gear_helmet = "Head",
+}
+-- Each role's pieces. A piece's table recolours its parts by role name (Main, Gem,
+-- Lens, Pocket); anything not named keeps the colour it was modelled with.
+local tan, navy, plum = rgb(196, 160, 104), rgb(48, 62, 112), rgb(112, 50, 140)
+local GEAR: { [string]: { { any } } } = {
+	["Quest Master"] = { { "gear_cap", { Main = tan } }, { "gear_scarf", { Main = rgb(168, 42, 36) } }, { "gear_satchel" }, { "gear_scroll" }, { "gear_belt" } },
+	["Supply Trader"] = { { "gear_cap", { Main = rgb(96, 128, 76) } }, { "gear_pack" }, { "gear_belt" } },
+	["Dock Trader"] = { { "gear_cap", { Main = rgb(56, 92, 134) } }, { "gear_scarf", { Main = rgb(222, 214, 196) } }, { "gear_satchel" }, { "gear_rope" } },
+	["Hill Trader"] = { { "gear_helmet", { Main = rgb(150, 84, 52) } }, { "gear_pack" }, { "gear_hammer" } },
+	["Pleb Trader"] = { { "gear_strawhat" }, { "gear_pack" }, { "gear_belt" } },
+	["Fisher"] = { { "gear_strawhat" }, { "gear_satchel" }, { "gear_rope" } },
+	["Farmer"] = { { "gear_strawhat" }, { "gear_apron_bib", { Main = rgb(214, 186, 130), Pocket = rgb(96, 146, 70) } }, { "gear_basket" } },
+	["Hunter"] = { { "gear_hood", { Main = rgb(78, 96, 62) } }, { "gear_quiver" }, { "gear_belt" } },
+	["Ore Trader"] = { { "gear_helmet", { Main = rgb(112, 122, 132) } }, { "gear_pack" }, { "gear_hammer" } },
+	["Star Merchant"] = { { "gear_widehat", { Main = navy } }, { "gear_cape", { Main = navy, Gem = rgb(246, 214, 96) } }, { "gear_satchel" } },
+	["Rich Trader"] = { { "gear_widehat", { Main = rgb(112, 40, 70) } }, { "gear_cape", { Main = rgb(112, 40, 70), Gem = rgb(230, 70, 90) } }, { "gear_satchel" } },
+	["Pearl Diver"] = { { "gear_goggles", { Lens = rgb(70, 190, 190) } }, { "gear_tank" , { Main = rgb(214, 172, 86) } }, { "gear_rope" } },
+	["Drowned Hermit"] = { { "gear_hood", { Main = rgb(58, 92, 82) } }, { "gear_mantle", { Main = rgb(58, 92, 82), Gem = rgb(90, 210, 200) } }, { "gear_rope" } },
+	["Vault Keeper"] = { { "gear_helmet", { Main = rgb(84, 84, 108) } }, { "gear_mantle", { Main = rgb(66, 66, 92), Gem = rgb(90, 210, 200) } } },
+	["Reaper"] = { { "gear_hood", { Main = rgb(52, 48, 54) } }, { "gear_mantle", { Main = rgb(52, 48, 54), Gem = rgb(160, 90, 220) } } },
+	["Blacksmith"] = { { "gear_goggles", { Lens = rgb(60, 40, 30) } }, { "gear_apron_leather" }, { "gear_hammer" } },
+	["Fish"] = { { "gear_goggles", { Lens = rgb(70, 190, 190) } }, { "gear_tank", { Main = rgb(70, 150, 160) } } },
+	["Curio Dealer"] = { { "gear_widehat", { Main = plum } }, { "gear_cape", { Main = plum, Gem = rgb(80, 210, 200) } }, { "gear_satchel" } },
+}
+Outfits.gear = GEAR
+
+-- The sculpted gear, if its meshes are in the place. Returns false to fall back.
+local function meshApply(model: Model, role: string): boolean
+	local list = GEAR[role]
+	if not list or not Meshes.has(list[1][1]) then return false end
+	local outfit = Instance.new("Model")
+	outfit.Name = "RoleOutfit"
+	for _, entry in list do
+		local name, colours = entry[1], entry[2]
+		local partName = PIECE_PART[name] or "UpperTorso"
+		local body = model:FindFirstChild(partName)
+		local bounds = Meshes.size(name)
+		if not body or not body:IsA("BasePart") or not bounds then continue end
+		local piece = Meshes.build(name, { centre = true, fit = bounds * (body.Size / REF[partName]), collide = false })
+		if not piece then continue end
+		piece:PivotTo(body.CFrame)
+		for _, p in piece:GetDescendants() do
+			if p:IsA("BasePart") then
+				local tint = colours and colours[p.Name]
+				if tint then p.Color = tint end
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, false, true
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1, weld.Parent = body, p, p
+			end
+		end
+		piece.Parent = outfit
+	end
+	outfit.Parent = model
+	return true
+end
+
 function Outfits.apply(model: Model, role: string)
+	if model:FindFirstChild("RoleOutfit") then return end
+	if meshApply(model, role) then return end
 	local profile = PROFILES[role]
 	local torso, head = model:FindFirstChild("UpperTorso"), model:FindFirstChild("Head")
-	if not profile or not torso or not head or model:FindFirstChild("RoleOutfit") then return end
+	if not profile or not torso or not head then return end
 	-- A plain Model, not an Accessory: a Humanoid takes over any Accessory parented
 	-- to it and tries to hang it off an attachment, and these pieces have none (they
 	-- are welded straight to the body), so as Accessories the gear never showed.
