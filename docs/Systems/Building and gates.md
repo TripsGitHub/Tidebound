@@ -39,7 +39,7 @@ Files: `src/server/Building.lua` (place, check, build, base break/retrieve/reset
 
 ## Using things (Interact.lua)
 - One interaction menu: the prompt board over a gate, chest, cart, plant box or trader (Prompts.lua). The separate hover menu and the Remove bar were taken out (2026-12-02, Miles: two menus).
-- Clicking wins over proximity: click or tap something you can use (within 18 studs, Config.InteractRange) and it does its main action instead of swinging, whichever prompt is nearest and even past its prompt's reach. If the prompt isn't up, the client sends Remotes.Use and the server runs the same handler (`src/server/Use.lua`: every gate, chest, plant box, cart, raft, bed, trader, board and boss-gate prompt is bound with `Use.bind`). Someone else's gate or chest you can't use still takes the hit. E still works for the nearest prompt.
+- Clicking wins over proximity: click or tap something you can use (within 18 studs, Config.InteractRange) and it does its main action instead of swinging, whichever prompt is nearest and even past its prompt's reach. If the prompt isn't up, the client sends Remotes.Use and the server runs the same handler (`src/server/Use.lua`: every gate, chest, plant box, cart, raft, bed, trader, board and boss-gate prompt is bound with `Use.bind`). Someone else's gate or chest you can't use still takes the hit. E goes to the thing under the pointer too, and only falls back to the nearest prompt when nothing usable is under it. With several prompts on one model, the one nearest the clicked point is used, and that exact prompt is sent to the server.
 
 ## Gates (Building.gateBuilder, setupGate)
 - No door model: a frame (two jambs and a header) plus `GateFill`, a wall piece of the gate's own tier filling the doorway.
