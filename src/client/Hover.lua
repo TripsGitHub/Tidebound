@@ -24,10 +24,14 @@ export type Info = {
 
 local current: Info = { inRange = false }
 local lastHit: Instance? = nil
+local lastHitPos: Vector3? = nil
 
--- The part under the pointer this frame (for the interaction menu, Interact.lua).
+-- The part under the pointer this frame, and where on it (click-to-use, Interact.lua).
 function Hover.hitInstance(): Instance?
 	return lastHit
+end
+function Hover.hitPosition(): Vector3?
+	return lastHitPos
 end
 local highlight = Instance.new("Highlight")
 highlight.FillTransparency = 1
@@ -196,6 +200,7 @@ local function update()
 	end
 	local hit = Pointer.cast(exclude, 120)
 	lastHit = hit and hit.Instance
+	lastHitPos = hit and hit.Position
 	local model, kind = classify(hit and hit.Instance)
 	if model and kind then
 		local info: Info = { target = model, kind = kind, inRange = false }

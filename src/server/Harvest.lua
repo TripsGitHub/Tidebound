@@ -217,6 +217,7 @@ local function hitStructure(player: Player, model: Model, item)
 	local hp = (model:GetAttribute("HP") or 0) - (item.damage or Config.UnarmedDamage)
 	model:SetAttribute("HP", hp)
 	model:SetAttribute("HitAt", os.clock()) -- no Retrieve or Reset for a while (Building.lua)
+	Combat.buildingHit(player, owner) -- attacker and owner both in combat
 	Remotes.HitFeedback:FireAllClients(model)
 	if hp <= 0 then
 		model:Destroy()

@@ -10,6 +10,10 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
+## 2026-12-03
+- Click and E now use the gate or thing under the pointer, not the nearest: with several prompts the one nearest the clicked point wins, the exact prompt goes to the server (Use.lua), and E is bound above the prompts so it only falls back to the nearest when nothing usable is under the pointer (Interact.lua, Hover.hitPosition).
+- Hitting someone else's building puts both you and the owner (if online) in combat for CombatTagSeconds (Combat.buildingHit, called from Harvest hitStructure).
+
 ## 2026-12-02
 - Fix: "Parent property of Border_Bark is locked" spam when placing a wood base or wall; mesh parts were destroyed along with their temporary model before being moved onto the build (Building meshRow, dressWithMesh).
 - Retrieve needs 5 seconds of standing still with an on-screen countdown; moving, getting hurt or combat cancels it. Still refused in combat and within 90 s of a hit.
