@@ -2009,10 +2009,13 @@ function WorldBuilder.previewNpcs(player: Player, clear: boolean?)
 	if not root then return end
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = folderName, workspace
-	local roles = { "Quest Master", "Farmer", "Blacksmith", "Pearl Diver", "Curio Dealer", "Reaper" }
+	-- Every named role, six to a row.
+	local roles = { "Quest Master", "Farmer", "Blacksmith", "Pearl Diver", "Curio Dealer", "Reaper",
+		"Supply Trader", "Dock Trader", "Hill Trader", "Pleb Trader", "Fisher", "Hunter",
+		"Ore Trader", "Star Merchant", "Rich Trader", "Drowned Hermit", "Vault Keeper", "Fish" }
 	for i, role in roles do
 		local profile = require(script.Parent.NpcOutfits).profiles[role]
-		local at = root.CFrame * CFrame.new(((i - 1) % 3 - 1) * 6, -3, -9 - math.floor((i - 1) / 3) * 7)
+		local at = root.CFrame * CFrame.new(((i - 1) % 6 - 2.5) * 6, -3, -10 - math.floor((i - 1) / 6) * 8)
 		local npc = npcAvatar(CFrame.lookAt(at.Position, Vector3.new(root.Position.X, at.Position.Y, root.Position.Z)), role, 1, { shirt = profile.color, pants = Color3.fromRGB(65, 57, 48), skin = Color3.fromRGB(214, 170, 130) })
 		if npc then
 			npc.Parent = folder
