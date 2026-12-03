@@ -354,7 +354,7 @@ local function runPose(phase: number): Pose
 		LeftElbow = V(82 + 14 * math.max(0, -s), 0, 0),
 		RightWrist = V(-10, 0, 0),
 		LeftWrist = V(-10, 0, 0),
-		RootPos = V(0, 0.32 * hop - 0.22, 0),
+		RootPos = V(0, 0.2 * hop - 0.08, 0), -- was -0.22..+0.10: sat the body visibly low
 	}
 end
 
@@ -470,9 +470,8 @@ local function jointFrame(motor: any): CFrame
 	return if a then a.CFrame else CFrame.identity
 end
 
--- The Transform we last wrote to each joint, and which joints we wrote this frame.
+-- The Transform we last wrote to each joint.
 local written: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
-local touched: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function sameFrame(a: CFrame, b: CFrame): boolean
 	return (a.Position - b.Position).Magnitude < 1e-4 and a.LookVector:Dot(b.LookVector) > 0.99999 and a.UpVector:Dot(b.UpVector) > 0.99999
@@ -497,33 +496,30 @@ local function apply(character: Model, pose: Pose, weight: number?)
 			cf = CFrame.new(base:VectorToObjectSpace(rootPos)) * cf
 		end
 		if weight and weight < 1 then
-			-- Blend from whatever Roblox's animation wrote this frame. If it wrote nothing
-			-- (Roblox's idle doesn't move every joint, the Root among them), the joint still
-			-- holds what we wrote last frame; blending from that kept the body bent and
-			-- lowered after a run, a pick-up or a swing ended, so blend from rest instead.
-			local from = motor.Transform
-			local mine = written[motor]
-			if mine and sameFrame(from, mine) then
-				from = CFrame.identity
-			end
-			cf = from:Lerp(cf, weight)
+			-- Blend over what is on the joint right now: Roblox's animation for this
+			-- frame, rest (settle cleared our old value), or a layer we already put on
+			-- this frame (the run under a fade).
+			cf = motor.Transform:Lerp(cf, weight)
 		end
 		motor.Transform = cf
 		written[motor] = cf
-		touched[motor] = true
 	end
 end
 
--- Puts back joints we drove last frame and nobody (us or Roblox) drove this frame,
--- so a lowered or leaning pose can never stay stuck on the body.
-local function release(character: Model)
+-- Runs before any layer each frame. A joint Roblox's Animator didn't write this frame
+-- (its idle and jump leave the Root alone) still holds what we wrote last frame.
+-- Blending on top of that compounded frame after frame and left the body lowered and
+-- leaning: after a jump, a run, or a swing with a tool in hand. The old fix only
+-- caught it in some paths (a second layer in the same frame, a fade, or a joint whose
+-- last write was a blend slipped past it), so now every stale joint goes back to rest
+-- first and each frame starts from Roblox's pose and nothing else.
+local function settle(character: Model)
 	for _, motor in motorsOf(character) do
 		local mine = written[motor]
-		if mine and sameFrame(motor.Transform, mine) and not touched[motor] then
+		if mine and sameFrame(motor.Transform, mine) then
 			motor.Transform = CFrame.identity
-			written[motor] = nil
 		end
-		touched[motor] = nil
+		written[motor] = nil
 	end
 end
 
@@ -642,6 +638,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	s.health = hp
 
 	watchEquipment(character, s, now)
+	settle(character)
 
 	-- Running on the ground is our own (runPose); idle, jumping, swimming and climbing
 	-- stay Roblox's default animations. The run fades in and out over Roblox's pose.
@@ -656,8 +653,11 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	end
 
 	-- Falling for a while spreads your arms (pose only: the fall speed is untouched).
-	local falling = s.airborne and now - s.airSince > 0.55 and vel.Y < -10 and state == Enum.HumanoidStateType.Freefall
-	s.glide = (s.glide or 0) + ((if falling then 1 else 0) - (s.glide or 0)) * math.min(1, dt * 6)
+	-- Only a real drop (not a jump that lands a little lower), and it lets go fast on
+	-- landing: it tips the whole body forward from the hips, which read as the player
+	-- dropping into the ground for half a second after a jump.
+	local falling = s.airborne and now - s.airSince > 0.9 and vel.Y < -35 and state == Enum.HumanoidStateType.Freefall
+	s.glide = (s.glide or 0) + ((if falling then 1 else 0) - (s.glide or 0)) * math.min(1, dt * (if falling then 6 else 20))
 	if s.glide > 0.01 then
 		apply(character, glidePose(now), s.glide)
 	end
@@ -739,7 +739,6 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 		end
 	end
 	s.last = pose
-	release(character)
 end
 
 -- Public -------------------------------------------------------------------------------------

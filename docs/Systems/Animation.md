@@ -8,7 +8,7 @@ Files: `src/client/Anim.lua` (all player animation, code-driven, no uploaded ass
 - Holding a tool (`HOLD`), Island Tribes style: the right arm hangs relaxed, a little forward and out (shoulder 12, elbow 18), and the tool points ahead from the fist, angled out to the right. The arm breathes with the idle and swings a little with your stride.
 - Grips: `Appearance.setTool` turns each tool in the fist by its kind (`GRIPS`: slash, chop, shoot; `GRIP_FOR` for single items). See "Grips" below.
 - One-off actions (`Anim.play(character, name)`): `swing` (overhead chop), `slash` and `slashBack` (the two-hit weapon combo), `shoot` (bow), `eat`, `place`, `pickup`, `draw`, `stow`, and `dress_head`, `dress_body`, `dress_legs`, `dress_feet`, `dress_bag` when armour or a bag goes on.
-- Reactions on top of everything: `land` (scaled by fall speed) and `hurt`.
+- Reactions `land` and `hurt` are defined but not played (see the sinking fix note).
 - Arm joints in an action are absolute; torso, legs and RootPos add on top of the walk, so you can chop while walking.
 
 ## Smoothness (2026-12-02)
@@ -17,6 +17,9 @@ Miles: animations weren't smooth and looked "too AI". Fixed in `Anim.lua`:
 - A new action blends in over 0.08s (`BLEND_IN`) from wherever the arm is, so swinging again mid-swing, or right after drawing, never snaps the arm.
 - Joints an action or the hold lets go of ease back into Roblox's animation over 0.18s (`FADE_OUT`) instead of snapping.
 - Body sinking fix (2026-12-02, Miles: "the player shifts downward for some animations"): Roblox's idle doesn't drive every joint (the Root among them), so a joint we stopped driving kept our last Transform, and blending from it compounded. After a run, pick-up or swing the body could stay lowered and leaning. `apply` now remembers what it wrote (`written`): when Roblox wrote nothing over it, blends start from rest, and `release` puts any joint nobody drove this frame back to rest. The swings no longer dip the body (their RootPos keys were removed); only crouching actions (pick-up, landing, leggings, boots) lower it.
+
+- Sinking fix, round 2 (2026-12-03, Miles: "when you jump or hold an item it shifts the player down"): the 2026-12-02 fix only reset stale joints in some paths. A second layer in the same frame (run then glide, or run then a fade) treated our own write as "Roblox wrote nothing" and threw it away, and stale values could still be blended on. Now `settle` runs at the start of every frame, before any layer: any joint still holding our last write goes back to rest, so each frame starts from Roblox's pose only, and every layer blends over what is on the joint at that moment. `release` is gone (settle covers it). Also: the fall glide (Root tipped 38 degrees forward) now needs 0.9s in the air and a fall faster than 35 studs/s, and lets go within a few frames of landing (it used to start near the end of ordinary jumps onto lower ground and linger half a second after landing, which looked like a drop); the run's RootPos is -0.08 to +0.12 (was -0.22 to +0.10).
+- Note: the `land` and `hurt` reactions are set in `step` but never sampled, so they don't play. Left as is.
 
 ## Swings (2026-12-02, matched to Miles's Island Tribes clips)
 - `swing` (harvesters, Rock): overhead chop. Up behind the head by 0.12s, holds a beat, strikes straight down in front at 0.2s, follows through, back to the hold at 0.5s.

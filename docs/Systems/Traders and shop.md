@@ -49,3 +49,6 @@ Held back for now (see above): only the Curio Dealer trades, and only crates. Co
 - Robux world events: see [[World events]].
 
 Related: [[Items and tiers]], [[Animals and bosses]]
+
+## Make button (2026-12-03)
+A trader's recipe rows (`UI.lua` `recipeRow`) call `callbacks.onCraft`, which `Main.client.lua` now passes to `UI.init` (fires `Remotes.Craft`; the server checks `Traders.canCraft`). It was missing, so the button threw "Client.UI:1283: attempt to call a nil value" on every press.

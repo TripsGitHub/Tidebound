@@ -11,6 +11,8 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-03
+- Trader Make button fixed: Main.client never passed `onCraft` to `UI.init`, so every press threw "Client.UI:1283: attempt to call a nil value" and nothing was made. See [[Traders and shop]].
+- Body no longer drops after a jump or while swinging with a tool in hand: every joint we stopped driving is put back to rest at the start of each frame (`settle`), before any layer blends, so blends can't compound; the fall glide only starts on real drops and lets go on landing; the run crouches less. See [[Animation]]. Not yet checked in Studio.
 - Click and E now use the gate or thing under the pointer, not the nearest: with several prompts the one nearest the clicked point wins, the exact prompt goes to the server (Use.lua), and E is bound above the prompts so it only falls back to the nearest when nothing usable is under the pointer (Interact.lua, Hover.hitPosition).
 - Hitting someone else's building puts both you and the owner (if online) in combat for CombatTagSeconds (Combat.buildingHit, called from Harvest hitStructure).
 

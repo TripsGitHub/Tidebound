@@ -73,6 +73,11 @@ UI.init({
 	onBuy = function(id)
 		Remotes.Buy:FireServer(id)
 	end,
+	-- A trader's Make button (UI recipeRow). It was missing here, so every press threw
+	-- "attempt to call a nil value" at UI:1283 and nothing was made.
+	onCraft = function(id)
+		Remotes.Craft:FireServer(id)
+	end,
 	onChestMove = function(model, id, dir)
 		Remotes.ChestMove:FireServer(model, id, dir)
 	end,
