@@ -2,7 +2,8 @@
 -- prompt board over a gate, chest, cart, plant box or trader (Prompts.lua). On top of
 -- that, clicking (or tapping) a thing you can use does its main action (opens your
 -- gate, opens the chest) instead of swinging at it; somebody else's gate or chest
--- still takes the hit, so raiding works as before. E still works for the nearest.
+-- still takes the hit, so raiding works as before. E does the same for the thing
+-- under the pointer, and only falls back to the nearest prompt when there's none.
 -- Your base's Retrieve and Reset are on the base's information page in the bag
 -- (InventoryScreen.lua, Interact.baseAction), each behind a warning; Retrieve then
 -- needs 5 seconds of standing still, with a countdown here.
@@ -131,15 +132,27 @@ function Interact.click(): boolean
 	-- Clicking wins over proximity: the thing you point at is used, whichever prompt
 	-- happens to be nearest, and from a little further than its prompt reaches (the
 	-- server does it through Use.lua when its prompt isn't up).
+	-- A model can hold several (a base with two gates): use the one nearest the
+	-- point clicked, not the first or the nearest to the player.
+	local at = Hover.hitPosition()
+	local best: ProximityPrompt?, bestD = nil, math.huge
 	for _, prompt in list do
 		if prompt.Name ~= "LockPrompt" and prompt.Name ~= "PackPrompt" then
-			if not (Prompts.shown[prompt] and Prompts.fire(prompt)) then
-				Remotes.Use:FireServer(model, prompt.Name)
+			local parent = prompt.Parent
+			local pos = if parent and parent:IsA("BasePart") then parent.Position elseif parent and parent:IsA("Attachment") then parent.WorldPosition else nil
+			local d = if at and pos then (pos - at).Magnitude else 0
+			if d < bestD - 0.01 then
+				best, bestD = prompt, d
 			end
-			return true
 		end
 	end
-	return false
+	if not best then
+		return false
+	end
+	if not (Prompts.shown[best] and Prompts.fire(best)) then
+		Remotes.Use:FireServer(model, best)
+	end
+	return true
 end
 
 -- Base options (warning dialogs) -------------------------------------------------
@@ -197,6 +210,16 @@ end
 
 function Interact.init(root: ScreenGui)
 	gui = root
+	-- E (and the other prompt keys) also go to what the pointer is on, ahead of the
+	-- nearest prompt; with nothing usable under the pointer the key passes through to
+	-- the nearest prompt as usual. Bound above the prompts' own key handling.
+	local CAS = game:GetService("ContextActionService")
+	CAS:BindActionAtPriority("UseHovered", function(_, state)
+		if state == Enum.UserInputState.Begin and Interact.click() then
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.ContextActionPriority.High.Value + 100, Enum.KeyCode.E)
 	-- Packing up a base: a countdown in the middle of the screen while you stand
 	-- still (server Building.lua sets RetrieveUntil; moving or getting hurt cancels).
 	local box = UIKit.panel({ Parent = root, Name = "RetrieveCountdown", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(300, 64), Visible = false })
