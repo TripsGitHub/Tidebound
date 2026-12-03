@@ -354,7 +354,7 @@ local function runPose(phase: number): Pose
 		LeftElbow = V(82 + 14 * math.max(0, -s), 0, 0),
 		RightWrist = V(-10, 0, 0),
 		LeftWrist = V(-10, 0, 0),
-		RootPos = V(0, 0.2 * hop - 0.08, 0), -- was -0.22..+0.10: sat the body visibly low
+		RootPos = V(0, 0.14 * hop + 0.04, 0), -- feet meet the ground at each footfall (was 0.32 * hop - 0.22, which sank them up to 0.33 studs in)
 	}
 end
 
