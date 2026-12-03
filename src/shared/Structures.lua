@@ -156,7 +156,20 @@ function Structures.blockedBy(cf: CFrame, size: Vector3, opts: { wallLike: boole
 		overlap.FilterDescendantsInstances = { structures }
 		for _, p in workspace:GetPartBoundsInBox(cf, box, overlap) do
 			if not DRESSING[p.Name] and not (o.ignore and p:IsDescendantOf(o.ignore)) then
-				return modelOf(p, structures)
+				local m = modelOf(p, structures)
+				local st = m:GetAttribute("StructureType")
+				local core = m:IsA("Model") and m.PrimaryPart
+				if o.wallLike and st and Structures.isSurface(st) and core then
+					-- Floors added after walls can raise a replacement's feet into the
+					-- roof. Allow the surface thickness at either end, not mid-wall.
+					local bottom, top = cf.Position.Y - size.Y / 2, cf.Position.Y + size.Y / 2
+					local joint = core.Size.Y + 0.3
+					if core.Position.Y + core.Size.Y / 2 <= bottom + joint
+						or core.Position.Y - core.Size.Y / 2 >= top - joint then
+						continue
+					end
+				end
+				return m
 			end
 		end
 	end
