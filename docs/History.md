@@ -15,6 +15,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - Hitting someone else's building puts both you and the owner (if online) in combat for CombatTagSeconds (Combat.buildingHit, called from Harvest hitStructure).
 
 ## 2026-12-02
+- Fix: set 9 gear sat back to front in game (the OBJ import turns the set 180 degrees), now turned to face the NPC. Dialogue portrait paints skin and clothes from BodyColors (the copy has no Humanoid, so it showed grey) and frames by head size (was too close and cropped).
 - NPC role gear remodelled as set 9 (`gear9.obj`): 20 sculpted pieces per the concept sheet, fitted per body part; old block gear stays as the fallback until it is imported. See [[Models]].
 - NPC dialogue redesign: the NPC stands above a see-through box and fades into it, letter-by-letter voice blips per NPC (Sounds.Voices, own synthesized waves in assets/sounds), punctuation pauses, talking bob. Role gear fixed: it was an Accessory the Humanoid took over, now a welded Model. See [[Traders and shop]], [[Models]].
 - Added daily and active-playtime Shell rewards with saved claim flags; Quests (Q) and Rewards (Y) menu buttons; kept spawn Quest Master. All NPCs use portrait/typewriter dialogue and menu choices. Standard R15 NPC avatars now wear original role accessories; `/npcpreview` shows six actual outfits. See [[Rewards]], [[Traders and shop]], [[Models]].

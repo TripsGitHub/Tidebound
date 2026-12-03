@@ -35,6 +35,22 @@ local function portraitCopy(npc: Model): Model?
 	local ok, clone = pcall(function() return npc:Clone() end)
 	npc.Archivable = archivable
 	if not ok or not clone then return nil end
+	-- Skin and clothes colours come from BodyColors, which only a Humanoid applies;
+	-- the copy has none, so paint the body parts with them directly.
+	local colours = npc:FindFirstChildOfClass("BodyColors")
+	if colours then
+		for _, part in clone:GetChildren() do
+			if part:IsA("BasePart") then
+				local n = part.Name
+				if n == "Head" then part.Color = colours.HeadColor3
+				elseif string.find(n, "Torso") then part.Color = colours.TorsoColor3
+				elseif string.find(n, "LeftArm") or string.find(n, "LeftHand") then part.Color = colours.LeftArmColor3
+				elseif string.find(n, "RightArm") or string.find(n, "RightHand") then part.Color = colours.RightArmColor3
+				elseif string.find(n, "LeftLeg") or string.find(n, "LeftFoot") then part.Color = colours.LeftLegColor3
+				elseif string.find(n, "RightLeg") or string.find(n, "RightFoot") then part.Color = colours.RightLegColor3 end
+			end
+		end
+	end
 	for _, child in clone:GetDescendants() do
 		if child:IsA("LuaSourceContainer") or child:IsA("ProximityPrompt") or child:IsA("BillboardGui") or child:IsA("Sound") or child:IsA("ParticleEmitter") or child:IsA("Humanoid") then
 			child:Destroy()
@@ -82,10 +98,14 @@ function Dialogue.open(npc, info, onChoose)
 		clone.Parent = world
 		clone:PivotTo(CFrame.new())
 		local head = clone:FindFirstChild("Head") :: BasePart?
-		local focus = if head then head.Position - Vector3.new(0, 0.85, 0) else clone:GetPivot().Position + Vector3.new(0, 1.2, 0)
-		camera.FieldOfView = 30
-		-- A little from their right and above: a three-quarter view reads better than flat on.
-		baseCam = CFrame.lookAt(focus + Vector3.new(1.4, 0.45, -7.4), focus)
+		-- Frame by the head's size so big or small avatars fit the same way: head,
+		-- hat and chest in the window, the rest fading behind the box.
+		local h = if head then math.max(head.Size.Y, 1) else 1.2
+		local focus = if head then head.Position - Vector3.new(0, h * 0.75, 0) else clone:GetPivot().Position + Vector3.new(0, 1.2, 0)
+		camera.FieldOfView = 34
+		-- In front of them (they face -Z after PivotTo), a little to their right and
+		-- above: a three-quarter view reads better than flat on.
+		baseCam = CFrame.lookAt(focus + Vector3.new(1.6, 0.5, -8.2) * (h / 1.2), focus)
 		camera.CFrame = baseCam
 	end
 

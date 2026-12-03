@@ -76,7 +76,9 @@ local function meshApply(model: Model, role: string): boolean
 		if not body or not body:IsA("BasePart") or not bounds then continue end
 		local piece = Meshes.build(name, { centre = true, fit = bounds * (body.Size / REF[partName]), collide = false })
 		if not piece then continue end
-		piece:PivotTo(body.CFrame)
+		-- The OBJ import turns the set around (its front lands on the back), so
+		-- turn each piece to face the way the NPC does.
+		piece:PivotTo(body.CFrame * CFrame.Angles(0, math.pi, 0))
 		for _, p in piece:GetDescendants() do
 			if p:IsA("BasePart") then
 				local tint = colours and colours[p.Name]

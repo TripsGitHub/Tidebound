@@ -12,7 +12,7 @@ NPCs keep ordinary Roblox R15 avatars. `src/server/NpcOutfits.lua` adds original
 - `landmarks8.obj`: set 8 (`blender/set8.py`), landmark pieces for Landmarks.lua: `lm_standing_stone` (Standing Stones, Tide Stones), `lm_well_stone` (Old Well ring), `lm_ice_spire` (Ice Crown), `lm_toadstool` (Toadstool Sink, cap recoloured green or purple), `lm_column` and `lm_column_broken` (Sunken Temple), `lm_bark` (Hollow Stump wall, concave side to the ring centre), `lm_pillar` (Maw Shrine, own dark foot). `piece()` in Landmarks.lua fits each to the block it replaces (same Size and CFrame) and keeps the block if the mesh is missing. Preview: `docs/previews/landmarks8.png`.
 - ItemModels `ITEM_MESHES` names the mesh per item; `old` is the earlier mesh, used until the new set is imported. With neither in the place, the block builders in ItemModels are used.
 
-## Set 9: NPC role gear (2026-12-02, not imported yet)
+## Set 9: NPC role gear (imported 2026-12-02, 84 MeshParts in ReplicatedStorage.Models)
 - `gear9.obj` (`blender/set9.py`): 20 soft, sculpted wearables for the blocky R15 NPCs: flat cap, straw hat, wide hat, hood, goggles, miner helmet, scarf, satchel, scroll, belt, bib apron, leather apron, hammer, diving tank, rope coil, wicker basket, backpack, quiver, cape, mantle. Each is centred on its body part with a Bounds box (like armour), so NpcOutfits fits it to the NPC's part size. Roles: `Main`, `Gem`, `Lens`, `Pocket` are recoloured per NPC (`NpcOutfits.GEAR`). Preview: `docs/previews/gear9.png`, `gear9-back.png`.
 - Import: Home > Import `assets/models/gear9.obj` (Scale Unit: Stud, Anchored), move its MeshParts into ReplicatedStorage.Models, save. Until then NPCs keep the old block gear.
 
