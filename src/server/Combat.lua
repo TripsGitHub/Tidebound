@@ -8,6 +8,7 @@
 --  * Every death goes in the kill feed: "Killer(lvl) [weapon] Victim(lvl)". A
 --    player killed by another player with a soul-fed weapon (item.soulFed) drops
 --    their Soul. No weapon is soul-fed yet.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -65,6 +66,19 @@ function Combat.playerHit(attacker: Player, victim: Player, itemId: string?)
 	setTag(attacker)
 	setTag(victim)
 	lastHit[victim] = { by = attacker, item = itemId, at = os.clock() }
+end
+
+-- A player hit someone else's building: the attacker and the building's owner (if
+-- they're in the server) are both put in combat, as if they'd traded blows.
+function Combat.buildingHit(attacker: Player, ownerId: number?)
+	if ownerId == nil or ownerId == attacker.UserId then
+		return
+	end
+	setTag(attacker)
+	local owner = Players:GetPlayerByUserId(ownerId)
+	if owner then
+		setTag(owner)
+	end
 end
 
 -- A creature or boss hit a player (for the kill feed only; no combat tag).

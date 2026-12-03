@@ -39,6 +39,14 @@ function Use.onUse(player: Player, target: unknown, promptName: unknown)
 		return
 	end
 	local best: ProximityPrompt? = nil
+	-- The exact prompt clicked (a base can have several gates).
+	if typeof(promptName) == "Instance" and (promptName :: Instance):IsA("ProximityPrompt") then
+		local p = promptName :: ProximityPrompt
+		if p:IsDescendantOf(model) and p.Enabled and handlers[p] and not SKIP[p.Name] then
+			handlers[p](player)
+		end
+		return
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("ProximityPrompt") and d.Enabled and handlers[d] and not SKIP[d.Name] then
 			if type(promptName) == "string" and d.Name == promptName then

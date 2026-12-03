@@ -500,7 +500,10 @@ local function bossNear(root: BasePart?): boolean
 			for _, m in f:GetChildren() do
 				if m:FindFirstChild("BossTag") and (m:GetAttribute("HP") or 0) > 0 then
 					local pp = (m :: Model).PrimaryPart
-					if pp and (pp.Position - root.Position).Magnitude < Sounds.BossMusicRange then
+					-- A sleeping boss in its lair stays quiet until you're close or it's been hit.
+					local hurt = (m:GetAttribute("HP") or 0) < (m:GetAttribute("MaxHP") or math.huge)
+					local range = if hurt then Sounds.BossMusicRange else Sounds.BossCloseRange
+					if pp and (pp.Position - root.Position).Magnitude < range then
 						return true
 					end
 				end
@@ -748,6 +751,74 @@ function Audio.greet(npc: Instance?)
 		end
 	end
 	blip(1)
+end
+
+-- NPC voices (Sounds.Voices): the dialogue box asks for a voice when it opens, then
+-- plays one blip per letter or two. Each blip cuts off the one before, so fast talk
+-- stays crisp instead of piling up.
+function Audio.voiceFor(name: string?, npc: Instance?): any
+	local voices = Sounds.Voices
+	local npcName = npc and npc:GetAttribute("NpcName")
+	local v = (name and voices[name]) or (type(npcName) == "string" and voices[npcName]) or nil
+	if not v then
+		local d = voices.default
+		v = table.clone(d)
+		v.pitch = d.pitch * (0.8 + (nameHash(name or "npc") % 1000) / 1000 * 0.5)
+	end
+	local id = asId(Sounds.VoiceWaves[v.wave or "plain"]) or asId(Sounds.Sfx.NpcBlip.ids[1])
+	if id then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync({ id })
+			end)
+		end)
+	end
+	return v
+end
+
+local lastBlip: Sound? = nil
+function Audio.voiceBlip(voice: any)
+	local wave = voice.wave or "plain"
+	local own = asId(Sounds.VoiceWaves[wave])
+	local id = own or asId(Sounds.Sfx.NpcBlip.ids[1])
+	if not id then
+		return
+	end
+	if lastBlip then
+		lastBlip:Destroy()
+	end
+	local s = Instance.new("Sound")
+	s.Name = "VoiceBlip"
+	s.SoundId = id
+	s.Volume = (voice.volume or Sounds.Voices.default.volume or 0.3) * (if own then 1 else 1.3)
+	s.PlaybackSpeed = (voice.pitch or 1) * (0.96 + math.random() * 0.08)
+	s.SoundGroup = group("Effects")
+	if not own then
+		-- Stand-ins for our own waves until they're uploaded.
+		if wave == "gruff" then
+			local e = Instance.new("DistortionSoundEffect")
+			e.Level = 0.45
+			e.Parent = s
+		elseif wave == "soft" then
+			local e = Instance.new("EqualizerSoundEffect")
+			e.HighGain, e.MidGain, e.LowGain = -14, -2, 3
+			e.Parent = s
+		elseif wave == "bubbly" then
+			local e = Instance.new("ChorusSoundEffect")
+			e.Depth, e.Mix, e.Rate = 0.4, 0.6, 6
+			e.Parent = s
+		end
+	end
+	if voice.echo then
+		local e = Instance.new("ReverbSoundEffect")
+		e.DecayTime, e.WetLevel, e.DryLevel = 0.9, -8, 0
+		e.Priority = 2
+		e.Parent = s
+	end
+	s.Parent = SoundService
+	s:Play()
+	lastBlip = s
+	Debris:AddItem(s, if voice.echo then 1.5 else 0.6)
 end
 
 local function nearestNpc(within: number): Instance?
@@ -1102,7 +1173,6 @@ function Audio.start()
 			Audio.sting("TribeFounded")
 		elseif kind == "eruption" and string.find(text, "about to", 1, true) then
 			Audio.sting("EruptionWarning")
-			Audio.event("Eruption", 40)
 		elseif kind == "meteor" and string.find(text, "shower", 1, true) then
 			Audio.sting("MeteorShower")
 		elseif kind == "boss" or kind == "lair" then
@@ -1192,7 +1262,9 @@ function Audio.start()
 			end
 		elseif kind == "eruption" and typeof(a) == "Vector3" then
 			Audio.play("Eruption", a)
-			Audio.event("Eruption", 75)
+			if near(a, Sounds.EventMusicRange) then
+				Audio.event("Eruption", 75)
+			end
 		elseif kind == "bomb" and typeof(a) == "Vector3" then
 			Audio.play("FireballWhoosh", a)
 		elseif kind == "meteor" and typeof(a) == "Vector3" then

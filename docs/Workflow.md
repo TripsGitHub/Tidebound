@@ -23,6 +23,8 @@
 - Streaming must be on in the place (edit mode command bar, then save): `workspace.StreamingEnabled = true workspace.StreamingTargetRadius = 2048 workspace.StreamingMinRadius = 128 workspace.StreamingIntegrityMode = Enum.StreamingIntegrityMode.MinimumRadiusPause`. Check in Play: `print(workspace.StreamingEnabled, workspace:GetAttribute("BuildTimes"))`.
 - Crack audit: same clone, then `require(s.WorldSettle).cracks(2600, 16, 4)`.
 - Publish: Alt+P. Output shows "Published new changes in Tidebound to Roblox". The current version was v150 on 2026-12-01.
+- Publish without screen control: save the place (Studio MCP `save_place`, Edit mode, not during Play), then run `powershell -ExecutionPolicy Bypass -File scripts\publish.ps1`. It downloads the latest saved version through Open Cloud asset delivery and publishes it (Place Publishing API). `-Version N` picks a saved version; `-File x.rbxl` publishes a local file. IDs: universe 10779129453, place 110797383162916.
+- The publish key is an Open Cloud API key owned by Miles, stored in `%USERPROFILE%\.roblox-api-key` (outside the repo, never commit it) or the `ROBLOX_API_KEY` env var. Permissions: universe-places write and legacy-asset manage, experience Tidebound.
 - Play test: F5, then Play on the title screen; Shift+F5 stops.
 - Give yourself items in Play (client command bar): `require(game.ReplicatedStorage.Shared.Remotes).AdminRun:FireServer('give <id> <n>')`. Chat commands are in [[Admin]].
 - Saving in Studio needs Game Settings > Security > Enable Studio Access to API Services.

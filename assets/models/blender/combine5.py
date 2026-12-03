@@ -43,7 +43,7 @@ for o in bpy.data.objects:
 bpy.ops.wm.obj_export(filepath=DEST, export_materials=True, up_axis='Y', forward_axis='NEGATIVE_Z', export_object_groups=True)
 print("MODELS", i, sorted(o.name for o in bpy.data.objects))
 # Newer Blender writes groups as "<object>_<mesh>"; the game wants just the object name.
-path = '/tmp/models/relics.obj'
+path = DEST
 lines = open(path).read().split('\n')
 for i, l in enumerate(lines):
     if l.startswith('g '):
