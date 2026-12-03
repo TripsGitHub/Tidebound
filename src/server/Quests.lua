@@ -16,6 +16,12 @@ function Quests.init(player: Player)
 	data[player] = { progress = {}, claimed = {}, path = 1, pathProgress = 0 }
 end
 
+-- Which Tribe Path step the player is on (1 = the first).
+function Quests.pathIndex(player: Player): number
+	local d = data[player]
+	return if d then d.path else 1
+end
+
 function Quests.removePlayer(player: Player)
 	data[player] = nil
 end
@@ -40,10 +46,13 @@ local function payPath(player: Player, step)
 			table.insert(got, n .. " " .. Items[id].name)
 		end
 	end
-	Progression.addShells(player, step.reward or 0)
+	Progression.addShells(player, (step.reward or 0) + (if step.graduate then QuestList.GRADUATE_SHELLS else 0))
 	local text = "Path done: " .. step.title .. "!  +" .. (step.xp or 0) .. " XP, +" .. (step.reward or 0) .. " Shells"
 	if #got > 0 then
 		text ..= ", " .. table.concat(got, ", ")
+	end
+	if step.graduate then
+		text ..= ", plus a " .. QuestList.GRADUATE_SHELLS .. " Shells bonus"
 	end
 	Remotes.Notify:FireClient(player, text, "good")
 	Progression.addXp(player, step.xp or 0)
@@ -78,6 +87,7 @@ end
 
 -- kind is "gather", "craft", "build", "hunt" or "smelt".
 function Quests.record(player: Player, kind: string, itemId: string?, amount: number)
+	player:SetAttribute("RewardActiveAt", os.clock())
 	local d = data[player]
 	if not d then
 		return
@@ -102,7 +112,7 @@ function Quests.record(player: Player, kind: string, itemId: string?, amount: nu
 				d.progress[quest.id] = math.min(quest.amount, current + amount)
 				changed = true
 				if d.progress[quest.id] >= quest.amount then
-					Remotes.Notify:FireClient(player, "Quest done: " .. quest.title .. ". Claim it at the Quest Board", "good")
+					Remotes.Notify:FireClient(player, "Quest done: " .. quest.title .. ". Claim it from the Quests button", "good")
 				end
 			end
 		end

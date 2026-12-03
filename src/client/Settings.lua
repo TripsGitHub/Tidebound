@@ -16,6 +16,7 @@ export type Key = string
 Settings.LIST = {
 	{ section = "Sound" },
 	{ key = "volume", kind = "slider", label = "Sound effects", min = 0, max = 100, step = 5, default = 80, suffix = "%" },
+	{ key = "music", kind = "slider", label = "Music", min = 0, max = 100, step = 5, default = 60, suffix = "%" },
 	{ key = "ambience", kind = "slider", label = "Ambience", min = 0, max = 100, step = 5, default = 80, suffix = "%" },
 	{ section = "Camera" },
 	{ key = "fov", kind = "slider", label = "Field of view", min = 50, max = 100, step = 1, default = 62, suffix = "" },
@@ -24,7 +25,7 @@ Settings.LIST = {
 	{ key = "shadows", kind = "toggle", label = "Shadows", default = true },
 	{ key = "glow", kind = "toggle", label = "Bloom and sun rays", default = true },
 	{ key = "uiScale", kind = "slider", label = "Interface size", min = 60, max = 130, step = 5, default = 100, suffix = "%" },
-	{ key = "autoPickup", kind = "toggle", label = "Auto pick up", default = game:GetService("UserInputService").TouchEnabled and not game:GetService("UserInputService").KeyboardEnabled, hint = "Grab things as you walk over them (not what you dropped)." },
+	{ key = "autoPickupOn", kind = "toggle", label = "Auto pick up", default = false, hint = "Grab things as you walk over them (not what you dropped)." },
 	{ section = "Combat" },
 	{ key = "damageNumbers", kind = "toggle", label = "Damage numbers", default = true, hint = "The numbers over what you hit." },
 	{ key = "healthMarkers", kind = "toggle", label = "Your hurt and heal markers", default = true },
@@ -57,6 +58,12 @@ local groups = {}
 local function group(name: string): SoundGroup
 	local g = groups[name]
 	if not g then
+		-- Audio.lua may have made it already.
+		local found = SoundService:FindFirstChild("Tidebound" .. name)
+		if found and found:IsA("SoundGroup") then
+			groups[name] = found
+			return found
+		end
 		g = Instance.new("SoundGroup")
 		g.Name = "Tidebound" .. name
 		g.Parent = SoundService
@@ -112,6 +119,19 @@ local function applyLowDetail()
 	end
 end
 
+-- The map streams in round you (StreamingEnabled), so decor that arrives after the
+-- setting was applied gets it too.
+workspace.DescendantAdded:Connect(function(d)
+	if not Settings.get("lowDetail") then
+		return
+	end
+	if d:FindFirstAncestor("Decor") or d:FindFirstAncestor("Ambient") then
+		lowDetailPart(d, true)
+	elseif d:IsA("ParticleEmitter") and not d:FindFirstAncestorWhichIsA("Model") then
+		lowDetailPart(d, true)
+	end
+end)
+
 local function apply(key: string?)
 	local v = function(k)
 		return Settings.get(k)
@@ -121,6 +141,9 @@ local function apply(key: string?)
 	end
 	if not key or key == "ambience" then
 		group("Ambience").Volume = v("ambience") / 100
+	end
+	if not key or key == "music" then
+		group("Music").Volume = v("music") / 100
 	end
 	if not key or key == "fov" then
 		local cam = workspace.CurrentCamera

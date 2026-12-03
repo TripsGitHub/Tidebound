@@ -9,6 +9,7 @@ local Items = require(Shared.Items)
 local Nodes = require(Shared.Nodes)
 local Remotes = require(Shared.Remotes)
 local Tiers = require(Shared.Tiers)
+local Reach = require(Shared.Reach)
 local TIER_RANK = {}
 for i, t in Tiers.list do
 	TIER_RANK[t.id] = i
@@ -41,9 +42,29 @@ local function setVisible(model: Model, visible: boolean)
 	end
 end
 
+-- A tree or rock never grows back inside someone's base (it would poke through the
+-- floor and block building): it's gone for good there.
+local Structures = require(Shared.Structures)
+local function underBase(p: Vector3): boolean
+	local structures = workspace:FindFirstChild("Structures")
+	for _, m in if structures then structures:GetChildren() else {} do
+		local st = m:GetAttribute("StructureType")
+		local core = m:IsA("Model") and m.PrimaryPart
+		if st and core and Structures.isBase(st) then
+			local rel = core.CFrame:PointToObjectSpace(p)
+			if math.abs(rel.X) <= core.Size.X / 2 + 2 and math.abs(rel.Z) <= core.Size.Z / 2 + 2 and rel.Y < 40 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function respawnLater(model: Model, def, home: CFrame)
 	task.delay(def.respawn, function()
-		if model.Parent then
+		if model.Parent and underBase(home.Position) then
+			model:Destroy()
+		elseif model.Parent then
 			model:PivotTo(home)
 			model:SetAttribute("HP", def.hp)
 			model:SetAttribute("Depleted", false)
@@ -135,8 +156,8 @@ local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
 	-- takes the sword's damage off the seal, so a better sword is just quicker.
 	if def.seal then
 		local held = Inventory.getEquipped(player) or ""
-		if item.swing ~= "slash" or not (string.find(held, "sword") or string.find(held, "blade")) then
-			Remotes.Notify:FireClient(player, "Cave seals can only be broken with a sword", "warn")
+		if not item.breaksBuilds then
+			Remotes.Notify:FireClient(player, "Cave seals can only be broken with a weapon", "warn")
 			return
 		end
 		local dmg = item.damage or 1
@@ -181,13 +202,27 @@ local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
 end
 
 local function hitStructure(player: Player, model: Model, item)
-	-- Bases are broken with weapons: harvesters and the rock can't damage them.
-	if item.swing ~= "slash" then
-		Remotes.Notify:FireClient(player, "Use a weapon to break structures", "warn")
+	-- Buildings are broken with weapons (swords, clubs, blades, the scythe, the
+	-- cleaver) and bows: the rock and harvesters can't damage them (Items: class).
+	if not item.breaksBuilds then
+		warnOnce(player, "build", "Use a weapon to break buildings: the rock and harvesters can't")
 		return false
+	end
+	-- Your tribe mates' builds never take your hits (your own you can still break).
+	local owner = model:GetAttribute("OwnerId")
+	local tribe = player:GetAttribute("Tribe")
+	if owner and owner ~= player.UserId and tribe ~= nil then
+		local ownerPlayer = Players:GetPlayerByUserId(owner)
+		local ownerTribe = if ownerPlayer then ownerPlayer:GetAttribute("Tribe") else model:GetAttribute("OwnerTribe")
+		if ownerTribe == tribe then
+			warnOnce(player, "tribe", "That belongs to your tribe")
+			return false
+		end
 	end
 	local hp = (model:GetAttribute("HP") or 0) - (item.damage or Config.UnarmedDamage)
 	model:SetAttribute("HP", hp)
+	model:SetAttribute("HitAt", os.clock()) -- no Retrieve or Reset for a while (Building.lua)
+	Combat.buildingHit(player, owner) -- attacker and owner both in combat
 	Remotes.HitFeedback:FireAllClients(model)
 	if hp <= 0 then
 		model:Destroy()
@@ -214,8 +249,8 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 		end
 		return
 	end
-	local defense = Inventory.defense(victim, "player")
-	local dealt = (item.damage or Config.UnarmedDamage) * (1 - defense)
+	local defense = Inventory.defense(victim, "player") * Config.PvpArmourScale
+	local dealt = Config.pvpDamage(item.damage or Config.UnarmedDamage) * (1 - defense)
 	humanoid:TakeDamage(dealt)
 	Combat.playerHit(attacker, victim, Inventory.getEquipped(attacker))
 	-- Tally who hurt whom, for loot priority when they die (see Death.lua).
@@ -227,7 +262,8 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 end
 
 -- Bows: each shot uses an Arrow and reaches item.range studs, if nothing's in the way.
--- Arrows hurt beasts, bosses and players, not nodes or buildings.
+-- An arrow hits whatever a sword can: beasts, bosses, players, buildings, cave seals,
+-- and trees and bushes (chopping them like a sword does).
 local function shoot(player: Player, itemId: string, item, target: unknown, aim: unknown)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -267,9 +303,16 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 	if hit then
 		local animals = workspace:FindFirstChild("Animals")
 		local inst: Instance? = hit.Instance
+		local nodes, structures = workspace:FindFirstChild("Nodes"), workspace:FindFirstChild("Structures")
 		while inst and inst ~= workspace do
 			if inst:IsA("Model") and inst.Parent == animals then
 				model, kind = inst, "animal"
+				break
+			elseif inst:IsA("Model") and nodes and inst.Parent == nodes then
+				model, kind = inst, "node"
+				break
+			elseif inst:IsA("Model") and structures and inst.Parent == structures then
+				model, kind = inst, "structure"
 				break
 			elseif inst:IsA("Model") and Players:GetPlayerFromCharacter(inst) then
 				model, kind = inst, "player"
@@ -292,6 +335,13 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 			Animals.damage(model, item.damage, player)
 			Remotes.Marker:FireClient(player, model:GetBoundingBox().Position, item.damage, "hit", itemId)
 			Remotes.HitFeedback:FireAllClients(model)
+		elseif kind == "node" then
+			hitNode(player, model, item, from)
+		elseif kind == "structure" then
+			local at = model:GetBoundingBox().Position
+			if hitStructure(player, model, item) then
+				Remotes.Marker:FireClient(player, at, item.damage, "hit", itemId)
+			end
 		else
 			hitPlayer(player, model, item)
 		end
@@ -341,12 +391,17 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 	end
 	nextSwing[player] = now + item.cooldown * 0.9 -- a little slack for lag
 
-	-- Reach: distance to the closest point of the target's box.
-	local cf, size = model:GetBoundingBox()
-	local offset = cf:PointToObjectSpace(root.Position)
-	local half = size / 2
-	local closest = Vector3.new(math.clamp(offset.X, -half.X, half.X), math.clamp(offset.Y, -half.Y, half.Y), math.clamp(offset.Z, -half.Z, half.Z))
-	if (offset - closest).Magnitude > Config.HitRange then
+	-- Reach: close to the target's nearest solid part and facing it (Shared/Reach),
+	-- with a little slack for lag. Structures only need to be near.
+	if kind == "structure" then
+		local cf, size = model:GetBoundingBox()
+		local offset = cf:PointToObjectSpace(root.Position)
+		local half = size / 2
+		local closest = Vector3.new(math.clamp(offset.X, -half.X, half.X), math.clamp(offset.Y, -half.Y, half.Y), math.clamp(offset.Z, -half.Z, half.Z))
+		if (offset - closest).Magnitude > Config.HitRange + 3 then
+			return
+		end
+	elseif not Reach.ok(root, model, kind, 1.5) then
 		return
 	end
 

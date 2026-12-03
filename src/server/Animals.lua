@@ -1,5 +1,6 @@
 -- Animals that wander the island. Hit one and it runs, then turns and fights back.
 -- Kill it for meat and leather.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -182,14 +183,44 @@ local function wolf(): Model
 	return m
 end
 
+-- A slime is a blob of goo, not a ball with a face: a wide sagging base that spreads
+-- on the ground, a soft mound on top with a dollop above it, drips round the rim, a
+-- darker heart showing through, and two small dark eyes. No mouth, no eye whites.
+local function blob(m: Model, size: Vector3, cf: CFrame, color: Color3, name: string, alpha: number?): Part
+	local p = part(m, size, cf, color, name)
+	p.Material = Enum.Material.Glass
+	p.Transparency = alpha or 0.22
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
 local function bogSlime(): Model
 	local m = Instance.new("Model")
-	local body = part(m, Vector3.new(3.4, 2.6, 3.4), CFrame.new(0, 1.3, 0), Color3.fromRGB(120, 214, 84), "Body")
-	body.Material = Enum.Material.Glass
-	body.Transparency = 0.25
-	part(m, Vector3.new(1.6, 1, 1.6), CFrame.new(0, 1.1, 0), Color3.fromRGB(70, 140, 50), "Core")
-	for _, x in { -0.6, 0.6 } do
-		part(m, Vector3.new(0.4, 0.5, 0.1), CFrame.new(x, 1.8, -1.72), Color3.new(0, 0, 0), "Eye")
+	local goo = Color3.fromRGB(116, 206, 78)
+	local deep = Color3.fromRGB(64, 138, 46)
+	local body = blob(m, Vector3.new(3.6, 2.5, 3.8), CFrame.new(0, 1.35, 0.1), goo, "Body")
+	m.PrimaryPart = body
+	blob(m, Vector3.new(4.6, 1.1, 4.8), CFrame.new(0, 0.5, 0.1), goo, "Base", 0.28)
+	blob(m, Vector3.new(1.9, 1.3, 1.9), CFrame.new(0.25, 2.55, 0.35), goo, "Top")
+	-- drips round the rim, sagging outwards
+	for k, a in { 0.6, 2.3, 3.9, 5.2 } do
+		local r = 2.2 + (k % 2) * 0.2
+		blob(m, Vector3.new(1.1, 0.55, 1.4), CFrame.new(math.cos(a) * r, 0.28, math.sin(a) * r) * CFrame.Angles(0, -a, 0), goo, "Drip", 0.25)
+	end
+	-- the darker heart inside
+	local core = part(m, Vector3.new(1.5, 1.2, 1.5), CFrame.new(0, 1.2, 0.2), deep, "Core")
+	core.Shape = Enum.PartType.Ball
+	core.Transparency = 0.15
+	-- two small dark eyes on the front of the mound
+	for _, x in { -0.55, 0.55 } do
+		local eye = part(m, Vector3.new(0.34, 0.5, 0.16), CFrame.new(x, 1.95, -1.72) * CFrame.Angles(math.rad(-12), 0, 0), Color3.fromRGB(24, 34, 20), "Eye")
+		local em = Instance.new("SpecialMesh")
+		em.MeshType = Enum.MeshType.Sphere
+		em.Parent = eye
+		-- a tiny glint so they read as wet, not painted on
+		local glint = part(m, Vector3.new(0.1, 0.12, 0.06), CFrame.new(x + 0.06, 2.08, -1.8), Color3.fromRGB(230, 255, 220), "EyeGlint")
+		glint.Material = Enum.Material.Neon
 	end
 	return m
 end
@@ -351,9 +382,10 @@ local function magmaGolem(): Model
 			seam.CFrame = CFrame.new(seam.Position.X, seam.Position.Y, 3.9) * CFrame.Angles(0, 0, rng:NextNumber(-0.8, 0.8))
 		end
 	end
-	local fire = Instance.new("Fire")
-	fire.Size, fire.Heat, fire.Color, fire.SecondaryColor = 7, 5, lava, Color3.fromRGB(255, 200, 80)
-	fire.Parent = m:FindFirstChild("Head")
+	local flameAt = m:FindFirstChild("Head")
+	if flameAt then
+		Flames.add(flameAt, { size = 5.25, colour = lava, tip = Color3.fromRGB(255, 200, 80) })
+	end
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = lava, 32, 2.5
 	light.Parent = core
@@ -369,7 +401,7 @@ local MESH_NAMES = {
 	Turtle = "turtle",
 	CaveCrawler = "cave_crawler",
 	CinderBeetle = "cinder_beetle",
-	BogSlime = "bog_slime",
+	-- (BogSlime has no mesh any more: the blob above reads better than the old face.)
 	CrawlerQueen = "crawler_queen",
 	CrystalWarden = "crystal_warden",
 	MagmaGolem = "magma_golem",
@@ -396,10 +428,7 @@ local function withMesh(kind: string, fallback: () -> Model): () -> Model
 		if kind == "MagmaGolem" then
 			local head = model:FindFirstChild("Head")
 			if head then
-				local fire = Instance.new("Fire")
-				fire.Size, fire.Heat = 7, 5
-				fire.Color, fire.SecondaryColor = Color3.fromRGB(255, 110, 30), Color3.fromRGB(255, 200, 80)
-				fire.Parent = head
+				Flames.add(head, { size = 5.25, colour = Color3.fromRGB(255, 110, 30), tip = Color3.fromRGB(255, 200, 80) })
 			end
 		end
 		return model
@@ -510,6 +539,25 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 			end
 		end
 	end
+	-- The model's pivot must never be a part that moves: a mesh animal's biggest part
+	-- (its primary) can be a leg or a claw, and swinging it dragged the whole pivot
+	-- along with it, so the body and limbs drifted apart. A still, invisible root part
+	-- holds the pivot instead.
+	do
+		local pivotCf = model:GetPivot()
+		local anchor = Instance.new("Part")
+		anchor.Name = "PivotRoot"
+		anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+		anchor.Transparency = 1
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.CastShadow = false
+		anchor.CFrame = pivotCf
+		anchor.Parent = model
+		model.PrimaryPart = anchor
+	end
 	model.Name = kind
 	model:SetAttribute("AnimalType", kind)
 	model:SetAttribute("HP", def.hp)
@@ -557,7 +605,7 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 			if kind then
 				local rest = pivot:ToObjectSpace(p.CFrame)
 				table.insert(limbs, { part = p, rest = rest, kind = kind, side = if rest.Position.X >= 0 then 1 else -1, front = rest.Position.Z < 0 })
-			elseif def.boss and p.Name ~= "HumanoidRootPart" then
+			elseif def.boss and p.Name ~= "HumanoidRootPart" and p.Name ~= "PivotRoot" then
 				-- A boss's trunk moves too: it leans, crouches and breathes (see bodyPose).
 				local rest = pivot:ToObjectSpace(p.CFrame)
 				table.insert(limbs, { part = p, rest = rest, kind = "body", side = if rest.Position.X >= 0 then 1 else -1, front = rest.Position.Z < 0 })
@@ -578,6 +626,27 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 	for _, l in limbs do
 		if l.kind == "arm" and not string.find(l.part.Name, "^Mandible") then
 			l.hinge = shoulders[l.side]
+		end
+	end
+	-- Ordinary animals: every leg and arm turns about the end that meets the body (the
+	-- end of its long side nearest the body's middle), so limbs swing in place instead
+	-- of flying off. Sideways legs (crabs, spiders) lift and drop; upright ones step.
+	if not def.boss then
+		local bodyPart = model:FindFirstChild("Body") :: BasePart?
+		local centre = if bodyPart then pivot:PointToObjectSpace(bodyPart.Position) else Vector3.new(0, 1, 0)
+		for _, l in limbs do
+			if l.kind == "leg" or l.kind == "arm" or l.kind == "tail" then
+				local sz = l.part.Size
+				local axes = { { l.rest.RightVector, sz.X }, { l.rest.UpVector, sz.Y }, { l.rest.LookVector, sz.Z } }
+				table.sort(axes, function(a, b)
+					return a[2] > b[2]
+				end)
+				local dir, len = axes[1][1], axes[1][2]
+				local c = l.rest.Position
+				local toward = if (centre - c):Dot(dir) >= 0 then dir else -dir
+				l.joint = c + toward * len / 2
+				l.sideways = math.abs(dir.Y) < 0.6
+			end
 		end
 	end
 	-- How far the pivot sits above the lowest point of the model, so it's always
@@ -716,6 +785,24 @@ local function pose(s, moving: boolean, windup: number)
 	for _, l in s.limbs or {} do
 		local size = l.part.Size
 		local cf = l.rest
+		if l.joint then
+			-- Ordinary animals (see spawnAnimal): small swings about the joint.
+			local j = l.joint
+			local a = 0
+			if l.kind == "leg" then
+				a = if moving then math.sin(t * 1.6 + (if l.front == (l.side > 0) then 0 else math.pi)) * 0.35 else 0
+			elseif l.kind == "arm" then
+				a = -windup * 0.55 + (if moving then math.sin(t * 1.6 + (if l.side > 0 then math.pi else 0)) * 0.15 else 0)
+				if atk then
+					a = -0.7 * math.sin(math.min(1, atkK) * math.pi)
+				end
+			else -- tail
+				a = math.sin(t * 2.4 + os.clock() * 2) * 0.25
+			end
+			local turn = if l.kind == "tail" then CFrame.Angles(0, a, 0) elseif l.sideways and l.kind == "leg" then CFrame.Angles(0, 0, a * 0.8 * l.side) else CFrame.Angles(a, 0, 0)
+			l.part.CFrame = pivot * CFrame.new(j) * turn * CFrame.new(-j) * cf
+			continue
+		end
 		if l.kind == "body" then
 			cf = body * cf
 		elseif l.kind == "leg" then

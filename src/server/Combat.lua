@@ -8,6 +8,7 @@
 --  * Every death goes in the kill feed: "Killer(lvl) [weapon] Victim(lvl)". A
 --    player killed by another player with a soul-fed weapon (item.soulFed) drops
 --    their Soul. No weapon is soul-fed yet.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -36,7 +37,16 @@ local function setTag(player: Player)
 end
 
 function Combat.inCombat(player: Player): boolean
-	return (tagUntil[player] or 0) > os.clock()
+	-- The attribute only ever comes from the server (setTag), so it's safe to trust too.
+	return (tagUntil[player] or 0) > os.clock() or player:GetAttribute("InCombat") == true
+end
+
+-- Where each player last stood, so a combat logger's gear still drops in the
+-- right place if their character is already gone by the time PlayerRemoving runs.
+local lastPos: { [Player]: Vector3 } = {}
+function Combat.lastPosition(player: Player): Vector3?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if root then root.Position else lastPos[player]
 end
 
 -- Can attacker hurt victim at all? Returns false and a reason to show the attacker.
@@ -56,6 +66,19 @@ function Combat.playerHit(attacker: Player, victim: Player, itemId: string?)
 	setTag(attacker)
 	setTag(victim)
 	lastHit[victim] = { by = attacker, item = itemId, at = os.clock() }
+end
+
+-- A player hit someone else's building: the attacker and the building's owner (if
+-- they're in the server) are both put in combat, as if they'd traded blows.
+function Combat.buildingHit(attacker: Player, ownerId: number?)
+	if ownerId == nil or ownerId == attacker.UserId then
+		return
+	end
+	setTag(attacker)
+	local owner = Players:GetPlayerByUserId(ownerId)
+	if owner then
+		setTag(owner)
+	end
 end
 
 -- A creature or boss hit a player (for the kill feed only; no combat tag).
@@ -98,8 +121,21 @@ end
 function Combat.removePlayer(player: Player)
 	tagUntil[player] = nil
 	lastHit[player] = nil
+	lastPos[player] = nil
 end
 
-function Combat.start() end
+function Combat.start()
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for _, player in game:GetService("Players"):GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root then
+					lastPos[player] = root.Position
+				end
+			end
+		end
+	end)
+end
 
 return Combat

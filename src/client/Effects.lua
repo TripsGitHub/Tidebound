@@ -1,35 +1,23 @@
 -- Swings, hit shakes, a few chips, bobbing slime and optional sounds.
 -- If Config.Animations.Swing has an id, a real keyframed animation plays instead
 -- of the built-in code swing.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Items = require(ReplicatedStorage:WaitForChild("Shared").Items)
 local Nodes = require(ReplicatedStorage:WaitForChild("Shared").Nodes)
+local RelicFx = require(ReplicatedStorage:WaitForChild("Shared").RelicFx)
 local TweenService = game:GetService("TweenService")
 local Anim = require(script.Parent.Anim)
 
 local Effects = {}
 
 function Effects.sound(name: string, at: Instance?)
-	local id = Config.Sounds[name]
-	if not id or id == "" then
-		return
-	end
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = 0.6
-	s.PlaybackSpeed = 0.92 + math.random() * 0.16
-	if at and at:IsA("BasePart") then
-		s.Parent = at
-	else
-		s.Parent = SoundService
-	end
-	s:Play()
-	Debris:AddItem(s, 3)
+	-- All sound goes through Audio.lua (ids and volumes in shared Sounds.lua).
+	require(script.Parent.Audio).play(name, at)
 end
 
 -- Swing --------------------------------------------------------------------------
@@ -39,6 +27,14 @@ local combo: { [Model]: { at: number, back: boolean } } = setmetatable({}, { __m
 
 function Effects.swing(character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	-- Your own swing is a flat sound; anyone else's comes from where they stand.
+	local me = game:GetService("Players").LocalPlayer.Character == character
+	Effects.sound("Swing", if me then nil else character:FindFirstChild("HumanoidRootPart"))
+	local heldNow = character:FindFirstChild("HeldItem")
+	local heldId = heldNow and heldNow:GetAttribute("ItemId")
+	if type(heldId) == "string" and RelicFx.look(heldId) then
+		Effects.sound("RelicSwing", if me then nil else character:FindFirstChild("HumanoidRootPart"))
+	end
 	if Config.Animations.Swing ~= "" and humanoid then
 		local track = loadedTracks[humanoid]
 		if not track then
@@ -288,16 +284,12 @@ function Effects.hit(target: Instance)
 		shake(model)
 		chips(model)
 		flash(model, Color3.new(1, 1, 1))
-		local stony = model:GetAttribute("NodeType") == "Boulder"
-		Effects.sound(if stony then "HitStone" else "ChopWood", model.PrimaryPart)
 	elseif model:GetAttribute("StructureType") then
 		shake(model)
 		chips(model)
 		flash(model, Color3.new(1, 1, 1))
-		Effects.sound("ChopWood", model.PrimaryPart)
 	else
 		flash(model, Color3.fromRGB(255, 60, 60))
-		Effects.sound("HitFlesh", model.PrimaryPart)
 	end
 end
 
@@ -421,12 +413,7 @@ local function fireball(size: number, color: Color3, heat: Color3): Part
 	trail.Transparency = NumberSequence.new(0.1, 1)
 	trail.WidthScale = NumberSequence.new(1, 0.2)
 	trail.Parent = p
-	local fire = Instance.new("Fire")
-	fire.Size = size * 1.6
-	fire.Heat = 20
-	fire.Color = heat
-	fire.SecondaryColor = color
-	fire.Parent = p
+	Flames.add(p, { size = (size * 1.6) * 0.75, colour = heat, tip = color })
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	smoke.Color = ColorSequence.new(Color3.fromRGB(60, 50, 50))
@@ -443,82 +430,6 @@ local function fireball(size: number, color: Color3, heat: Color3): Part
 	light.Parent = p
 	p.Parent = workspace
 	return p
-end
-
--- A lump of obsidian thrown out of the volcano: black glass, glowing hot, trailing
--- fire and smoke. It lands where the spire then bursts up.
-local function hotRock(size: number): Part
-	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-	p.Material = Enum.Material.Glass
-	p.Color = Color3.fromRGB(34, 30, 44)
-	p.Reflectance = 0.2
-	p.Size = Vector3.new(size, size * 1.5, size * 0.9)
-	for _, face in { Vector3.new(0, size * 0.76, 0), Vector3.new(size * 0.51, 0, 0), Vector3.new(0, 0, size * 0.46) } do
-		local glow = Instance.new("Part")
-		glow.Anchored, glow.CanCollide, glow.CanQuery, glow.CanTouch, glow.Massless = false, false, false, false, true
-		glow.Material = Enum.Material.Neon
-		glow.Color = Color3.fromRGB(255, 120, 40)
-		glow.Size = Vector3.new(size * 0.8, size * 0.8, size * 0.8)
-		glow.CFrame = CFrame.new(face * 0.6)
-		local w = Instance.new("WeldConstraint")
-		w.Part0, w.Part1 = p, glow
-		w.Parent = glow
-		glow.Parent = p
-	end
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position, a1.Position = Vector3.new(0, size * 0.5, 0), Vector3.new(0, -size * 0.5, 0)
-	a0.Parent, a1.Parent = p, p
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Lifetime = 1.2
-	trail.LightEmission = 1
-	trail.Color = ColorSequence.new(Color3.fromRGB(255, 150, 60), Color3.fromRGB(120, 40, 20))
-	trail.Transparency = NumberSequence.new(0.1, 1)
-	trail.WidthScale = NumberSequence.new(1, 0.1)
-	trail.Parent = p
-	local fire = Instance.new("Fire")
-	fire.Size = size * 1.8
-	fire.Heat = 18
-	fire.Color = Color3.fromRGB(255, 150, 60)
-	fire.SecondaryColor = Color3.fromRGB(255, 70, 20)
-	fire.Parent = p
-	local smoke = Instance.new("ParticleEmitter")
-	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	smoke.Color = ColorSequence.new(Color3.fromRGB(50, 44, 44))
-	smoke.Size = NumberSequence.new(size, size * 3)
-	smoke.Transparency = NumberSequence.new(0.3, 1)
-	smoke.Lifetime = NumberRange.new(1.5, 2.5)
-	smoke.Rate = 35
-	smoke.Speed = NumberRange.new(0, 2)
-	smoke.Parent = p
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 120, 50)
-	light.Range = 40
-	light.Brightness = 4
-	light.Parent = p
-	p.Parent = workspace
-	return p
-end
-
--- Arc from a to b in `t` seconds, peaking `height` studs above the higher end.
--- `spin` (radians a second) tumbles it as it flies.
-local function arc(p: Part, a: Vector3, b: Vector3, t: number, height: number, spin: number?)
-	local start = os.clock()
-	local top = math.max(a.Y, b.Y) + height
-	local axis = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit
-	local conn
-	conn = RunService.RenderStepped:Connect(function()
-		local k = math.clamp((os.clock() - start) / t, 0, 1)
-		local flat = a:Lerp(b, k)
-		local y = (1 - k) ^ 2 * a.Y + 2 * (1 - k) * k * top + k ^ 2 * b.Y
-		if p.Parent then
-			p.CFrame = CFrame.new(flat.X, y, flat.Z) * (if spin then CFrame.fromAxisAngle(axis, (os.clock() - start) * spin) else CFrame.identity)
-		end
-		if k >= 1 or not p.Parent then
-			conn:Disconnect()
-		end
-	end)
 end
 
 local function impact(at: Vector3, size: number, kind: string)
@@ -585,22 +496,263 @@ local function impact(at: Vector3, size: number, kind: string)
 	end
 end
 
+-- A chunk of volcanic rock: dark, jagged and glowing through its cracks, trailing fire
+-- and smoke and tumbling as it flies.
+local function lavaRock(size: number): Model
+	local m = Instance.new("Model")
+	m.Name = "LavaRock"
+	local rock = Instance.new("Part")
+	rock.Anchored, rock.CanCollide, rock.CanQuery, rock.CanTouch, rock.CastShadow = true, false, false, false, false
+	rock.Material = Enum.Material.Basalt
+	rock.Color = Color3.fromRGB(38, 32, 32)
+	rock.Size = Vector3.new(size, size * (0.7 + math.random() * 0.3), size * (0.8 + math.random() * 0.3))
+	rock.Parent = m
+	-- Molten core showing at the edges, turned against the rock so its corners poke out.
+	local core = Instance.new("Part")
+	core.Anchored, core.CanCollide, core.CanQuery, core.CanTouch, core.CastShadow = true, false, false, false, false
+	core.Material = Enum.Material.Neon
+	core.Color = Color3.fromRGB(255, 110, 30)
+	core.Size = rock.Size * 0.92
+	core.Name = "Core"
+	core.Parent = m
+	m.PrimaryPart = rock
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, size * 0.3, 0), Vector3.new(0, -size * 0.3, 0)
+	a0.Parent, a1.Parent = rock, rock
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime = 0.9
+	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 70, 20))
+	trail.Transparency = NumberSequence.new(0.15, 1)
+	trail.WidthScale = NumberSequence.new(1, 0.1)
+	trail.FaceCamera = true
+	trail.Parent = rock
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(70, 58, 54), Color3.fromRGB(40, 36, 36))
+	smoke.Size = NumberSequence.new(size * 0.9, size * 3)
+	smoke.Transparency = NumberSequence.new(0.35, 1)
+	smoke.Lifetime = NumberRange.new(1.6, 2.6)
+	smoke.Rate = 26
+	smoke.Speed = NumberRange.new(0, 1)
+	smoke.Parent = rock
+	local fire = Instance.new("ParticleEmitter")
+	fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+	fire.Color = ColorSequence.new(Color3.fromRGB(255, 200, 100), Color3.fromRGB(255, 70, 20))
+	fire.LightEmission = 1
+	fire.Size = NumberSequence.new(size * 1.1, size * 0.2)
+	fire.Transparency = NumberSequence.new(0.1, 1)
+	fire.Lifetime = NumberRange.new(0.3, 0.5)
+	fire.Rate = 40
+	fire.Speed = NumberRange.new(0, 1)
+	fire.Parent = rock
+	if size > 3 then
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 120, 40)
+		light.Range = size * 5
+		light.Brightness = 2
+		light.Parent = rock
+	end
+	return m
+end
+
+-- Throws a rock from a to b along an arc `height` studs high, tumbling all the way.
+local function throwRock(a: Vector3, b: Vector3, t: number, height: number, size: number)
+	local m = lavaRock(size)
+	local rock, core = m.PrimaryPart :: BasePart, m:FindFirstChild("Core") :: BasePart
+	local spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+	local twist = CFrame.Angles(0.6, 0.8, 0.3)
+	local start = os.clock()
+	local top = math.max(a.Y, b.Y) + height
+	m.Parent = workspace
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local e = os.clock() - start
+		local k = math.clamp(e / t, 0, 1)
+		local flat = a:Lerp(b, k)
+		local y = (1 - k) ^ 2 * a.Y + 2 * (1 - k) * k * top + k ^ 2 * b.Y
+		local cf = CFrame.new(flat.X, y, flat.Z) * CFrame.Angles(spin.X * e, spin.Y * e, spin.Z * e)
+		if rock.Parent then
+			rock.CFrame = cf
+			core.CFrame = cf * twist
+		end
+		if k >= 1 or not m.Parent then
+			conn:Disconnect()
+			m:Destroy()
+		end
+	end)
+	return m
+end
+
+-- A crack of lightning inside the ash cloud: a few jagged neon segments, gone in a blink.
+local function ashLightning(at: Vector3)
+	local folder = Instance.new("Folder")
+	folder.Name = "AshLightning"
+	local p = at
+	local dir = Vector3.new(math.random() - 0.5, -0.4 - math.random() * 0.6, math.random() - 0.5).Unit
+	for _ = 1, math.random(5, 8) do
+		local step = (dir + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 0.9).Unit * math.random(10, 22)
+		local q = p + step
+		local seg = Instance.new("Part")
+		seg.Anchored, seg.CanCollide, seg.CanQuery, seg.CanTouch, seg.CastShadow = true, false, false, false, false
+		seg.Material = Enum.Material.Neon
+		seg.Color = Color3.fromRGB(255, 236, 255)
+		seg.Size = Vector3.new(0.7, 0.7, step.Magnitude)
+		seg.CFrame = CFrame.lookAt((p + q) / 2, q)
+		seg.Parent = folder
+		p = q
+	end
+	local flash = Instance.new("PointLight")
+	flash.Color = Color3.fromRGB(220, 200, 255)
+	flash.Range = 60
+	flash.Brightness = 6
+	flash.Parent = folder:FindFirstChildWhichIsA("BasePart")
+	folder.Parent = workspace
+	Debris:AddItem(folder, 0.12 + math.random() * 0.1)
+end
+
+local function emitter(parent: Instance, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	for k, v in props do
+		(e :: any)[k] = v
+	end
+	e.Parent = parent
+	return e
+end
+
+-- The eruption itself: a towering ash column lit orange from below, a fountain of lava
+-- out of the crater, lightning flickering in the cloud and rocks flung out over the
+-- whole island. Purely visual; the server deals the damage (Events.lua).
+local function eruption(crater: Vector3, seconds: number)
+	local vent = Instance.new("Part")
+	vent.Name = "Eruption"
+	vent.Anchored, vent.CanCollide, vent.CanQuery, vent.CanTouch, vent.Transparency = true, false, false, false, 1
+	vent.Size = Vector3.new(36, 2, 36)
+	vent.CFrame = CFrame.new(crater + Vector3.new(0, 4, 0))
+	vent.Parent = workspace
+	local smoke = "rbxasset://textures/particles/smoke_main.dds"
+	local column = emitter(vent, {
+		Texture = smoke,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 90, 60)),
+			ColorSequenceKeypoint.new(0.1, Color3.fromRGB(84, 80, 82)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(62, 60, 64)),
+		}),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 20), NumberSequenceKeypoint.new(0.3, 50), NumberSequenceKeypoint.new(1, 110) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(0.08, 0.25), NumberSequenceKeypoint.new(0.7, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(14, 20),
+		-- A wide spread of speeds against the drag: each puff stops at its own height, so
+		-- they stack into a tall column instead of bunching into one ball, and the wind
+		-- leans the top over.
+		Speed = NumberRange.new(30, 150),
+		Drag = 0.2,
+		SpreadAngle = Vector2.new(7, 7),
+		Acceleration = Vector3.new(7, 1, 3),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-12, 12),
+		Rate = 60,
+	})
+	-- High up, the column spreads into a billowing cloud that drifts with the wind.
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, 300, 0)
+	top.Parent = vent
+	local cloud = emitter(top, {
+		Texture = smoke,
+		Color = ColorSequence.new(Color3.fromRGB(82, 78, 82), Color3.fromRGB(62, 60, 64)),
+		Size = NumberSequence.new(90, 260),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.18), NumberSequenceKeypoint.new(0.8, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(16, 24),
+		Speed = NumberRange.new(15, 45),
+		Drag = 0.05,
+		SpreadAngle = Vector2.new(85, 85),
+		Acceleration = Vector3.new(6, 0, 3),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-8, 8),
+		Rate = 0,
+	})
+	-- It builds up as the column reaches it.
+	task.delay(5, function()
+		if cloud.Parent then
+			cloud.Rate = 16
+		end
+	end)
+	-- The glow at the bottom of the column, where the lava lights the smoke up.
+	local glow = emitter(vent, {
+		Texture = smoke,
+		Color = ColorSequence.new(Color3.fromRGB(255, 140, 60), Color3.fromRGB(150, 60, 30)),
+		LightEmission = 0.6,
+		Size = NumberSequence.new(26, 70),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(2, 3.5),
+		Speed = NumberRange.new(60, 80),
+		SpreadAngle = Vector2.new(12, 12),
+		Rotation = NumberRange.new(0, 360),
+		Rate = 16,
+	})
+	local fountain = emitter(vent, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 70, 20)),
+		LightEmission = 1,
+		Size = NumberSequence.new(9, 2),
+		Lifetime = NumberRange.new(3.5, 5),
+		Speed = NumberRange.new(120, 170),
+		SpreadAngle = Vector2.new(18, 18),
+		Acceleration = Vector3.new(0, -60, 0),
+		Rate = 140,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 110, 40)
+	light.Range = 60
+	light.Brightness = 8
+	light.Shadows = true
+	-- Up at the rim, so the glow spills over it onto the cloud and the slopes.
+	local lamp = Instance.new("Attachment")
+	lamp.Position = Vector3.new(0, 75, 0)
+	lamp.Parent = vent
+	light.Parent = lamp
+	local stop = os.clock() + seconds
+	task.spawn(function()
+		while os.clock() < stop do
+			light.Brightness = 6 + math.random() * 4
+			-- Rocks flung out over the island, big ones now and then.
+			local a = math.random() * math.pi * 2
+			local d = 60 + math.random() * 420
+			local to = crater + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { workspace.Terrain }
+			local hit = workspace:Raycast(to + Vector3.new(0, 400, 0), Vector3.new(0, -700, 0), params)
+			if hit then
+				to = hit.Position
+			end
+			local size = if math.random() < 0.15 then 5 + math.random() * 4 else 1.5 + math.random() * 2.5
+			local flight = 2.6 + d / 160 + math.random()
+			throwRock(crater + Vector3.new(0, 8, 0), to, flight, 90 + math.random() * 120, size)
+			if math.random() < 0.18 then
+				ashLightning(crater + Vector3.new((math.random() - 0.5) * 80, 160 + math.random() * 160, (math.random() - 0.5) * 80))
+			end
+			task.wait(0.12 + math.random() * 0.22)
+		end
+		column.Enabled, glow.Enabled, fountain.Enabled, cloud.Enabled = false, false, false, false
+		TweenService:Create(light, TweenInfo.new(6), { Brightness = 0 }):Play()
+		Debris:AddItem(vent, 30)
+	end)
+end
+
 function Effects.worldFx(kind: string, a: any, b: any, c: any)
 	if kind == "quake" then
 		quake(a, b, c)
 	elseif kind == "sky" then
 		sky(a, b, c)
 	elseif kind == "bomb" then
-		local p = fireball(math.random(25, 40) / 10, Color3.fromRGB(255, 120, 40), Color3.fromRGB(255, 200, 80))
-		p.CFrame = CFrame.new(a)
-		arc(p, a, b, c, math.random(60, 110))
-		Debris:AddItem(p, c + 0.05)
+		throwRock(a, b, c, math.random(60, 110), math.random(30, 45) / 10)
+	elseif kind == "eruption" then
+		eruption(a, b)
 	elseif kind == "ejecta" then
-		-- An Obsidian Spire on its way out of the volcano (lands where it bursts up).
-		local p = hotRock(math.random(36, 50) / 10)
-		p.CFrame = CFrame.new(a)
-		arc(p, a, b, c, math.random(90, 140), 4)
-		Debris:AddItem(p, c + 0.05)
+		-- An Obsidian Spire on its way out of the volcano (lands where it bursts up):
+		-- a bigger lump than the lava bombs, flung higher.
+		throwRock(a, b, c, math.random(90, 140), math.random(55, 70) / 10)
 	elseif kind == "flake" then
 		-- A flake breaking off an Obsidian Spire (or one crumbling away): b is "obsidian"
 		-- or "moon", c how big a burst.

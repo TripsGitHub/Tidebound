@@ -73,7 +73,7 @@ local function groundAt(x: number, z: number): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
-	return workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -600, 0), params)
+	return workspace:Raycast(Vector3.new(x, 500, z), Vector3.new(0, -800, 0), params)
 end
 
 -- Removes an event node later if it's still there and nobody broke it.
@@ -309,8 +309,11 @@ function Events.erupt()
 	Remotes.WorldFx:FireAllClients("quake", crater, cfg.EruptionWarning, 0.35)
 	task.wait(cfg.EruptionWarning)
 	Remotes.WorldFx:FireAllClients("quake", crater, 6, 1.6)
-	Remotes.WorldFx:FireAllClients("sky", Color3.fromRGB(255, 150, 110), 45, "eruption")
+	Remotes.WorldFx:FireAllClients("sky", Color3.fromRGB(255, 200, 172), 45, "eruption")
 	Remotes.WorldFx:FireAllClients("impact", crater, 40, "lava")
+	-- The big show (all drawn by each client): an ash column with lightning in it, a
+	-- lava fountain, and volcanic rock flung out over the island.
+	Remotes.WorldFx:FireAllClients("eruption", crater, 45)
 	-- Lava bombs: arcs of molten rock rain over the island for half a minute. Where
 	-- they land they hurt, and sometimes leave a shard or two of obsidian.
 	task.spawn(function()
@@ -544,8 +547,44 @@ function Events.meteorShower()
 	end
 end
 
+-- Between eruptions the crater still smoulders: a thin column of smoke and a red glow
+-- that can be seen from the neighbouring islands.
+local function idleVent()
+	local ember = island("Ember Isle")
+	local top = ember and groundAt(ember.x, ember.z)
+	if not top then
+		return
+	end
+	local p = Instance.new("Part")
+	p.Name = "CraterVent"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Transparency = 1
+	p.Size = Vector3.new(30, 2, 30)
+	p.CFrame = CFrame.new(top.Position + Vector3.new(0, 4, 0))
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(150, 140, 140), Color3.fromRGB(110, 106, 108))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 14), NumberSequenceKeypoint.new(1, 60) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(12, 18)
+	smoke.Speed = NumberRange.new(10, 16)
+	smoke.SpreadAngle = Vector2.new(10, 10)
+	smoke.Acceleration = Vector3.new(2.5, 0.5, 1)
+	smoke.RotSpeed = NumberRange.new(-10, 10)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.Rate = 3
+	smoke.Parent = p
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 110, 40)
+	light.Range = 60
+	light.Brightness = 2.5
+	light.Parent = p
+	p.Parent = workspace
+end
+
 function Events.start()
 	local cfg = Config.Events
+	task.spawn(idleVent)
 	task.spawn(function()
 		while true do
 			task.wait(rng:NextNumber(cfg.EruptionEvery[1], cfg.EruptionEvery[2]))

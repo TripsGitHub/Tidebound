@@ -5,10 +5,10 @@ local Store = {}
 
 -- Crates for Shells (opened from the bag like any crate).
 Store.CRATES = {
-	{ id = "buy_supply", item = "supply_crate", price = 25 },
-	{ id = "buy_rare", item = "rare_crate", price = 90 },
-	{ id = "buy_epic", item = "epic_crate", price = 260 },
-	{ id = "buy_mythic", item = "mythic_crate", price = 720 },
+	{ id = "buy_supply", item = "supply_crate", price = 150 },
+	{ id = "buy_rare", item = "rare_crate", price = 700 },
+	{ id = "buy_epic", item = "epic_crate", price = 2400 },
+	{ id = "buy_mythic", item = "mythic_crate", price = 7500 },
 }
 
 -- Cosmetics: none yet (designed later). Kept so the Shop code and saves still work.

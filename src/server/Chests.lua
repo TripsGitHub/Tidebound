@@ -73,7 +73,7 @@ function Chests.setup(model: Model, saved: any)
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = c
-		prompt.Triggered:Connect(function(player)
+		require(script.Parent.Use).bind(prompt, function(player)
 			if not canOpen(player, model) then
 				Remotes.Notify:FireClient(player, if model:GetAttribute("Locked") then "That chest is locked" else "That chest isn't yours", "warn")
 				return
@@ -99,6 +99,22 @@ function Chests.setup(model: Model, saved: any)
 			end
 		end
 	end)
+end
+
+-- Empties a chest (or cart) and returns what was in it, closing it for anyone
+-- looking in. Used when a cart is packed up.
+function Chests.takeAll(model: Model): { [string]: number }
+	local box = contents[model] or {}
+	contents[model] = {}
+	for p in viewers[model] or {} do
+		if p.Parent then
+			Remotes.ChestState:FireClient(p, nil)
+		end
+	end
+	if viewers[model] then
+		table.clear(viewers[model])
+	end
+	return box
 end
 
 function Chests.export(model: Model): { [string]: number }?

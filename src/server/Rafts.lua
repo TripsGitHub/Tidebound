@@ -192,7 +192,7 @@ function Rafts.launch(player: Player, itemId: unknown)
 	local r: Raft = { model = model, root = raftRoot, seat = seat, owner = player, itemId = itemId, yaw = yaw, speed = 0, vel = vel, align = align }
 	active[player] = r
 
-	prompt.Triggered:Connect(function(who)
+	require(script.Parent.Use).bind(prompt, function(who)
 		if who ~= player then
 			Remotes.Notify:FireClient(who, "That raft isn't yours", "warn")
 		elseif seat.Occupant then

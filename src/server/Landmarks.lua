@@ -4,6 +4,7 @@
 -- rooms deep in the caves, which are kept empty for traders and events later.
 local Landmarks = {}
 
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Props = require(script.Parent.Props)
 local WorldBake = require(script.Parent.WorldBake)
 local Meshes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Meshes"))
@@ -33,6 +34,34 @@ local function wedge(parent: Instance, props): WedgePart
 	return p
 end
 
+-- A landmark piece from the Blender set 8 meshes (landmarks8.obj), fitted to the
+-- block it replaces: same Size and CFrame. props.Color recolours the main part
+-- (props.Recolour names it, "Stone" by default) and props.Material re-skins the stone
+-- parts. Falls back to the plain block while the meshes aren't imported.
+local STONY = { Stone = true, Trim = true, Foot = true, Bark = true }
+local function piece(parent: Instance, mesh: string, props): Instance
+	local model = Meshes.has(mesh) and Meshes.build(mesh, { fit = props.Size, centre = true, collide = props.CanCollide ~= false })
+	if model then
+		model.Name = props.Name or mesh
+		model:PivotTo(props.CFrame)
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") then
+				if props.Color and p.Name == (props.Recolour or "Stone") then
+					p.Color = props.Color
+				end
+				if props.Material and STONY[p.Name] then
+					p.Material = props.Material
+				end
+			end
+		end
+		model.Parent = parent
+		return model
+	end
+	local block = table.clone(props)
+	block.Recolour = nil
+	return part(parent, block)
+end
+
 -- Terrain rock, so a landmark made of stone is part of the island and not a pile of
 -- bricks on top of it: balls filled along a line from a (radius r0) to b (radius r1).
 local function rockLine(a: Vector3, b: Vector3, r0: number, r1: number, mat: Enum.Material)
@@ -50,6 +79,14 @@ local function nameSign(model: Model, _text: string, at: Vector3)
 	part(model, { Name = "SignAnchor", Size = Vector3.one, CFrame = CFrame.new(at), Transparency = 1, CanCollide = false, CanQuery = false })
 end
 
+local function groundParams(): RaycastParams
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Include
+	p.FilterDescendantsInstances = { workspace.Terrain }
+	p.IgnoreWater = true
+	return p
+end
+
 -- Each builder gets the hole's centre (on the ground) and puts the landmark round it.
 -- Everything stands at least 11 studs from the centre, so the hole stays open.
 local BUILDERS = {}
@@ -59,7 +96,7 @@ function BUILDERS.clover(m: Model, c: Vector3, groundAt)
 	for i = 0, 15 do
 		local a = i / 16 * math.pi * 2
 		local p = c + Vector3.new(math.cos(a) * 12, 0, math.sin(a) * 12)
-		part(m, { Name = "WellStone", Size = Vector3.new(5, 4 + (i % 3), 3), CFrame = CFrame.lookAt(p + Vector3.new(0, 1.5, 0), c + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(150, 146, 138), Material = Enum.Material.Cobblestone })
+		piece(m, "lm_well_stone", { Name = "WellStone", Size = Vector3.new(5, 4 + (i % 3), 3), CFrame = CFrame.lookAt(p + Vector3.new(0, 1.5, 0), c + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(150, 146, 138), Material = Enum.Material.Cobblestone })
 	end
 	for i = 0, 3 do
 		local a = i / 4 * math.pi * 2 + math.pi / 4
@@ -81,7 +118,7 @@ function BUILDERS.hills(m: Model, c: Vector3, groundAt)
 		local a = i / 18 * math.pi * 2
 		local h = 14 + math.sin(i * 1.7) * 5 + rng:NextNumber(0, 4)
 		local p = c + Vector3.new(math.cos(a) * 13, 0, math.sin(a) * 13)
-		part(m, { Name = "Bark", Size = Vector3.new(5.4, h, 3.4), CFrame = CFrame.lookAt(p + Vector3.new(0, h / 2 - 2, 0), c + Vector3.new(0, h / 2 - 2, 0)), Color = bark, Material = Enum.Material.Wood })
+		piece(m, "lm_bark", { Name = "Bark", Size = Vector3.new(5.4, h, 3.4), CFrame = CFrame.lookAt(p + Vector3.new(0, h / 2 - 2, 0), c + Vector3.new(0, h / 2 - 2, 0)), Color = bark, Material = Enum.Material.Wood })
 		if i % 3 == 0 then
 			local r = c + Vector3.new(math.cos(a) * 19, 0, math.sin(a) * 19)
 			part(m, { Name = "Root", Size = Vector3.new(3, 3, 12), CFrame = CFrame.lookAt(r + Vector3.new(0, 0.5, 0), c + Vector3.new(0, 4, 0)), Color = bark, Material = Enum.Material.Wood })
@@ -99,6 +136,9 @@ end
 function BUILDERS.rock(m: Model, c: Vector3, groundAt)
 	local rock = Enum.Material.Rock
 	for side = -1, 1, 2 do
+		-- The feet go well down into the hill, so on a slope neither leg is left
+		-- standing on air.
+		rockLine(c + Vector3.new(side * 21, -18, 1), c + Vector3.new(side * 20, -6, 1), 8.5, 7.5, rock)
 		rockLine(c + Vector3.new(side * 20, -6, 1), c + Vector3.new(side * 15, 22, 0), 7.5, 5.5, rock)
 		rockLine(c + Vector3.new(side * 15, 22, 0), c + Vector3.new(side * 12, 30, 0), 5.5, 5, rock)
 	end
@@ -115,7 +155,7 @@ function BUILDERS.snow(m: Model, c: Vector3, groundAt)
 		local a = i / 9 * math.pi * 2
 		local h = 18 + (i % 3) * 8
 		local p = c + Vector3.new(math.cos(a) * 14, 0, math.sin(a) * 14)
-		part(m, { Name = "Spire", Size = Vector3.new(3.6, h, 3.6), CFrame = CFrame.new(p + Vector3.new(0, h / 2 - 1, 0)) * CFrame.Angles(math.cos(a) * 0.18, a, math.sin(a) * 0.18), Color = Color3.fromRGB(170, 220, 245), Material = Enum.Material.Glass, Transparency = 0.25 })
+		piece(m, "lm_ice_spire", { Name = "Spire", Size = Vector3.new(3.6, h, 3.6), CFrame = CFrame.new(p + Vector3.new(0, h / 2 - 1, 0)) * CFrame.Angles(math.cos(a) * 0.18, a, math.sin(a) * 0.18), Color = Color3.fromRGB(170, 220, 245), Recolour = "IceGem", Material = Enum.Material.Glass, Transparency = 0.25 })
 	end
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(160, 220, 255)
@@ -130,9 +170,19 @@ function BUILDERS.marsh(m: Model, c: Vector3, groundAt)
 		local a = i / 7 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
 		local h = rng:NextNumber(12, 24)
 		local p = c + Vector3.new(math.cos(a) * 15, 0, math.sin(a) * 15)
-		part(m, { Name = "Stalk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 2.6, 2.6), CFrame = CFrame.new(p + Vector3.new(0, h / 2 - 1, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(226, 214, 186), Material = Enum.Material.SmoothPlastic })
-		local cap = part(m, { Name = "Cap", Shape = Enum.PartType.Ball, Size = Vector3.new(h * 0.7, h * 0.28, h * 0.7), CFrame = CFrame.new(p + Vector3.new(0, h, 0)), Color = if i % 2 == 0 then Color3.fromRGB(120, 210, 90) else Color3.fromRGB(170, 90, 200), Material = Enum.Material.Neon })
-		cap.Transparency = 0.15
+		local capColour = if i % 2 == 0 then Color3.fromRGB(120, 210, 90) else Color3.fromRGB(170, 90, 200)
+		-- The Blender toadstool (curved stalk, skirt, spotted glowing cap) when it's in
+		-- the place; otherwise a cylinder stalk and a flattened glowing cap.
+		local size = Vector3.new(h * 0.72, h * 1.16, h * 0.72)
+		local whole = Meshes.has("lm_toadstool") and piece(m, "lm_toadstool", { Name = "Toadstool", Size = size, CFrame = CFrame.new(p + Vector3.new(0, size.Y / 2 - 1, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), Color = capColour, Recolour = "CapGlow" })
+		if not whole then
+			part(m, { Name = "Stalk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 2.6, 2.6), CFrame = CFrame.new(p + Vector3.new(0, h / 2 - 1, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(226, 214, 186), Material = Enum.Material.SmoothPlastic })
+			local cap = part(m, { Name = "Cap", Size = Vector3.new(h * 0.7, h * 0.28, h * 0.7), CFrame = CFrame.new(p + Vector3.new(0, h, 0)), Color = capColour, Material = Enum.Material.Neon })
+			local dome = Instance.new("SpecialMesh")
+			dome.MeshType = Enum.MeshType.Sphere
+			dome.Parent = cap
+			cap.Transparency = 0.15
+		end
 	end
 	return "The Toadstool Sink", 34
 end
@@ -147,12 +197,7 @@ function BUILDERS.ember(m: Model, c: Vector3, groundAt)
 		T:FillBall(p, 5 + (i % 2), Enum.Material.Basalt)
 	end
 	local core = part(m, { Name = "Smoke", Size = Vector3.one, CFrame = CFrame.new(c + Vector3.new(0, 2, 0)), Transparency = 1, CanCollide = false, CanQuery = false })
-	local smoke = Instance.new("Smoke")
-	smoke.Color = Color3.fromRGB(80, 76, 80)
-	smoke.Size = 12
-	smoke.RiseVelocity = 8
-	smoke.Opacity = 0.25
-	smoke.Parent = core
+	Flames.smoke(core, { size = 12, colour = Color3.fromRGB(80, 76, 80), rise = 8, opacity = 0.3 })
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 120, 50)
 	light.Range = 26
@@ -180,6 +225,7 @@ end
 function BUILDERS.atoll(m: Model, c: Vector3, groundAt)
 	local reef = Enum.Material.Limestone
 	for side = -1, 1, 2 do
+		rockLine(c + Vector3.new(side * 19, -16, 0), c + Vector3.new(side * 18, -5, 0), 7, 6, reef)
 		rockLine(c + Vector3.new(side * 18, -5, 0), c + Vector3.new(side * 14, 14, 0), 6, 4.5, reef)
 	end
 	for k = 0, 12 do
@@ -196,12 +242,22 @@ function BUILDERS.atoll(m: Model, c: Vector3, groundAt)
 		local size = if i <= 4 then rng:NextNumber(3.5, 5) else rng:NextNumber(2.5, 3.5)
 		local col = corals[i % 3 + 1]
 		local at = c + o
+		-- Sit each clump on the rock that's really there (the arch is terrain).
+		local hit = workspace:Raycast(at + Vector3.new(0, 12, 0), Vector3.new(0, -40, 0), groundParams())
+		if hit then
+			at = hit.Position + Vector3.new(0, size * 0.3, 0)
+		end
 		part(m, { Name = "Coral", Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = CFrame.new(at), Color = col, Material = Enum.Material.Pebble, CanCollide = false })
 		part(m, { Name = "Coral", Shape = Enum.PartType.Ball, Size = Vector3.one * size * 0.6, CFrame = CFrame.new(at + Vector3.new(size * 0.4, size * 0.3, 0)), Color = col:Lerp(Color3.new(1, 1, 1), 0.15), Material = Enum.Material.Pebble, CanCollide = false })
 	end
 	for i = 1, 8 do
 		local a = rng:NextNumber(0, math.pi * 2)
-		part(m, { Name = "Shell", Size = Vector3.new(1.6, 0.6, 1.6), CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 14, 0.3, math.sin(a) * 14)) * CFrame.Angles(0, a, 0.3), Color = Color3.fromRGB(250, 226, 200), CanCollide = false })
+		local at = c + Vector3.new(math.cos(a) * 14, 0, math.sin(a) * 14)
+		local hit = workspace:Raycast(at + Vector3.new(0, 20, 0), Vector3.new(0, -40, 0), groundParams())
+		if hit then
+			at = hit.Position
+		end
+		part(m, { Name = "Shell", Size = Vector3.new(1.6, 0.6, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, a, 0.3), Color = Color3.fromRGB(250, 226, 200), CanCollide = false })
 	end
 	return "The Coral Arch", 28
 end
@@ -244,7 +300,10 @@ function BUILDERS.ruins(m: Model, c: Vector3, groundAt)
 		local a = i / 12 * math.pi * 2
 		local h = if i % 3 == 0 then 6 else 22
 		local p = c + Vector3.new(math.cos(a) * 18, 0, math.sin(a) * 18)
-		part(m, { Name = "Column", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 4, 4), CFrame = CFrame.new(p + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = stone, Material = Enum.Material.Limestone })
+		local col = Meshes.has("lm_column") and piece(m, if h > 10 then "lm_column" else "lm_column_broken", { Name = "Column", Size = Vector3.new(5, h, 5), CFrame = CFrame.new(p + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, a, 0), Color = stone, Material = Enum.Material.Limestone })
+		if not col then
+			part(m, { Name = "Column", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 4, 4), CFrame = CFrame.new(p + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = stone, Material = Enum.Material.Limestone })
+		end
 		if h > 10 and i % 2 == 0 then
 			local q = c + Vector3.new(math.cos(a + 0.26) * 18, 0, math.sin(a + 0.26) * 18)
 			part(m, { Name = "Lintel", Size = Vector3.new(4, 3, 10), CFrame = CFrame.lookAt((p + q) / 2 + Vector3.new(0, h + 1.5, 0), q + Vector3.new(0, h + 1.5, 0)), Color = stone, Material = Enum.Material.Limestone })
@@ -285,44 +344,17 @@ function BUILDERS.skull(m: Model, c: Vector3, groundAt)
 	return "Skull Rock", 40
 end
 
--- Banana Isle: the Banana Giant, a palm ten times the size of any other, bent over
--- the island with a crown of huge fronds and great hanging hands of bananas.
+-- Banana Isle: the Banana Giant, a banana plant five times the size of any other,
+-- with leaves like sails and a great hanging bunch. It can be chopped down for a
+-- pile of bananas (WorldBuilder turns its Trunk, Frond and Banana parts into a node).
 function BUILDERS.fruit(m: Model, c: Vector3, groundAt)
-	local bark, barkDark = Color3.fromRGB(176, 124, 70), Color3.fromRGB(140, 96, 54)
 	local base = c + Vector3.new(14, 0, 0)
-	local p = base
-	local dir = Vector3.new(-0.25, 1, 0).Unit
-	for k = 0, 13 do
-		local w = 5.5 - k * 0.22
-		local seg = Props.part(m, { Name = "Trunk", Size = Vector3.new(w, 4.2, w), CFrame = CFrame.lookAt(p, p + Vector3.new(1, 0, 0), dir) * CFrame.Angles(0, k * 0.3, 0), Color = if k % 2 == 0 then bark else barkDark, Material = Enum.Material.Wood })
-		seg.CFrame = CFrame.fromMatrix(p + dir * 2, dir:Cross(Vector3.zAxis).Unit, dir) * CFrame.Angles(0, k * 0.3, 0)
-		p = p + dir * 4
-		dir = (dir + Vector3.new(-0.06, -0.01, 0)).Unit
+	local hit = groundAt and groundAt(base.X, base.Z)
+	if hit then
+		base = Vector3.new(base.X, hit.Position.Y - 1, base.Z)
 	end
-	local top = p
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2
-		local out = Vector3.new(math.cos(a), 0, math.sin(a))
-		local tip = top + out * 22 + Vector3.new(0, -7, 0)
-		local mid = (top + tip) / 2
-		Props.part(m, { Class = "WedgePart", Name = "Frond", Size = Vector3.new(0.6, 3, (tip - top).Magnitude), CFrame = CFrame.lookAt(mid, tip) * CFrame.Angles(0, 0, math.pi / 2), Color = if i % 2 == 0 then Color3.fromRGB(110, 180, 60) else Color3.fromRGB(140, 200, 70), Material = Enum.Material.Grass, CanCollide = false })
-	end
-	-- Three hands of bananas hanging under the crown: rings of curved fingers.
-	for h = 0, 2 do
-		local a = h / 3 * math.pi * 2 + 0.4
-		local hang = top + Vector3.new(math.cos(a) * 3, -4 - h * 0.8, math.sin(a) * 3)
-		Props.part(m, { Name = "Trunk", Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(hang + Vector3.new(0, 1.5, 0)), Color = Color3.fromRGB(110, 140, 60), Material = Enum.Material.Wood, CanCollide = false })
-		for row = 0, 2 do
-			for k = 0, 7 do
-				local b = k / 8 * math.pi * 2
-				local out = Vector3.new(math.cos(b), 0, math.sin(b))
-				local at = hang + Vector3.new(0, -row * 1.3, 0) + out * 1.2
-				local ripe = (h + row + k) % 5 ~= 0
-				Props.part(m, { Name = "Banana", Size = Vector3.new(0.7, 2.6, 0.7), CFrame = CFrame.lookAt(at, at + out) * CFrame.Angles(-0.9, 0, 0), Color = if ripe then Color3.fromRGB(250, 214, 70) else Color3.fromRGB(170, 200, 70), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-			end
-		end
-	end
-	return "The Banana Giant", (top - c).Y + 6
+	require(script.Parent.BananaPlant).build(m, CFrame.new(base), 5, { hands = 6, seed = 4242 })
+	return "The Banana Giant", 8 * 5 + 6
 end
 
 -- Maw Rock: a broken stone shrine round a dark hollow, the sign that the
@@ -338,8 +370,13 @@ function BUILDERS.maw(m: Model, c: Vector3, groundAt)
 		local y = if hit then hit.Position.Y else c.Y
 		local h = if i % 3 == 0 then rng:NextNumber(4, 7) else rng:NextNumber(10, 16)
 		local cf = CFrame.lookAt(Vector3.new(at.X, y, at.Z), Vector3.new(c.X, y, c.Z)) * CFrame.Angles(math.rad(rng:NextNumber(-3, 3)), 0, math.rad(rng:NextNumber(-3, 3)))
-		Props.part(m, { Name = "PillarFoot", Size = Vector3.new(5.5, 2, 5.5), CFrame = cf * CFrame.new(0, 0.4, 0), Color = dark, Material = Enum.Material.Basalt })
-		Props.part(m, { Name = "Pillar", Size = Vector3.new(4, h, 4), CFrame = cf * CFrame.new(0, h / 2, 0), Color = stone, Material = Enum.Material.Slate })
+		if Meshes.has("lm_pillar") then
+			-- One chipped pillar mesh with its own dark foot.
+			piece(m, "lm_pillar", { Name = "Pillar", Size = Vector3.new(5.5, h + 1.6, 5.5), CFrame = cf * CFrame.new(0, (h + 1.6) / 2 - 0.6, 0), Color = stone, Material = Enum.Material.Slate })
+		else
+			Props.part(m, { Name = "PillarFoot", Size = Vector3.new(5.5, 2, 5.5), CFrame = cf * CFrame.new(0, 0.4, 0), Color = dark, Material = Enum.Material.Basalt })
+			Props.part(m, { Name = "Pillar", Size = Vector3.new(4, h, 4), CFrame = cf * CFrame.new(0, h / 2, 0), Color = stone, Material = Enum.Material.Slate })
+		end
 		local r = Props.part(m, { Name = "Rune", Size = Vector3.new(1.4, 1.4, 0.3), CFrame = cf * CFrame.new(0, math.min(h - 1.5, 5), -2.1) * CFrame.Angles(0, 0, math.pi / 4), Color = rune, Material = Enum.Material.Neon, CanCollide = false })
 		r.CastShadow = false
 		if i % 3 == 0 then
@@ -373,8 +410,11 @@ function BUILDERS.tide(m: Model, c: Vector3, groundAt)
 		local h = 16 + (i % 3) * 4
 		local look = CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(c.X, y, c.Z))
 		local tilt = CFrame.Angles(math.rad(rng:NextNumber(-4, 4)), 0, math.rad(rng:NextNumber(-4, 4)))
-		part(m, { Name = "TideStone", Size = Vector3.new(4.5, h, 3), CFrame = look * tilt * CFrame.new(0, h / 2 - 1, 0), Color = stone, Material = Enum.Material.Slate })
-		part(m, { Name = "TideStoneCap", Size = Vector3.new(3.6, 2, 2.4), CFrame = look * tilt * CFrame.new(0, h - 0.4, 0) * CFrame.Angles(0, 0, 0.25), Color = stone:Lerp(Color3.new(1, 1, 1), 0.12), Material = Enum.Material.Slate })
+		piece(m, "lm_standing_stone", { Name = "TideStone", Size = Vector3.new(4.5, h, 3), CFrame = look * tilt * CFrame.new(0, h / 2 - 1, 0), Color = stone, Material = Enum.Material.Slate })
+		-- The block cap only goes on the plain block stones (the mesh has its own mossy top).
+		if not Meshes.has("lm_standing_stone") then
+			part(m, { Name = "TideStoneCap", Size = Vector3.new(3.6, 2, 2.4), CFrame = look * tilt * CFrame.new(0, h - 0.4, 0) * CFrame.Angles(0, 0, 0.25), Color = stone:Lerp(Color3.new(1, 1, 1), 0.12), Material = Enum.Material.Slate })
+		end
 		local band = part(m, { Name = "SeaGlass", Size = Vector3.new(4.7, 1.2, 3.2), CFrame = look * tilt * CFrame.new(0, h * 0.62, 0), Color = glass, Material = Enum.Material.Glass, Transparency = 0.2 })
 		band.CanCollide = false
 		if i % 3 == 0 then
@@ -392,7 +432,7 @@ function BUILDERS.default(m: Model, c: Vector3, groundAt)
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2
 		local p = c + Vector3.new(math.cos(a) * 12, 0, math.sin(a) * 12)
-		part(m, { Name = "Standing", Size = Vector3.new(3, 9 + (i % 2) * 5, 2), CFrame = CFrame.lookAt(p + Vector3.new(0, 4, 0), c + Vector3.new(0, 4, 0)), Color = Color3.fromRGB(140, 134, 124), Material = Enum.Material.Slate })
+		piece(m, "lm_standing_stone", { Name = "Standing", Size = Vector3.new(3, 9 + (i % 2) * 5, 2), CFrame = CFrame.lookAt(p + Vector3.new(0, 4, 0), c + Vector3.new(0, 4, 0)), Color = Color3.fromRGB(140, 134, 124), Material = Enum.Material.Slate })
 	end
 	return "Standing Stones", 22
 end
@@ -442,7 +482,15 @@ function DETAIL.ember(m, c)
 	Props.emitter(m, c + Vector3.new(0, 3, 0), Vector3.new(10, 2, 10), "embers")
 	for i = 0, 5 do
 		local p = ring(c, rng:NextNumber(18, 24), i * 1.05)
-		local crack = Props.part(m, { Name = "LavaCrack", Size = Vector3.new(0.8, 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.new(p + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), Color = Color3.fromRGB(255, 110, 40), Material = Enum.Material.Neon, CanCollide = false })
+		-- Lie flat on the ground there (the vent can sit on the volcano's slope).
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { workspace.Terrain }
+		local hit = workspace:Raycast(p + Vector3.new(0, 40, 0), Vector3.new(0, -80, 0), params)
+		local up = if hit then hit.Normal else Vector3.yAxis
+		local at = if hit then hit.Position else p
+		local fwd = up:Cross(Vector3.new(math.cos(i), 0, math.sin(i))).Unit
+		local crack = Props.part(m, { Name = "LavaCrack", Size = Vector3.new(0.8, 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.lookAt(at, at + fwd, up) * CFrame.new(0, -0.05, 0), Color = Color3.fromRGB(255, 110, 40), Material = Enum.Material.Neon, CanCollide = false })
 		crack.CastShadow = false
 	end
 end
@@ -577,10 +625,7 @@ function Landmarks.mawGate(mouth: Vector3, out: Vector3, groundAt): Model
 		-- Brazier on a plinth, out in front of the pillar.
 		block("Plinth", Vector3.new(4, 6, 4), Vector3.new(side * 23, 2, -6), stone)
 		local bowl = Props.part(m, { Name = "Brazier", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 5, 5), CFrame = look * CFrame.new(side * 23, 6, -6) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(60, 54, 50), Material = Enum.Material.Metal })
-		local fire = Instance.new("Fire")
-		fire.Size, fire.Heat = 6, 9
-		fire.Color, fire.SecondaryColor = Color3.fromRGB(255, 120, 40), Color3.fromRGB(255, 200, 80)
-		fire.Parent = bowl
+		Flames.add(bowl, { size = 4.5, colour = Color3.fromRGB(255, 120, 40), tip = Color3.fromRGB(255, 200, 80) })
 		local l = Instance.new("PointLight")
 		l.Color, l.Range, l.Brightness = Color3.fromRGB(255, 140, 70), 26, 1.6
 		l.Parent = bowl

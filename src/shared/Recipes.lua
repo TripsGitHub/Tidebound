@@ -16,10 +16,9 @@ local Recipes = {
 	{ id = "stone_boots", tab = "Armour", level = 4, cost = { stone = 6, leather = 2 } },
 	{ id = "stone_helmet", tab = "Armour", level = 5, cost = { stone = 10, leather = 2 } },
 	{ id = "stone_legs", tab = "Armour", level = 5, cost = { stone = 14, leather = 3 } },
-	{ id = "stone_body", tab = "Armour", level = 6, cost = { stone = 18, leather = 4, stick = 4 } },
+	{ id = "stone_body", tab = "Armour", level = 6, cost = { stone = 18, leather = 4 } },
 	{ id = "aqua_mask", tab = "Armour", level = 6, cost = { leather = 4, sticky_slime = 6, stone = 4 } },
 	{ id = "pearl_helm", tab = "Armour", level = 15, cost = { silver_bar = 8, sticky_slime = 10, leather = 6 } },
-	{ id = "hide_pack", tab = "Armour", level = 8, cost = { leather = 10, sticky_slime = 3 } },
 	{ id = "explorer_pack", tab = "Armour", level = 14, cost = { leather = 16, gold_bar = 4, sticky_slime = 4 } },
 
 
@@ -27,22 +26,22 @@ local Recipes = {
 	{ id = "maw_key", tab = "Tools", level = 9, cost = { key_fragment = 3, gold_bar = 4 } },
 	-- Trader-only gear (trader = which trader makes it, see Traders.lua). The
 	-- Blacksmith: boss gear and his own tools.
-	{ id = "fang_blade", tab = "Tools", level = 19, trader = "blacksmith", cost = { queen_fang = 1, diamond = 6, leather = 6 } },
-	{ id = "golem_harvester", tab = "Tools", level = 20, trader = "blacksmith", cost = { golem_heart = 1, obsidian = 8, stick = 6 } },
+	{ id = "fang_blade", tab = "Tools", level = 19, trader = "blacksmith", cost = { queen_fang = 1, diamond = 6, gold_bar = 3, leather = 4 } },
+	{ id = "golem_harvester", tab = "Tools", level = 20, trader = "blacksmith", cost = { golem_heart = 1, obsidian = 8, sunsteel_bar = 4 } },
 	{ id = "warden_pack", tab = "Armour", level = 19, trader = "blacksmith", cost = { warden_core = 1, amethyst = 4, leather = 12 } },
-	{ id = "ember_cleaver", tab = "Tools", level = 18, trader = "blacksmith", cost = { obsidian = 10, sunstone = 8, leather = 4 } },
-	{ id = "titan_harvester", tab = "Tools", level = 19, trader = "blacksmith", cost = { diamond = 8, obsidian = 6, moonstone = 4, stick = 6 } },
+	{ id = "ember_cleaver", tab = "Tools", level = 18, trader = "blacksmith", cost = { obsidian = 10, sunstone = 8, gold_bar = 4 } },
+	{ id = "titan_harvester", tab = "Tools", level = 19, trader = "blacksmith", cost = { diamond = 8, obsidian = 6, moonstone = 4, sunsteel_bar = 4 } },
 	-- The Reaper: the Soul Sword and its upgrades (each takes the last blade).
-	{ id = "soul_sword", tab = "Tools", level = 14, trader = "reaper", cost = { diamond = 6, sunstone = 4, leather = 4 } },
-	{ id = "soul_sword_2", tab = "Tools", level = 16, trader = "reaper", cost = { soul_sword = 1, soul = 4, amethyst = 6 } },
-	{ id = "soul_reaver", tab = "Tools", level = 18, trader = "reaper", cost = { soul_sword_2 = 1, soul = 10, obsidian = 6 } },
-	{ id = "reaper_scythe", tab = "Tools", level = 20, trader = "reaper", cost = { soul_reaver = 1, soul = 20, moonstone = 4 } },
+	{ id = "soul_sword", tab = "Tools", level = 14, trader = "reaper", cost = { diamond = 6, sunstone = 4, soul = 2 } },
+	{ id = "soul_sword_2", tab = "Tools", level = 16, trader = "reaper", cost = { soul_sword = 1, soul = 6, amethyst = 6 } },
+	{ id = "soul_reaver", tab = "Tools", level = 18, trader = "reaper", cost = { soul_sword_2 = 1, soul = 14, obsidian = 6, queen_fang = 1 } },
+	{ id = "reaper_scythe", tab = "Tools", level = 20, trader = "reaper", cost = { soul_reaver = 1, soul = 25, moonstone = 6, warden_core = 1 } },
 	-- The wandering merchant: crates and the rare crate-only materials.
 	{ id = "rare_crate", tab = "Tools", level = 4, trader = true, cost = { gold_ore = 8, leather = 6 } },
 	{ id = "epic_crate", tab = "Tools", level = 10, trader = true, cost = { diamond = 4, amethyst = 3 } },
 	{ id = "mythic_crate", tab = "Tools", level = 16, trader = true, cost = { moonstone = 6, diamond = 6, key_fragment = 2 } },
-	{ id = "star_shard", tab = "Tools", level = 15, trader = true, cost = { moonstone = 5, diamond = 3 } },
-	{ id = "abyss_pearl", tab = "Tools", level = 17, trader = true, cost = { moonstone = 8, obsidian = 6 } },
+	{ id = "star_shard", tab = "Tools", level = 15, trader = true, cost = { moonstone = 4, sunstone = 6, diamond = 2 } },
+	{ id = "abyss_pearl", tab = "Tools", level = 17, trader = true, cost = { moonstone = 6, amethyst = 3, obsidian = 4 } },
 	{ id = "ancient_rune", tab = "Tools", level = 17, trader = true, cost = { obsidian = 8, key_fragment = 3 } },
 
 	-- Slime armour: soaks up beasts' bites, weak against other players' blades.
@@ -62,11 +61,10 @@ local Recipes = {
 	{ id = "stone_wall", tab = "Buildables", level = 8, cost = { stone = 14, sticky_slime = 2 } },
 	{ id = "stone_gate", tab = "Buildables", level = 8, cost = { stone = 14, log = 4, sticky_slime = 2 } },
 	{ id = "wood_floor", tab = "Buildables", level = 3, cost = { log = 6 } },
-	{ id = "wood_roof", tab = "Buildables", level = 3, cost = { log = 8, leaves = 6 } },
 	{ id = "stone_floor", tab = "Buildables", level = 8, cost = { stone = 10 } },
-	{ id = "stone_roof", tab = "Buildables", level = 8, cost = { stone = 12, log = 4 } },
 
 	-- Round 7: lights, beds, traps, ladders, carts, rafts, shields, bows
+	-- Tribe Totem: not crafted. The chief places it from the tribe menu (Tribes.lua).
 	{ id = "torch", tab = "Buildables", level = 2, cost = { stick = 3, leaves = 2, log = 1 } },
 	{ id = "ladder", tab = "Buildables", level = 3, cost = { log = 4, stick = 6 } },
 	{ id = "bed", tab = "Buildables", level = 3, cost = { log = 8, leaves = 10, leather = 3 } },
@@ -81,7 +79,7 @@ local Recipes = {
 	{ id = "sail_raft", tab = "Buildables", level = 8, cost = { log = 14, leather = 6, sticky_slime = 3 } },
 	{ id = "gold_raft", tab = "Buildables", level = 12, cost = { log = 18, leather = 8, gold_bar = 6 } },
 	{ id = "wood_shield", tab = "Armour", level = 2, cost = { log = 6, leather = 1 } },
-	{ id = "stone_shield", tab = "Armour", level = 4, cost = { stone = 10, log = 4, leather = 2 } },
+	{ id = "stone_shield", tab = "Armour", level = 4, cost = { stone = 12, leather = 3 } },
 	{ id = "wood_bow", tab = "Tools", level = 3, cost = { log = 3, stick = 4, leather = 1 } },
 	{ id = "arrow", tab = "Tools", level = 3, amount = 10, cost = { stick = 3, stone = 2, leaves = 2 } },
 }
@@ -115,11 +113,10 @@ for i, ore in Ores do
 	table.insert(Recipes, { id = t .. "_legs", tab = "Armour", level = L2, cost = cost(12, { leather = 3 }, 4) })
 	table.insert(Recipes, { id = t .. "_body", tab = "Armour", level = L2, cost = cost(15, { leather = 4 }, 6) })
 	table.insert(Recipes, { id = t .. "_bag", tab = "Armour", level = L2, cost = cost(10, { leather = 6, sticky_slime = 2 }, 4) })
-	table.insert(Recipes, { id = t .. "_shield", tab = "Armour", level = L, cost = cost(9, { leather = 2, log = 2 }, 3) })
+	table.insert(Recipes, { id = t .. "_shield", tab = "Armour", level = L, cost = cost(9, { leather = 3 }, 3) })
 	table.insert(Recipes, { id = t .. "_wall", tab = "Buildables", level = L, cost = cost(10, { stone = 6 }) })
 	table.insert(Recipes, { id = t .. "_gate", tab = "Buildables", level = L, cost = cost(10, { stone = 6, log = 4 }) })
 	table.insert(Recipes, { id = t .. "_floor", tab = "Buildables", level = L, cost = cost(6, { stone = 4 }) })
-	table.insert(Recipes, { id = t .. "_roof", tab = "Buildables", level = L, cost = cost(7, { log = 4 }) })
 	table.insert(Recipes, { id = t .. "_chest", tab = "Buildables", level = L, cost = cost(8, { log = 8 }) })
 	local Items = require(script.Parent.Items)
 	local bowId = if Items[t .. "_crossbow"] then t .. "_crossbow" else t .. "_bow"
@@ -131,13 +128,13 @@ end
 -- Aqua (Tidecaller, Mythic) gear: Moonstone plus the crate-only Mythic materials. Made
 -- only by the Fish (Traders.lua), never at the crafting menu.
 for _, r in {
-	{ "harvester", "Tools", 18, { moonstone = 8, star_shard = 3, ancient_rune = 1, stick = 4 } },
-	{ "sword", "Tools", 18, { moonstone = 10, star_shard = 3, abyss_pearl = 1 } },
+	{ "harvester", "Tools", 18, { moonstone = 8, star_shard = 3, ancient_rune = 1, queen_fang = 1 } },
+	{ "sword", "Tools", 18, { moonstone = 10, star_shard = 3, abyss_pearl = 1, warden_core = 1 } },
 	{ "shield", "Armour", 18, { moonstone = 8, star_shard = 2, abyss_pearl = 1 } },
 	{ "boots", "Armour", 18, { moonstone = 6, star_shard = 2, leather = 4 } },
 	{ "helmet", "Armour", 19, { moonstone = 9, star_shard = 3, ancient_rune = 1 } },
 	{ "legs", "Armour", 19, { moonstone = 12, star_shard = 3, abyss_pearl = 1 } },
-	{ "body", "Armour", 20, { moonstone = 15, star_shard = 4, abyss_pearl = 1, ancient_rune = 1 } },
+	{ "body", "Armour", 20, { moonstone = 15, star_shard = 4, abyss_pearl = 1, ancient_rune = 1, golem_heart = 1 } },
 	{ "bag", "Armour", 20, { moonstone = 10, star_shard = 3, ancient_rune = 2, leather = 10 } },
 } do
 	table.insert(Recipes, { id = "tidecaller_" .. r[1], tab = r[2], level = r[3], cost = r[4], trader = "fish" })
@@ -172,10 +169,28 @@ do
 	end
 end
 
--- Cheaper crafting: bags are small early on, so the first levels' recipes cost about
--- a third less, and everything else a little less.
+-- Wood is for Wood gear only: no other armour, shield or bag takes logs or sticks.
 for _, r in Recipes do
-	local k = if r.level <= 6 then 0.65 else 0.85
+	if r.tab == "Armour" and not string.match(r.id, "^wood_") then
+		r.cost.log, r.cost.stick = nil, nil
+	end
+end
+
+-- Cheaper crafting across the board (x0.75), and cheaper still (x0.6) for the
+-- everyday, low-value things: camp gear, lights, ladders, floors, roofs, chests,
+-- arrows, carts, rafts, wood gear and the first bag.
+local LOW_VALUE = {
+	campfire = true, torch = true, ladder = true, bed = true, plant_box = true, spike_trap = true,
+	lamp = true, storage_chest = true, arrow = true, wood_club = true, wood_bow = true,
+	wood_shield = true, leather_bag = true, wood_cart = true, stone_cart = true, log_raft = true,
+	wood_boots = true, wood_helmet = true, wood_legs = true, wood_body = true,
+}
+local function lowValue(id: string): boolean
+	return LOW_VALUE[id] == true or string.match(id, "_floor$") ~= nil or string.match(id, "_roof$") ~= nil
+		or string.match(id, "_chest$") ~= nil or string.match(id, "_surface$") ~= nil
+end
+for _, r in Recipes do
+	local k = if lowValue(r.id) then 0.6 else 0.75
 	for id, n in r.cost do
 		r.cost[id] = math.max(1, math.ceil(n * k))
 	end
