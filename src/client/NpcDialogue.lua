@@ -1,80 +1,186 @@
--- RPG conversations: a portrait of the actual NPC, eased entrance, skippable
--- typewriter text and explicit menu choices. Closes on death or walking away.
+-- RPG conversations. The NPC stands in a window above the dialogue box, shown from
+-- the chest up, and fades out into a see-through box that covers their lower half.
+-- Text types out letter by letter with that NPC's own voice blips (Sounds.Voices),
+-- pausing on punctuation, and the portrait bobs as they talk. Click the box to show
+-- the whole line. Closes on death or walking away.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UIKit = require(script.Parent.UIKit)
+local Audio = require(script.Parent.Audio)
 local C = UIKit.Colors
 local Dialogue = {}
-local screen, activeNpc, heartbeat, tween
+local screen, activeNpc, heartbeat
 local generation = 0
+
+-- Box and portrait sizes, in the 1280x720 pixels the HUD is tuned for.
+local BOX_W, BOX_H = 700, 190
+local PORTRAIT = 300 -- square window the NPC stands in
+local OVERLAP = 96 -- how far the NPC reaches down behind the box
+
 function Dialogue.close()
 	generation += 1
 	if heartbeat then heartbeat:Disconnect(); heartbeat = nil end
-	if tween then tween:Cancel(); tween = nil end
 	if screen then screen:Destroy(); screen = nil end
 	activeNpc = nil
 end
 function Dialogue.isOpen() return screen ~= nil end
+
+-- A still copy of the NPC as the client sees it right now: their real body colours,
+-- hair, face and role gear. The Humanoid is left out on purpose so nothing can
+-- re-dress the copy, and every part is anchored where it stands.
+local function portraitCopy(npc: Model): Model?
+	local archivable = npc.Archivable
+	npc.Archivable = true
+	local ok, clone = pcall(function() return npc:Clone() end)
+	npc.Archivable = archivable
+	if not ok or not clone then return nil end
+	for _, child in clone:GetDescendants() do
+		if child:IsA("LuaSourceContainer") or child:IsA("ProximityPrompt") or child:IsA("BillboardGui") or child:IsA("Sound") or child:IsA("ParticleEmitter") or child:IsA("Humanoid") then
+			child:Destroy()
+		elseif child:IsA("BasePart") then
+			child.Anchored, child.CanCollide = true, false
+		end
+	end
+	return clone
+end
+
 function Dialogue.open(npc, info, onChoose)
 	Dialogue.close()
 	if typeof(npc) ~= "Instance" or not npc:IsA("Model") or not npc.Parent then return end
 	activeNpc = npc
 	local token = generation
-	screen = UIKit.new("ScreenGui", { Name = "NpcDialogue", ResetOnSpawn = false, DisplayOrder = 40, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = Players.LocalPlayer:WaitForChild("PlayerGui") })
-	-- A short-lived dialogue must not register permanent camera listeners.
+	local voice = Audio.voiceFor(info.name, npc)
+	screen = UIKit.new("ScreenGui", { Name = "NpcDialogue", ResetOnSpawn = false, DisplayOrder = 40, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true, Parent = Players.LocalPlayer:WaitForChild("PlayerGui") })
 	local scale = UIKit.new("UIScale", { Parent = screen, Scale = UIKit.screenScale() })
-	local panel = UIKit.panel({ Parent = screen, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 40), Size = UDim2.fromOffset(660, 242) })
-	local viewport = UIKit.new("ViewportFrame", { Parent = panel, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(164, 180), BackgroundColor3 = C.wood, BackgroundTransparency = 0.15, Ambient = Color3.fromRGB(200, 200, 200), LightColor = Color3.fromRGB(255, 237, 207), LightDirection = Vector3.new(-1, -1, -2) }, { UIKit.corner(8) })
+
+	-- Everything hangs off one holder at the bottom middle of the screen.
+	local holder = UIKit.new("Frame", { Parent = screen, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 60), Size = UDim2.fromOffset(BOX_W, BOX_H + PORTRAIT - OVERLAP), BackgroundTransparency = 1 })
+	local group = UIKit.new("Frame", { Parent = holder, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+
+	-- The NPC, behind the box. Bright at the head, fading out towards the box.
+	local viewport = UIKit.new("ViewportFrame", {
+		Parent = group, Name = "Portrait", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(PORTRAIT, PORTRAIT),
+		BackgroundTransparency = 1, ZIndex = 1,
+		Ambient = Color3.fromRGB(190, 180, 170), LightColor = Color3.fromRGB(255, 237, 207), LightDirection = Vector3.new(-0.6, -1, -1.6),
+	}, {
+		UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.55, 0), NumberSequenceKeypoint.new(0.78, 0.45), NumberSequenceKeypoint.new(1, 0.85),
+		}) }),
+	})
+	-- A soft light behind their head so dark outfits don't vanish into the world.
+	UIKit.new("Frame", { Parent = group, Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, PORTRAIT * 0.4), Size = UDim2.fromOffset(PORTRAIT * 0.9, PORTRAIT * 0.9), BackgroundColor3 = C.panel, BackgroundTransparency = 0, ZIndex = 0 }, {
+		UIKit.round(),
+		UIKit.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.6, 0.85), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
 	local world = Instance.new("WorldModel", viewport)
 	local camera = Instance.new("Camera", viewport)
 	viewport.CurrentCamera = camera
-	local archivable = npc.Archivable
-	npc.Archivable = true
-	local ok, clone = pcall(function() return npc:Clone() end)
-	npc.Archivable = archivable
-	if ok and clone then
-		for _, child in clone:GetDescendants() do
-			if child:IsA("LuaSourceContainer") or child:IsA("ProximityPrompt") or child:IsA("BillboardGui") or child:IsA("Sound") or child:IsA("ParticleEmitter") then child:Destroy()
-			elseif child:IsA("BasePart") then child.Anchored, child.CanCollide = true, false end
-		end
+	local clone = portraitCopy(npc)
+	local baseCam = CFrame.new()
+	if clone then
 		clone.Parent = world
 		clone:PivotTo(CFrame.new())
-		local head = clone:FindFirstChild("Head")
-		local focus = if head then head.Position - Vector3.new(0, 0.6, 0) else clone:GetPivot().Position
-		camera.FieldOfView = 38
-		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0.15, -6.5), focus)
+		local head = clone:FindFirstChild("Head") :: BasePart?
+		local focus = if head then head.Position - Vector3.new(0, 0.85, 0) else clone:GetPivot().Position + Vector3.new(0, 1.2, 0)
+		camera.FieldOfView = 30
+		-- A little from their right and above: a three-quarter view reads better than flat on.
+		baseCam = CFrame.lookAt(focus + Vector3.new(1.4, 0.45, -7.4), focus)
+		camera.CFrame = baseCam
 	end
-	UIKit.label({ Parent = panel, Position = UDim2.fromOffset(192, 12), Size = UDim2.new(1, -238, 0, 30), Text = info.name, TextScaled = false, TextSize = 25, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left })
-	local speech = UIKit.new("TextButton", { Parent = panel, Position = UDim2.fromOffset(192, 48), Size = UDim2.new(1, -210, 0, 108), BackgroundTransparency = 1, Text = info.line, TextColor3 = C.text, TextStrokeColor3 = C.edge, TextStrokeTransparency = 0.4, Font = Enum.Font.GothamMedium, TextSize = 19, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, AutoButtonColor = false, MaxVisibleGraphemes = 0 })
-	UIKit.label({ Parent = panel, Position = UDim2.fromOffset(192, 158), Size = UDim2.new(1, -210, 0, 18), Text = "Tap the dialogue to show the full line", TextScaled = false, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left })
+
+	-- The dialogue box: dark and see-through, so the NPC shows through it.
+	local box = UIKit.new("Frame", {
+		Parent = group, Name = "Box", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(BOX_W, BOX_H),
+		BackgroundColor3 = Color3.fromRGB(28, 20, 13), BackgroundTransparency = 0.28, ZIndex = 2,
+	}, {
+		UIKit.corner(8),
+		UIKit.new("UIStroke", { Color = C.rim, Thickness = 3, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.18, 0) }),
+	})
+	UIKit.new("Frame", { Parent = box, Name = "Inner", Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10), BackgroundTransparency = 1, ZIndex = 2 }, {
+		UIKit.corner(5), UIKit.new("UIStroke", { Color = C.wood, Thickness = 2, Transparency = 0.2 }),
+	})
+
+	-- Their name on a plank across the box's top-left corner.
+	local plank = UIKit.new("Frame", { Parent = box, Name = "NamePlank", Position = UDim2.fromOffset(22, -20), Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = C.plank, ZIndex = 4 }, {
+		UIKit.corner(4),
+		UIKit.new("UIStroke", { Color = C.wood, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+		UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }),
+	})
+	UIKit.label({ Parent = plank, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = info.name, TextScaled = false, TextSize = 22, TextColor3 = C.gold, ZIndex = 5 })
+
+	local speech = UIKit.new("TextButton", {
+		Parent = box, Name = "Speech", Position = UDim2.fromOffset(28, 28), Size = UDim2.new(1, -56, 0, 96), BackgroundTransparency = 1, ZIndex = 4,
+		Text = info.line, TextColor3 = C.text, TextStrokeColor3 = Color3.new(0, 0, 0), TextStrokeTransparency = 0.5,
+		FontFace = UIKit.FontFace, TextSize = 21, LineHeight = 1.1, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, AutoButtonColor = false, MaxVisibleGraphemes = 0,
+	})
+	-- A little bouncing arrow once the line has finished typing.
+	local more = UIKit.label({ Parent = box, Name = "More", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -26, 0, 108), Size = UDim2.fromOffset(18, 16), Text = "▼", TextScaled = false, TextSize = 14, TextColor3 = C.gold, Visible = false, ZIndex = 4 })
+
+	UIKit.closeButton({ Parent = box, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, -13), Size = UDim2.fromOffset(28, 26), ZIndex = 5 }, Dialogue.close)
+
+	-- Talking: each blip nudges the camera so the NPC bobs with their words.
+	local talkKick = 0
 	local revision = 0
-	local function say(line)
+	local typing = false
+	local function say(line: string)
 		revision += 1
 		local turn = revision
 		speech.Text, speech.MaxVisibleGraphemes = line, 0
+		more.Visible = false
+		typing = true
 		task.spawn(function()
-			local length = utf8.len(line) or #line
-			for n = 1, length do
-				if generation ~= token or revision ~= turn or speech.MaxVisibleGraphemes == -1 then return end
+			local rate = voice.rate or 0.032
+			local every = math.max(1, math.ceil(0.055 / rate)) -- at most ~18 blips a second
+			local sinceBlip = every
+			local n = 0
+			for _, code in utf8.codes(line) do
+				if generation ~= token or revision ~= turn or speech.MaxVisibleGraphemes == -1 then break end
+				n += 1
 				speech.MaxVisibleGraphemes = n
-				task.wait(0.022)
+				local ch = utf8.char(code)
+				if string.match(ch, "%w") then
+					sinceBlip += 1
+					if sinceBlip >= every then
+						sinceBlip = 0
+						Audio.voiceBlip(voice)
+						talkKick = 1
+					end
+				else
+					sinceBlip = every -- the first letter of every word always speaks
+				end
+				local pause = rate
+				if ch == "." or ch == "!" or ch == "?" then pause = rate * 9
+				elseif ch == "," or ch == ";" or ch == ":" then pause = rate * 5 end
+				task.wait(pause)
+			end
+			if revision == turn and generation == token then
+				speech.MaxVisibleGraphemes = -1
+				typing = false
+				more.Visible = true
 			end
 		end)
 	end
-	speech.Activated:Connect(function() speech.MaxVisibleGraphemes = -1 end)
-	UIKit.closeButton({ Parent = panel, Position = UDim2.new(1, -38, 0, 8), Size = UDim2.fromOffset(28, 26) }, Dialogue.close)
-	local options = UIKit.new("Frame", { Parent = panel, Position = UDim2.fromOffset(12, 198), Size = UDim2.new(1, -24, 0, 32), BackgroundTransparency = 1 }, {
-		UIKit.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	speech.Activated:Connect(function()
+		if typing then speech.MaxVisibleGraphemes = -1 end
+	end)
+
+	local options = UIKit.new("Frame", { Parent = box, Name = "Options", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 22, 1, -16), Size = UDim2.new(1, -44, 0, 34), BackgroundTransparency = 1, ZIndex = 4 }, {
+		UIKit.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	local function option(label, order, callback)
-		UIKit.button({ Parent = options, LayoutOrder = order, Size = UDim2.new(1 / 3, -6, 1, 0), Text = label, TextSize = 17, TextScaled = false }, callback)
+	local function option(label, order, callback, color)
+		UIKit.button({ Parent = options, LayoutOrder = order, Size = UDim2.fromOffset(170, 34), Text = label, TextSize = 18, TextScaled = false, ZIndex = 5, BackgroundColor3 = color }, function()
+			Audio.play("Click")
+			callback()
+		end)
 	end
 	if info.panel then
 		option(if info.panel == "quests" then "Show quests" else "Let's trade", 1, function()
 			Dialogue.close()
 			onChoose(info.panel, info.target)
-		end)
+		end, C.good)
 	end
 	option(if info.panel == "quests" then "Any advice?" else "Tell me more", 2, function()
 		say(if info.panel == "quests" then "Follow the Tribe Path to learn the islands. Quests and Rewards are also in your menu buttons, wherever your travels take you."
@@ -83,12 +189,22 @@ function Dialogue.open(npc, info, onChoose)
 			else "My work is not ready yet. There are other traders across the islands who can help you on your journey.")
 	end)
 	option("Goodbye", 3, Dialogue.close)
-	tween = TweenService:Create(panel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 1, -124) })
-	tween:Play()
-	say(info.line)
-	heartbeat = RunService.Heartbeat:Connect(function()
+
+	-- Rise up, then start talking.
+	TweenService:Create(holder, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 1, -14) }):Play()
+	task.delay(0.12, function()
+		if generation == token then say(info.line) end
+	end)
+
+	local started = os.clock()
+	heartbeat = RunService.Heartbeat:Connect(function(dt)
 		local cameraNow = workspace.CurrentCamera
-		if cameraNow then scale.Scale = math.min(UIKit.screenScale(), cameraNow.ViewportSize.X / 680, cameraNow.ViewportSize.Y / 440) end
+		if cameraNow then scale.Scale = math.min(UIKit.screenScale(), cameraNow.ViewportSize.X / (BOX_W + 40), cameraNow.ViewportSize.Y / (BOX_H + PORTRAIT - OVERLAP + 60)) end
+		-- Idle breathing, plus a small hop on each blip.
+		local t = os.clock() - started
+		talkKick = math.max(0, talkKick - dt * 9)
+		camera.CFrame = baseCam * CFrame.new(0, -math.sin(t * 2.2) * 0.04 - talkKick * 0.07, 0)
+		if more.Visible then more.Position = UDim2.new(1, -26, 0, 108 + math.floor(math.abs(math.sin(t * 5)) * 4)) end
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local hum = character and character:FindFirstChildOfClass("Humanoid")

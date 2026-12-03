@@ -28,7 +28,10 @@ function Outfits.apply(model: Model, role: string)
 	local profile = PROFILES[role]
 	local torso, head = model:FindFirstChild("UpperTorso"), model:FindFirstChild("Head")
 	if not profile or not torso or not head or model:FindFirstChild("RoleOutfit") then return end
-	local accessory = Instance.new("Accessory")
+	-- A plain Model, not an Accessory: a Humanoid takes over any Accessory parented
+	-- to it and tries to hang it off an attachment, and these pieces have none (they
+	-- are welded straight to the body), so as Accessories the gear never showed.
+	local accessory = Instance.new("Model")
 	accessory.Name = "RoleOutfit"
 	local function piece(name, body, size, offset, color, material, shape)
 		local p = Instance.new("Part")
@@ -42,8 +45,6 @@ function Outfits.apply(model: Model, role: string)
 		weld.Part0, weld.Part1, weld.Parent = body, p, p
 		return p
 	end
-	local handle = piece("Handle", torso, Vector3.new(0.1, 0.1, 0.1), CFrame.new(), profile.color)
-	handle.Transparency = 1
 	local width, depth = torso.Size.X, torso.Size.Z
 	local front = -depth / 2 - 0.08
 	piece("Belt", torso, Vector3.new(width + 0.08, 0.18, depth + 0.1), CFrame.new(0, -torso.Size.Y / 2 + 0.12, 0), leather)

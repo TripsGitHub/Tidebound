@@ -282,6 +282,41 @@ Sounds.Sfx = {
 	BossRoar = { ids = { 9113980319, 9113980480 }, volume = 0.8, pitch = { 0.7, 0.85 }, range = 250, gap = 8 },
 } :: { [string]: Sfx }
 
+-- NPC voices -------------------------------------------------------------------
+-- Talking blips for the dialogue box (client NpcDialogue.lua): one blip per letter or
+-- two, like an old RPG. Waves are our own synthesized blips (assets/sounds/voice_*.wav,
+-- made by assets/sounds/make_voices.py). Upload them in Studio (Asset Manager >
+-- Bulk Import) and paste each id here; while an id is 0 the voice uses the Roblox UI
+-- blip (Sfx.NpcBlip) with an effect standing in for the wave's character.
+--   plain: square wave, clear and classic.   soft: triangle, gentle and round.
+--   gruff: buzzy saw, low and rough.         bubbly: a quick rising "bloop".
+Sounds.VoiceWaves = { plain = 0, soft = 0, gruff = 0, bubbly = 0 }
+
+-- pitch: playback speed (1 = the wave as made). rate: seconds per letter (smaller is
+-- faster talk). echo: a cave-like reverb. volume: 0..1. An NPC not listed gets the
+-- default voice at its own pitch, worked out from its name.
+Sounds.Voices = {
+	default = { wave = "plain", pitch = 1, rate = 0.032, volume = 0.3 },
+	["Quest Master"] = { wave = "plain", pitch = 0.92, rate = 0.033 },
+	["Supply Trader"] = { wave = "soft", pitch = 1.12, rate = 0.03 },
+	["Dock Trader"] = { wave = "plain", pitch = 0.82, rate = 0.034 },
+	["Hill Trader"] = { wave = "gruff", pitch = 0.95, rate = 0.034 },
+	["Pleb Trader"] = { wave = "plain", pitch = 1.22, rate = 0.026 },
+	["Fisher"] = { wave = "soft", pitch = 0.88, rate = 0.036 },
+	["Farmer"] = { wave = "soft", pitch = 1.02, rate = 0.035 },
+	["Hunter"] = { wave = "gruff", pitch = 1.1, rate = 0.03 },
+	["Ore Trader"] = { wave = "gruff", pitch = 0.85, rate = 0.036 },
+	["Star Merchant"] = { wave = "bubbly", pitch = 1.3, rate = 0.03 },
+	["Rich Trader"] = { wave = "plain", pitch = 1.05, rate = 0.042 },
+	["Pearl Diver"] = { wave = "bubbly", pitch = 1.12, rate = 0.03 },
+	["Drowned Hermit"] = { wave = "bubbly", pitch = 0.7, rate = 0.046, echo = true },
+	["Vault Keeper"] = { wave = "gruff", pitch = 0.72, rate = 0.044, echo = true },
+	["Reaper"] = { wave = "gruff", pitch = 0.58, rate = 0.052, echo = true },
+	["Blacksmith"] = { wave = "gruff", pitch = 0.78, rate = 0.036 },
+	["Fish"] = { wave = "bubbly", pitch = 1.5, rate = 0.026 },
+	["Curio Dealer"] = { wave = "soft", pitch = 1.35, rate = 0.03, echo = true },
+}
+
 -- What a node sounds like when hit, matched on its NodeType (first match wins).
 Sounds.NodeHits = {
 	{ "Pine", "ChopWood" },

@@ -108,7 +108,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Minimap.lua` (1495 lines): The minimap (bottom left).  Above ground it shows the islands drawn from ReplicatedStorage.MapData.Land, north up, with island and landmark names, and an arrow for you.
 - `Mobile.lua` (231 lines): Phones and tablets: a layout that keeps clear of the thumbstick and jump button, a big Pick up button (hold it to sweep up everything in reach), an Eat button for
 - `Nameplates.lua` (391 lines): Overhead nameplates: a lashed wooden plank, like a sign hammered together on the beach. The player's level sits on a carved bone token at the left end, the name is
-- `NpcDialogue.lua` (99 lines): RPG conversations: a portrait of the actual NPC, eased entrance, skippable typewriter text and explicit menu choices. Closes on death or walking away.
+- `NpcDialogue.lua` (99 lines): RPG conversations: the NPC above a see-through box, typewriter text with per-NPC voice blips (Audio.voiceFor/voiceBlip, Sounds.Voices), explicit menu choices. Closes on death or walking away.
 - `PlayerList.lua` (254 lines): Our own player list in place of Roblox's (which has an invite button we don't want). A driftwood-framed board in the top right, grouped by tribe (see below). Clicking the header folds it to just the h
 - `Pointer.lua` (29 lines): Works out where the player is pointing (mouse on PC, last tap on mobile).
 - `Prompts.lua` (405 lines): Interaction prompts in the game's own style, replacing Roblox's default ProximityPrompt look everywhere (chests, traders, quest boards, gates, ...). Every prompt is switched to Style Custom on this cl

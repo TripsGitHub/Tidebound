@@ -13,3 +13,7 @@ Files: `src/shared/Sounds.lua` (every sound id and volume), `src/client/Audio.lu
 - World events: eruption warning gong, meteor shower chime, boss/lair horn; event beds EventEruption (rumble, loud on Ember) and EventMeteor (shimmer).
 - Notices: Sounds.NoticeSounds picks bag full, level locked, not enough by words; else red / green / plain. Tribe join, leave and invite sounds (founding has its own sting).
 - Ore auras: Moonstone, Obsidian, Amethyst, Sunstone.
+
+## NPC voices
+- The dialogue box types each line with voice blips: `Sounds.Voices` gives each named NPC a wave, pitch, talking speed and optional echo; anyone unlisted gets the default voice at a pitch from their name (`Audio.voiceFor`, `Audio.voiceBlip`).
+- Waves are our own synthesized blips, `assets/sounds/voice_*.wav` (remake with `make_voices.py`). Upload in Studio and paste ids into `Sounds.VoiceWaves`; while an id is 0 the Roblox UI blip (`Sfx.NpcBlip`) stands in with an effect.
