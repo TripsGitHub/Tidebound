@@ -23,6 +23,7 @@ Files: `src/server/Building.lua` (place, check, build, base break/retrieve/reset
 - Base options are on the base's information page (open the base in the bag's craft list; Interact.baseAction, Remotes.BaseAction), shown while that base is placed:
   - Retrieve (with a warning, then 5 seconds standing still with a countdown; moving 1.5 studs, losing health or a fight cancels it, `RETRIEVE_WAIT`): packs the base into your bag and saves everything on it; place it again anywhere to get it all back. Reset (with a warning): destroys everything built on the base, not refunded; chest contents go to your bag; the plate stays. You must be within half the base's width plus 40 studs of it.
   - None work in a fight or within 90 s of any of your builds being hit (`RAID_LOCK`, the `HitAt` attribute set by Harvest.hitStructure).
+  - Hitting a build that isn't yours puts you and its owner (if online) in combat (`Combat.buildingHit`).
 - When you leave, your pieces are removed (they're in your save).
 
 ## Pieces and HP
