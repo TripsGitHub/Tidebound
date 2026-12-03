@@ -259,10 +259,10 @@ function Farming.setup(box: Model, saved: any?)
 	end
 	local b = { plant = prompt("Plant seeds"), harvest = prompt("Harvest"), stage = -1 }
 	boxes[box] = b
-	b.plant.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(b.plant, function(player)
 		plant(player, box)
 	end)
-	b.harvest.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(b.harvest, function(player)
 		harvest(player, box)
 	end)
 	box.Destroying:Connect(function()

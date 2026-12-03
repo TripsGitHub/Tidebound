@@ -20,6 +20,8 @@
 --   /kill <player>  /kick <player>  /respawn [player]
 --   /mob <kind> [n]            spawn a herd of animals next to you (/mob list)
 --   /cleardrops                remove every loose drop on the ground
+--   /wipe <player|UserId>      reset someone's progress for good (asks you to add
+--                              "confirm" first; they're kicked and start fresh)
 -- Admins also get the admin menu (the Admin button, or F4): every island, every
 -- command, free cam, spectating and a live list of players (client/AdminMenu.lua).
 local Lighting = game:GetService("Lighting")
@@ -161,7 +163,7 @@ end
 local commands: { [string]: (Player, { string }) -> () } = {}
 
 commands.cmds = function(player)
-	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor")
+	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor /wipe")
 end
 
 commands.tp = function(player, args)
@@ -389,6 +391,49 @@ commands.kill = function(player, args)
 	end
 end
 
+-- Reset progress: level, items, Shells, quests and base, gone for good. Needs
+-- "confirm" on the end, so a typo can't wipe anyone (the admin menu asks "are you
+-- sure?" and adds it).
+local wiping: { [number]: boolean } = {}
+commands.wipe = function(player, args)
+	local confirmed = args[#args] and args[#args]:lower() == "confirm"
+	if confirmed then
+		table.remove(args)
+	end
+	local what = table.concat(args, " ")
+	if what == "" then
+		tell(player, "Usage: /wipe <player or UserId> confirm", "warn")
+		return
+	end
+	local target = findPlayer(what)
+	local userId = if target then target.UserId else tonumber(what)
+	if not userId then
+		tell(player, "No player called '" .. what .. "' on this server (an offline player needs their UserId)", "warn")
+		return
+	end
+	local who = if target then target.DisplayName else "UserId " .. userId
+	if not confirmed then
+		tell(player, ("This wipes %s's level, items, Shells, quests and base for good. Type /wipe %s confirm to do it"):format(who, what), "warn")
+		return
+	end
+	if wiping[userId] then
+		return
+	end
+	wiping[userId] = true
+	task.spawn(function()
+		local ok, msg = require(Systems.Save).reset(userId, target)
+		wiping[userId] = nil
+		if ok then
+			tell(player, "Reset " .. who .. "'s progress: " .. msg)
+			if target and target.Parent then
+				target:Kick("An admin reset your progress. Rejoin to start fresh!")
+			end
+		else
+			tell(player, "Couldn't reset " .. who .. ": " .. msg, "warn")
+		end
+	end)
+end
+
 commands.kick = function(player, args)
 	local target = findPlayer(args[1] or "")
 	if target and target ~= player then
@@ -481,6 +526,34 @@ local function places(): { any }
 	end
 	for i, room in if net and net.secretRooms then net.secretRooms else {} do
 		add("Secret rooms", "Secret room " .. i, room.pos)
+	end
+	-- Every NPC (quest master, traders, the secret-room keepers, grotto hermits, the
+	-- wandering traders out right now), named with the island they stand on.
+	local function islandNear(pos: Vector3): string
+		local near, best = "at sea", math.huge
+		for _, isl in WorldBuilder.Islands do
+			local d = (Vector3.new(isl.x, 0, isl.z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude - isl.r
+			if d < best then
+				near, best = isl.name, d
+			end
+		end
+		return if best <= 40 then near else "at sea"
+	end
+	local npcs = {}
+	for _, npc in game:GetService("CollectionService"):GetTagged("NPC") do
+		if npc:IsA("Model") and npc:IsDescendantOf(workspace) then
+			local r = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local pos = if r then r.Position else npc:GetPivot().Position
+			local underground = pos.Y < -20
+			local look = if r then r.CFrame.LookVector else Vector3.zAxis
+			table.insert(npcs, { name = tostring(npc:GetAttribute("NpcName") or npc.Name) .. " (" .. (if underground then "underground" else islandNear(pos)) .. ")", pos = pos + look * 5 })
+		end
+	end
+	table.sort(npcs, function(a, b)
+		return a.name < b.name
+	end)
+	for _, n in npcs do
+		add("NPCs", n.name, n.pos)
 	end
 	for _, folderName in { "Landmarks", "Camps", "Grottos" } do
 		local f = workspace:FindFirstChild(folderName)

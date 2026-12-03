@@ -77,7 +77,7 @@ function Progression.addXp(player: Player, amount: number)
 				table.insert(got, n .. " " .. Items[id].name)
 			end
 		end
-		player:SetAttribute("Shells", (player:GetAttribute("Shells") or 0) + level * 2)
+		player:SetAttribute("Shells", (player:GetAttribute("Shells") or 0) + Config.levelShells(level))
 		if #got > 0 then
 			Remotes.Notify:FireClient(player, "Level reward: " .. table.concat(got, ", "), "good")
 		end

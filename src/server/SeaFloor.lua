@@ -88,7 +88,7 @@ local function ravineAt(x: number, z: number): number
 		return 0
 	end
 	local n = math.noise(x / 760, z / 760, 11.3)
-	local v = 1 - math.abs(n) * 15
+	local v = 1 - math.abs(n) * 9 -- wide, sloping walls: a valley, not a slot
 	return math.clamp(v, 0, 1) * math.clamp((gate + 0.05) * 6, 0, 1)
 end
 SeaFloor.ravineAt = ravineAt
@@ -103,9 +103,11 @@ local function targetDepth(islands, grid, x: number, z: number): number?
 	local depth = SURFACE_FLOOR - math.min(shore / 3.4, 64)
 	depth += math.noise(x / 420, z / 420, 3.1) * 12 + math.noise(x / 160, z / 160, 7.7) * 3
 	-- Ravines cut down another 30-45 studs, fading in from the shelf.
+	-- Only out in open water, well clear of the shelves: near an island a ravine read
+	-- as a long narrow crack in the shallows.
 	local rv = ravineAt(x, z)
 	if rv > 0 then
-		depth -= (rv ^ 0.7) * 42 * math.clamp(shore / 220, 0, 1)
+		depth -= (rv ^ 0.7) * 42 * math.clamp((shore - 260) / 260, 0, 1)
 	end
 	depth = math.max(depth, DEEPEST - 10)
 	local roof = roofAt(grid, x, z)
@@ -225,6 +227,7 @@ local function meshProp(folder: Instance, name: string, at: Vector3, scale: numb
 	end
 	-- Sunk a little so it never hovers over a slope.
 	m:PivotTo(CFrame.new(at - Vector3.new(0, 0.3 * scale, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- sent whole and only when near
 	m.Parent = folder
 	return true
 end
@@ -247,6 +250,7 @@ local function coral(folder: Instance, at: Vector3, rng: Random)
 	end
 	local m = Instance.new("Model")
 	m.Name = "Coral"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local colour = CORALS[rng:NextInteger(1, #CORALS)]
 	local kind = rng:NextInteger(1, 3)
 	if kind == 1 then -- branching: a few forked arms
@@ -283,6 +287,7 @@ local function kelp(folder: Instance, at: Vector3, rng: Random)
 	end
 	local m = Instance.new("Model")
 	m.Name = "Kelp"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local green = rgb(70, 120, 50):Lerp(rgb(120, 140, 50), rng:NextNumber())
 	for _ = 1, rng:NextInteger(2, 4) do
 		local base = at + Vector3.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5))
@@ -304,6 +309,7 @@ end
 local function seaGrass(folder: Instance, at: Vector3, rng: Random)
 	local m = Instance.new("Model")
 	m.Name = "SeaGrass"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local green = rgb(90, 150, 70)
 	for _ = 1, rng:NextInteger(6, 10) do
 		local h = rng:NextNumber(1.2, 2.8)
@@ -318,6 +324,7 @@ local function shell(folder: Instance, at: Vector3, rng: Random)
 		-- Starfish: five short arms.
 		local m = Instance.new("Model")
 		m.Name = "Starfish"
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		local c = if rng:NextNumber() < 0.5 then rgb(236, 120, 70) else rgb(214, 80, 110)
 		local yaw = rng:NextNumber(0, 6.28)
 		for k = 0, 4 do
@@ -427,7 +434,7 @@ function SeaFloor.ravineSpots(islands: { Island }, count: number): { Vector3 }
 			break
 		end
 		local x, z = rng:NextNumber(-extent, extent), rng:NextNumber(-extent, extent)
-		if ravineAt(x, z) > 0.85 and shoreDistance(islands, x, z) > 160 then
+		if ravineAt(x, z) > 0.85 and shoreDistance(islands, x, z) > 420 then
 			local hit = floorAt(x, z)
 			if hit and hit.Position.Y < SURFACE_FLOOR - 30 then
 				local ok = true
@@ -446,16 +453,32 @@ function SeaFloor.ravineSpots(islands: { Island }, count: number): { Vector3 }
 	return out
 end
 
-function SeaFloor.build(islands: { Island }, tunnels: { any }, chambers: { any })
-	local terrain = require(script.Parent.WorldBake).terrain
+local function seaExtent(islands: { Island }): number
 	local extent = 0
 	for _, isl in islands do
 		extent = math.max(extent, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
 	end
-	extent += 500
-	local grid = caveGrid(tunnels, chambers)
-	if not require(script.Parent.WorldBake).baked then
-		scoop(terrain, islands, grid, extent) -- (terrain only: already in a baked map)
+	return extent + 500
+end
+
+-- Just the dressing (workspace.Seabed), for WorldBake.bakeExtras: it only reads the
+-- terrain, so a baked map keeps it ready made and servers skip about 11 seconds.
+function SeaFloor.dressOnly(islands: { Island }): Instance
+	dress(require(script.Parent.WorldBake).terrain, seaExtent(islands))
+	return Workspace:FindFirstChild("Seabed") :: Instance
+end
+
+function SeaFloor.build(islands: { Island }, tunnels: { any }, chambers: { any })
+	local WorldBake = require(script.Parent.WorldBake)
+	local ready = WorldBake.extra("Seabed")
+	if ready then
+		ready.Parent = Workspace -- the terrain is baked too, so nothing else to do
+		return
+	end
+	local terrain = WorldBake.terrain
+	local extent = seaExtent(islands)
+	if not WorldBake.baked then
+		scoop(terrain, islands, caveGrid(tunnels, chambers), extent) -- (terrain only: already in a baked map)
 	end
 	dress(terrain, extent)
 end

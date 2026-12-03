@@ -20,7 +20,7 @@ local RECOLOUR: { [string]: Color3 } = {
 local Meshes = {}
 
 -- Materials that shouldn't look like plastic.
-local LOOKS: { [string]: { material: Enum.Material?, transparency: number? } } = {
+local LOOKS: { [string]: { material: Enum.Material?, transparency: number?, reflectance: number? } } = {
 	Ember = { material = Enum.Material.Neon },
 	SlimeGoo = { material = Enum.Material.Glass, transparency = 0.15 },
 	SlimeLight = { material = Enum.Material.Glass, transparency = 0.1 },
@@ -169,10 +169,22 @@ function Meshes.build(name: string, options: Options?): Model?
 		if colour then
 			p.Color = RECOLOUR[src.Name] or colour[1]
 			p:SetAttribute("Mat", colour[2]) -- the Blender material name, for tints
-			local look = LOOKS[colour[2]]
+			-- Relic materials (set 5) say how they look by name: "...Glow" is Neon,
+			-- "...Gem" is clear glass.
+			-- Set 7 (smooth food): "...Marble" is a polished marbled skin, "...Gloss" a wet
+			-- shine, "...Goo" clear slime.
+			local m = colour[2]
+			local look = LOOKS[m]
+				or (if m:match("Glow$") then { material = Enum.Material.Neon }
+					elseif m:match("Gem$") then { material = Enum.Material.Glass, transparency = 0.12 }
+					elseif m:match("Marble$") then { material = Enum.Material.Marble, reflectance = 0.06 }
+					elseif m:match("Gloss$") then { material = Enum.Material.SmoothPlastic, reflectance = 0.12 }
+					elseif m:match("Goo$") then { material = Enum.Material.Glass, transparency = 0.18 }
+					else nil)
 			if look then
 				p.Material = look.material or Enum.Material.SmoothPlastic
 				p.Transparency = look.transparency or 0
+				p.Reflectance = look.reflectance or 0
 			else
 				p.Material = Enum.Material.SmoothPlastic
 			end

@@ -36,7 +36,16 @@ local function setTag(player: Player)
 end
 
 function Combat.inCombat(player: Player): boolean
-	return (tagUntil[player] or 0) > os.clock()
+	-- The attribute only ever comes from the server (setTag), so it's safe to trust too.
+	return (tagUntil[player] or 0) > os.clock() or player:GetAttribute("InCombat") == true
+end
+
+-- Where each player last stood, so a combat logger's gear still drops in the
+-- right place if their character is already gone by the time PlayerRemoving runs.
+local lastPos: { [Player]: Vector3 } = {}
+function Combat.lastPosition(player: Player): Vector3?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if root then root.Position else lastPos[player]
 end
 
 -- Can attacker hurt victim at all? Returns false and a reason to show the attacker.
@@ -98,8 +107,21 @@ end
 function Combat.removePlayer(player: Player)
 	tagUntil[player] = nil
 	lastHit[player] = nil
+	lastPos[player] = nil
 end
 
-function Combat.start() end
+function Combat.start()
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for _, player in game:GetService("Players"):GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root then
+					lastPos[player] = root.Position
+				end
+			end
+		end
+	end)
+end
 
 return Combat

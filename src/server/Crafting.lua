@@ -25,7 +25,7 @@ function Crafting.onCraft(player: Player, recipeId: unknown)
 			if recipe.trader then
 				local ok, why = require(script.Parent.Traders).canCraft(player, recipe.id)
 				if not ok then
-					Remotes.Notify:FireClient(player, why or "Only the wandering merchant can make that", "warn")
+					Remotes.Notify:FireClient(player, why or "Only a special trader can make that", "warn")
 					return
 				end
 			end

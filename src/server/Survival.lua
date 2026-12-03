@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local Release = require(Shared.Release)
 local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 local Drops = require(script.Parent.Drops)
@@ -35,6 +36,17 @@ function Survival.consume(player: Player, itemId: string): boolean
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
 		return false
+	end
+	-- Souls have a cooldown (shown filling on the hotbar slot, see UI.lua).
+	if item.soulBoost then
+		local ready = player:GetAttribute("SoulReadyAt") or 0
+		local t = workspace:GetServerTimeNow()
+		if t < ready then
+			Remotes.Notify:FireClient(player, string.format("You can eat another Soul in %ds", math.ceil(ready - t)), "warn")
+			return false
+		end
+		player:SetAttribute("SoulReadyAt", t + Config.SoulCooldown)
+		player:SetAttribute("SoulCooldown", Config.SoulCooldown)
 	end
 	lastEat[player] = now
 	local hunger = player:GetAttribute("Hunger") or 0
@@ -67,15 +79,20 @@ local function openCrate(player: Player, crateId: string)
 	end
 	lastEat[player] = now
 	local total = 0
+	-- Held-back items (Release.lua) never come out of a crate.
+	local loot = {}
 	for _, e in crate.loot do
-		total += e[4]
+		if Release.item(e[1]) then
+			table.insert(loot, e)
+			total += e[4]
+		end
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local got: { [string]: number } = {}
 	local order = {}
 	for _ = 1, math.random(crate.rolls[1], crate.rolls[2]) do
 		local roll = math.random() * total
-		for _, e in crate.loot do
+		for _, e in loot do
 			roll -= e[4]
 			if roll <= 0 then
 				if not got[e[1]] then
@@ -116,11 +133,11 @@ function Survival.removePlayer(player: Player)
 	lastEat[player] = nil
 end
 
--- Food heals in quick chunks: HEAL_CHUNK health every HEAL_TICK seconds until the
+-- Food heals in slow chunks: HEAL_CHUNK health every HEAL_TICK seconds until the
 -- eaten amount is used up. There is no passive regeneration at all (Roblox's default
 -- "Health" script is replaced by an empty one below), so running away doesn't heal
 -- you: eating does.
-local HEAL_CHUNK = 6
+local HEAL_CHUNK = Config.HealChunk
 local HEAL_TICK = 0.5
 
 function Survival.start()
@@ -177,7 +194,8 @@ function Survival.start()
 						player:SetAttribute("HealPool", 0)
 					else
 						local room = humanoid.MaxHealth - humanoid.Health
-						local step = math.min(pool, HEAL_CHUNK * (if Survival.soulBoosted(player) then 2 else 1), room)
+						local chunk = if player:GetAttribute("InCombat") then Config.CombatHealChunk else HEAL_CHUNK
+						local step = math.min(pool, chunk * (if Survival.soulBoosted(player) then 2 else 1), room)
 						humanoid.Health += step
 						-- A full bar stops the trickle: the rest of the food is wasted.
 						local left = if room - step <= 0.01 then 0 else pool - step
@@ -187,16 +205,50 @@ function Survival.start()
 			end
 		end
 	end)
+	local starvingSince: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(p)
+		starvingSince[p] = nil
+	end)
 	task.spawn(function()
 		while true do
 			local dt = task.wait(1)
 			for _, player in Players:GetPlayers() do
 				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				-- Slipped under the world (below even the deepest lairs' bedrock): put them
+				-- back on the spawn beach instead of letting them fall forever.
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root and root.Position.Y < -430 then
+					local spawn = workspace:FindFirstChild("TideboundSpawn") :: BasePart?
+					if spawn then
+						player.Character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+						Remotes.Notify:FireClient(player, "You slipped under the world, so you're back on the beach.")
+					end
+				end
 				if humanoid and humanoid.Health > 0 then
-					local hunger = math.max(0, (player:GetAttribute("Hunger") or 0) - Config.HungerDrainPerSecond * dt)
+					local before = player:GetAttribute("Hunger") or 0
+					local hunger = math.max(0, before - Config.HungerDrainPerSecond * dt)
 					player:SetAttribute("Hunger", hunger)
+					-- Warnings on the way down: getting hungry, then starving.
+					local low = Config.MaxHunger * 0.2
+					if before > low and hunger <= low then
+						Remotes.Notify:FireClient(player, "You're getting hungry. Eat something soon.", "warn")
+					end
+					if before > 0 and hunger <= 0 then
+						Remotes.Notify:FireClient(player, "You're starving! Eat now or you'll start losing health in " .. Config.StarveGrace .. " seconds.", "warn")
+					end
+					if (starvingSince[player] or 0) <= Config.StarveGrace and (starvingSince[player] or 0) + dt > Config.StarveGrace and hunger <= 0 then
+						Remotes.Notify:FireClient(player, "Starving: you're losing health. Eat something!", "warn")
+					end
 					if hunger <= 0 then
-						humanoid:TakeDamage(Config.StarveDamagePerSecond * dt)
+						-- A slow, steady drain, after a short grace, so an empty bar is a
+						-- warning to go and eat rather than a quick death.
+						local since = (starvingSince[player] or 0) + dt
+						starvingSince[player] = since
+						if since > Config.StarveGrace then
+							humanoid:TakeDamage(humanoid.MaxHealth * Config.StarveDamagePerSecond / 100 * dt)
+						end
+					else
+						starvingSince[player] = nil
 					end
 				end
 			end

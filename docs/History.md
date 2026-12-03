@@ -1,0 +1,80 @@
+# History
+
+Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` on `feature/volcano` (277+ commits since 2026-11-25).
+
+## Published versions
+- v170 (2026-12-01 11:05): animation pass (bow draw, bag shrug).
+- v168 (2026-12-01 10:57): set 6 everyday item meshes imported (items6.obj into ReplicatedStorage.Models).
+- v167 (2026-12-01 10:51): bake 16 rebuilt with grounded NPCs; held-back lock and cryptic traders, big map with pings and notes, relic meshes and effects.
+- 2026-12-01 07:15: bake 16 (caves 2 of 33,930 path samples solid, was 204; sliver fill 1,165,395 voxels), slower healing and drowning, trader rework. No errors in a Play test.
+- v150 (2026-12-01 00:08): round 6, instant gates, hit-snap fix, totem fixes, Codex fixes, bake 15.
+- v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
+
+## 2026-12-02
+- Fix: "Parent property of Border_Bark is locked" spam when placing a wood base or wall; mesh parts were destroyed along with their temporary model before being moved onto the build (Building meshRow, dressWithMesh).
+- Retrieve needs 5 seconds of standing still with an on-screen countdown; moving, getting hurt or combat cancels it. Still refused in combat and within 90 s of a hit.
+- Walls and gates 20 studs wide (were 12), bases 60/80/100 (3/4/5 walls a side), surfaces 20 to 80; walls meet end to end instead of overlapping (they phased into each other). Clicking now uses gates, chests and every other prompt from up to 18 studs through server Use.lua, ahead of proximity.
+- Interaction cut back to one menu: the floating hover menu and the Remove button are gone; you break your own walls to take them down again (tribe mates still can't hit yours). Click-to-use stays.
+- Base Retrieve and Reset moved to the base's information page in the bag (were under the info bar when pointing at the base), warnings kept. Remove for other pieces stays under the info bar.
+- Body no longer stays sunk or leaning after a run, pick-up or swing (joints Roblox's idle doesn't drive are put back to rest), and swings no longer dip the body. See [[Animation]].
+- Shells counter redone as a wooden menu tile like Inventory/Tribe/Shop/Settings, with a rebuilt 3D shell icon (icon_shells in ItemModels: 13 broad overlapping ribs with rounded lobes, domed and cupped, ridge and groove colours, ears at the hinge; Icons.TILT turns it only 16 degrees so it is not seen edge-on) and the count on a wood tag with a brass edge. Replaces the drawn badge Miles found out of place.
+- Totem rework: new 24-stud carved totem (TotemModel.lua, made by docs/previews/totem/totem.py, preview totem.png) with a real icon; no recipe, the chief places it from the tribe page; creating a tribe now lands on your tribe page. See [[Tribes and totems]].
+- Loading screen waits for the whole world build, the ground round the spawn, the HUD's images and a steady frame rate, with a Skip loading button after 6 s; Play or Skip before the world is ready holds your spawn until your totem, bed or wash-up spot exists. See [[Performance]].
+- Merged PRs 20 to 27 into feature/volcano. Conflicts: tribe list sends both the PR 26 fields (max, open, chief) and the PR 24 ones (island, totem, totemPay); hotbar takes the PR 26 rebuild (Soul cooldown still reads Config); build blocking stays in Structures.blockedBy with the PR 27 torch parts added to its dressing list. Still to do in Studio before publishing: import items7.obj and landmarks8.obj, streaming on, bake extras, Play check.
+- Loading and performance: streaming turned on (the whole 265k-piece map was being sent to every player before they could load in), players let in once Clover Island is grown, minimap land and sea floor made once in Studio as bake extras instead of on every server, NPC rigs made once per look and copied. See [[Performance]].
+- Totems and tribe respawn: tribe mates wake up at their tribe totem, or with no totem all on one shared island (Tribes.spawnFor); totem tuning moved to Config (TotemPayEvery, TotemStep, TotemCap, TotemSpawnRadius); totems show their tribe and pay on hover and go quiet when their tribe disbands; TribeState carries island, totem and totemPay. See [[Tribes and totems]].
+- Building rework (branch claude/project-thread-dd3nxp): 12-stud build grid; bases 60/72/96 so walls fill each side; walls overlap at the ends and gate fill closes the doorway (no cracks); smart wall snapping (base grid lines, wall ends); floors and roofs merged into resizable Surfaces (1x1 to 4x4, roofs migrate); the preview runs the server's in-the-way check and names the blocker; bases on the sea and an optional height (earth footing by default, stilts and steps when raised); a broken base takes everything on it but saves what was standing; Retrieve, Reset and Remove owner buttons with warnings; hover menu and click-to-use before proximity; tool classes (weapon, ranged, harvest) decide who breaks builds; own and tribe builds can't be hit. See [[Building and gates]].
+- Animation, grips, reach and hit rate (Miles, round 7 list, matched to his Island Tribes clips): spline-smoothed keys with blend-in and ease-out; new IT-style hold (arm relaxed, tool ahead); new overhead chop and weapon combo; every tool grip checked (bows and crossbows fixed, scythe held upright); reach 14 / PvP 12 / contact 6.5; melee swings about every 0.7s like IT (was 0.41 to 0.49s). See [[Animation]], [[Combat and PvP]].
+- UI pass (round 11): tribe window remade (list, Tribe Creation, your tribe pages; drawn banners; colour sliders, member limit, open or invite only), tab list grouped by tribe with tribe colours, banners, level coins and chief crowns, menu buttons as wooden tiles with hover/press, every UIKit.button raised with hover/press (UIKit.juice), Shells counter uses a drawn shell (Glyphs.shell) on a brass badge and a plank, hotbar no longer twitches (slots kept and redrawn only when they change), mobile hotbar taps fixed and drags can no longer get stuck on screen. See [[Tribes and totems]], [[Inventory and hotbar]], [[Mobile]].
+- Model pass 2 (branch `claude/project-thread-afrjq1`, not imported yet): Blender set 7, 22 smooth glossy food, crop, slime and seed meshes plus the torch (`items7.obj`); set 8, landmark pieces (`landmarks8.obj`) used by Landmarks.lua in place of blocks. New material endings Marble, Gloss, Goo. See [[Models]].
+- Roblox's default Fire and Smoke replaced everywhere by Tidebound flames (`Flames.lua`); round torches. See [[World and terrain]].
+- Seagulls: flocks of up to 10, height worked out from everything under their circle so they no longer clip walls or fly low. See [[World and terrain]].
+
+## 2026-12-01
+- Balance (Miles, evening list): healing 2.4 health a second (HealChunk 1.2, was 1.5); food heals rebalanced, cooked meat 15 -> 9 heal and 35 -> 30 hunger, green slime 14 -> 9, pink slime 30 -> 24, cooked fish 12 -> 10, smaller cuts to berries, banana, mango, watermelon, fruit salad; Soul cooldown 30s (was 90); recipes x0.75 (was 0.85), low-value ones x0.6. See [[Survival]], [[Crafting, smelting and farming]].
+- Starter Rock soft lock fixed: the last Rock can't be dropped, stored, sold or traded, and the hotbar always shows it. See [[Survival]], [[Inventory and hotbar]].
+- Map fixes (round 11): pings and notes land where you click (the click had the top bar taken off twice); notes up to 120 characters with 8 icons and 6 colours, open into a card (Edit, Move, Ping, Delete) and expand on mouse hover; right-drag or finger-drag pans; one close button on the big map. See [[Map]].
+- Model pass finished: coconut and berries already use detailed block builders; armour, creatures, bosses, trees and coral kept. HANDOFF updated.
+- Animation pass: every action checked at its key frames in Play. The bow draw now uses the left hand on the string; putting on a bag hooks the straps at the chest; pose preview takes names with underscores. See [[Animation]].
+- Model polish: new Blender set 6 for the rock tool, stone, stick, leaves, leather, raw and cooked meat (`items6.obj`), used by ItemModels with the old meshes as fallback. See [[Models]].
+- Relic meshes checked in Studio (docs/previews/relics-studio.jpg): all 15 build from meshes and match the Blender render. Their front (gem, rune glyph, honeycomb) faces +Z in Roblox.
+- Relic looks: Blender meshes for every held-back item (set 5) with lights, particles, swing trails and a swing whoosh; new costs that use boss drops and bars. See [[Traders and shop]].
+- Big map: tap the map to open it big, drag to look around, pinch or scroll to zoom; pings for your tribe (45s, with a world beacon) and saved, filtered notes. See [[Map]].
+- Held back for later (Release.lua): Aqua gear and its three materials, the Blacksmith's and Reaper's gear, and the deep grotto traders. Their traders only say a cryptic line in a speech bubble. As Miles asked.
+- NPCs stand on the real ground (they were sunk into sand or raised floors).
+- Traders restock on one shared 3 minute clock with limited stock per player, rare and night or day stock with banners, and item-for-item swaps. The spawn, dock and hill traders and the three grotto strangers (now Lv 60, 85, 100) are real traders. See [[Traders and shop]].
+- Caves stay open: cave paths are reopened after the crack fill (it was sealing 204 of 33,930 path samples), and ravines are kept out of the crack fill. A sliver fill closes thin gaps under sea-floor overhangs. Bake 16, rebaked and published.
+- Drowning slower: 30s of air (was 15), 4 damage a second after (was 10).
+- Combat healing set to the same rate as out of combat (3 a second), as Miles asked.
+- Food heals 4x slower: 3 health a second out of combat (Config.HealChunk 1.5 per 0.5s, was 6), 1 a second in combat (CombatHealChunk 0.5, was 2).
+- Sound extras: F7 sound board, eruption and meteor music and beds, loudness levelling, notice variants, tribe join/leave/invite, Amethyst and Sunstone auras, longer music lists (see [[Audio]]).
+- Obsidian vault in `docs/`, linked into Miles's vault; every note rebuilt from the code with exact numbers.
+- CLAUDE.md rule 7: Codex for coding jobs, keep the vault current.
+- Codex plugin set up; Codex fixed: gate fill restores its own CanQuery, only tools count as brought out, totems restore only for a chief with no other totem, hotbar unlock steps capped at MaxLevel.
+- Totem keeps its tribe tag when rebuilt from a save or base move.
+- Rebaked (bake 15) and published v150.
+
+## 2026-11-30 (round 6 and gates)
+- Levels: cap 100, `floor(10 + 4L + 0.06L^2)`, 2x XP below 10 easing to 1x by 30; rare/epic/mythic crates from 20/50/80.
+- More sticks: trees drop 3 to 5, bushes 1 to 2.
+- PvP: pvpDamage `min(d, 10 + 0.6d)`, armour counts 60% in PvP, combat heal 2 per tick, every tool a quarter faster, HitRange 12, PvpRange 11, ContactRange 5.5.
+- Combat: switch freely in combat, lose everything brought out on death; worn armour locked.
+- Hover pickup beats nearest; hotbar ghost stops flicker; DropScale 1.3; no drop dragging on phones.
+- Soul cooldown 90s with hotbar fill.
+- Tribe Totem added.
+- Crack fill: deeper slots (4 to 90 studs), bake 15.
+- CLAUDE.md and CODEMAP for token savings.
+- Sound pass merged (PR #18): Audio.lua, Sounds.lua.
+- Gates: no door model; doorway filled with the gate's own wall; E toggles instantly; stays open until E again.
+- Click hits no longer turn the player (snap fix).
+- Boss gates: one prompt on the lock, free from the lair side. Base corner walls and torches no longer block each other.
+- Crack fill writes voxels directly; runs before the bake is saved (bakes 12 to 14).
+
+## 2026-11-25 to 2026-11-29 (earlier rounds)
+- Round 5: click and contact hits, slower early game, themed traders that stay longer, death circle, damage punch, hunger warning.
+- Guide: craft spotlight with hints for missing materials.
+- Volcano on Ember Isle with eruption plume; obsidian spires.
+- Tribes (T), Shop (B), Settings, mobile HUD, soul drops, kill feed, loading and start screens, combat-log drops, admin menu and /wipe.
+- Banana plants, ponds, decor settling, animal rigs, culling for frame rate.
+- 2026-12-02: scripts/publish.ps1 publishes the saved place through Open Cloud, no Studio UI needed ([[Workflow]]).
+- 2026-12-03: Surface music trimmed to calm island pieces (epic and kalimba tracks out). Intense music no longer plays for idle bosses, far-off eruptions or the eruption warning ([[Audio]]).

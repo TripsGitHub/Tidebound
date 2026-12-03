@@ -20,7 +20,8 @@ local Nameplates = {}
 local W, H = 230, 100
 local plates: { [BillboardGui]: { head: BasePart, scale: UIScale } } = {}
 local function plateScale(dist: number): number
-	return math.clamp(24 / math.max(dist, 1), 0.4, 1)
+	-- Shrinks with distance like the world does, so a far plate never dwarfs its owner.
+	return math.clamp(24 / math.max(dist, 1), 0.12, 1)
 end
 
 -- plank, darker edge, rope lashings, token, token rim, name colour
@@ -67,7 +68,7 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		Size = UDim2.fromOffset(W, H),
 		StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0),
 		AlwaysOnTop = false,
-		MaxDistance = 160,
+		MaxDistance = 75,
 		LightInfluence = 0,
 		Parent = head,
 	})
@@ -99,6 +100,8 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		grain[i] = new("Frame", { Parent = plank, Position = UDim2.new(0, -27, y, 0), Size = UDim2.new(1, 38, 0, 2), BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 1 })
 	end
 	local name = text({ Parent = plank, Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, Text = displayName or plr.DisplayName, TextSize = 18, ZIndex = 3 })
+	-- Short names still get a full-length plank (and so a full-length health bar).
+	new("UISizeConstraint", { Parent = name, MinSize = Vector2.new(110, 0) })
 
 	-- Rope lashings at both ends.
 	local ropes = {}

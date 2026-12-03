@@ -20,7 +20,7 @@ local NAMES = {
 	"AdminState", -- (state) admin menu: islands, players, mobs (admins only)
 	"CrateOpened", -- (crateId, { {itemId, amount} }) plays the crate-opening screen
 	"KillFeed", -- (killer, killerLevel?, weaponId?, victim, victimLevel) a line in the kill feed
-	"TribeState", -- ({ {name, color, members = { {id, name, level, chief} } } }) every tribe on the server
+	"TribeState", -- ({ {name, color, max, open, chief, members = { {id, name, level, chief} } } }) every tribe on the server
 	"TribeInvite", -- (kind "invite" | "request", tribeName, color, fromName, fromId?) a popup to answer
 	-- client -> server
 	"Hit", -- (target)
@@ -31,7 +31,9 @@ local NAMES = {
 	"Drop", -- (itemId)
 	"PickUp", -- (dropModel)
 	"EatDrop", -- (dropModel)
-	"Place", -- (itemId, position, rotation)
+	"Place", -- (itemId, position, rotation, tiles?, lift?) tiles: surface size in cells; lift: base height steps
+	"BaseAction", -- ("retrieve" | "reset") your base
+	"Use", -- (model, promptName?) clicked a thing: do its action (server Use.lua)
 	"CancelBuild", -- () put the buildable away; refunds it if it was just crafted
 	"ClaimQuest", -- (questId)
 	"Buy", -- (shopEntryId)
@@ -39,11 +41,15 @@ local NAMES = {
 	"Launch", -- (itemId) put a raft in the water in front of you
 	"AdminRun", -- (commandText) a command from the admin menu, e.g. "tp Tide Isle"
 	"ToggleLock", -- (structureModel) the owner locks / unlocks their build
+	"MapPing", -- client -> server (x, z) drop a ping; server -> client (fromName, x, z, colour) show one (you and your tribe)
+	"MapNotes", -- client -> server (text) your map notes "x;z;text|..."; server -> client (text) them filtered, saved with your data
 	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
 	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
 	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)
 	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
-	"TribeAction", -- (action, a?, b?) create/invite/accept/decline/request/admit/leave/kick/chief (Tribes.lua)
+	"WandererTrade", -- (traderModel, "buy" | "sell" | "swap", index, item) trade with a trader (Wanderers.lua)
+	"Play", -- () pressed Play on the start screen: spawn me (Main.server.lua)
+	"TribeAction", -- (action, a?, b?, c?) create(name, colour, {max, open})/invite/accept/decline/request/admit/leave/kick/chief/settings({open?, max?}) (Tribes.lua)
 }
 
 local folder: Folder

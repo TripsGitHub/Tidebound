@@ -14,19 +14,59 @@ local Items = require(script.Parent.Items)
 -- Items that have a Blender mesh. Tools keep their grip at the origin (the bottom
 -- of the mesh); everything else is centred.
 -- `scale` evens out the sizes of the smallest items.
-local ITEM_MESHES: { [string]: { mesh: string, tool: boolean?, scale: number? } } = {
+-- old: the earlier mesh, used until the set 6 meshes (item_*) are imported into the place.
+local ITEM_MESHES: { [string]: { mesh: string, old: string?, tool: boolean?, scale: number? } } = {
 	wood_club = { mesh = "club", tool = true },
-	rock = { mesh = "rock" },
+	rock = { mesh = "item_rock", old = "rock" },
 	log = { mesh = "log" },
-	stick = { mesh = "stick", scale = 1.2 },
-	leaves = { mesh = "leaves", scale = 1.5 },
-	stone = { mesh = "stone", scale = 1.3 },
-	raw_meat = { mesh = "raw_meat" },
-	cooked_meat = { mesh = "cooked_meat" },
-	leather = { mesh = "leather" },
+	stick = { mesh = "item_stick", old = "stick", scale = 1.2 },
+	leaves = { mesh = "item_leaves", old = "leaves", scale = 1.3 },
+	stone = { mesh = "item_stone", old = "stone", scale = 1.3 },
+	raw_meat = { mesh = "item_raw_meat", old = "raw_meat" },
+	cooked_meat = { mesh = "item_cooked_meat", old = "cooked_meat" },
+	leather = { mesh = "item_leather", old = "leather" },
+	-- Set 7: smooth, glossy food and crops (Marble and gloss looks, see Meshes.lua).
+	-- Until items7.obj is imported the block builders below are used.
+	berries = { mesh = "item_berries", scale = 1.15 },
+	coconut = { mesh = "item_coconut" },
+	banana = { mesh = "item_banana", scale = 1.15 },
+	mango = { mesh = "item_mango", scale = 1.1 },
+	sunfruit = { mesh = "item_sunfruit" },
+	watermelon = { mesh = "item_watermelon", scale = 1.1 },
+	carrot = { mesh = "item_carrot", scale = 1.1 },
+	potato = { mesh = "item_potato", scale = 1.15 },
+	baked_potato = { mesh = "item_baked_potato", scale = 1.15 },
+	mushroom = { mesh = "item_mushroom", scale = 1.1 },
+	roast_mushroom = { mesh = "item_roast_mushroom", scale = 1.1 },
+	raw_fish = { mesh = "item_raw_fish", scale = 1.1 },
+	cooked_fish = { mesh = "item_cooked_fish", scale = 1.1 },
+	fruit_salad = { mesh = "item_fruit_salad", scale = 1.05 },
+	banana_bread = { mesh = "item_banana_bread", scale = 1.1 },
+	carrot_seeds = { mesh = "item_carrot_seeds", scale = 1.5 },
+	potato_seeds = { mesh = "item_potato_seeds", scale = 1.5 },
+	watermelon_seeds = { mesh = "item_watermelon_seeds", scale = 1.5 },
+	green_slime = { mesh = "item_green_slime" },
+	blue_slime = { mesh = "item_blue_slime" },
+	pink_slime = { mesh = "item_pink_slime" },
+	gold_slime = { mesh = "item_gold_slime" },
+	torch = { mesh = "item_torch", scale = 1.1 },
 	leather_bag = { mesh = "bag_satchel" },
 	hide_pack = { mesh = "bag_hide" },
 	explorer_pack = { mesh = "bag_explorer" },
+	-- Relics (Blender set 5): the held-back endgame gear and materials. The Bounds box
+	-- is centred on the grip, so they build centred like the tiered tools.
+	soul_sword = { mesh = "relic_soul_sword" },
+	soul_sword_2 = { mesh = "relic_soul_sword_2" },
+	soul_reaver = { mesh = "relic_soul_reaver" },
+	reaper_scythe = { mesh = "relic_reaper_scythe" },
+	ember_cleaver = { mesh = "relic_ember_cleaver" },
+	fang_blade = { mesh = "relic_fang_blade" },
+	titan_harvester = { mesh = "relic_titan_harvester" },
+	golem_harvester = { mesh = "relic_golem_harvester" },
+	warden_pack = { mesh = "relic_warden_pack" },
+	star_shard = { mesh = "relic_star_shard", scale = 0.8 },
+	abyss_pearl = { mesh = "relic_abyss_pearl", scale = 1.1 },
+	ancient_rune = { mesh = "relic_ancient_rune" },
 }
 
 -- Tiered swords and harvesters use their tier's style mesh, recoloured (see Tiers.lua).
@@ -38,7 +78,9 @@ local function tierTool(itemId: string): Model?
 	if not tier or kind ~= "harvester" then
 		return nil
 	end
-	local mesh = Meshes.build(kind .. "_" .. tier.style, { centre = true, collide = false })
+	local own = (tier :: any).meshStyle
+	local style = if own and Meshes.has(kind .. "_" .. own) then own else tier.style
+	local mesh = Meshes.build(kind .. "_" .. style, { centre = true, collide = false })
 	if mesh then
 		Tiers.paint(mesh, tier)
 	end
@@ -352,7 +394,7 @@ end
 function builders.banana(m)
 	local core
 	local yellow = Color3.fromRGB(250, 214, 60)
-	local n = 9
+	local n = 13
 	for i = 0, n - 1 do
 		local t = i / (n - 1)
 		local a = (t - 0.5) * 1.7
@@ -863,18 +905,34 @@ function builders.golem_harvester(m)
 end
 
 -- Menu icons (not items): drawn the same way so the menu matches the hotbar.
--- A scallop shell: ribs fanning up from the hinge, cream to coral.
+-- A scallop shell: a full fan of 13 broad ribs that overlap into one solid shell, each
+-- ending in a rounded lobe so the rim is scalloped. Ribs alternate a light ridge and a
+-- deeper groove, warm cream in the middle to coral at the sides, with the two square
+-- ears at the hinge. (The old thin spokes read as a spiky fan, not a shell.)
 function builders.icon_shells(m)
-	local hinge = part(m, Vector3.new(0.7, 0.3, 0.22), CFrame.new(0, -0.95, 0), Color3.fromRGB(236, 170, 130), Enum.Material.SmoothPlastic)
-	for sx = -1, 1, 2 do
-		part(m, Vector3.new(0.34, 0.3, 0.2), CFrame.new(sx * 0.42, -0.95, 0), Color3.fromRGB(250, 214, 170), Enum.Material.SmoothPlastic)
-	end
-	local n = 7
+	local hingeAt = CFrame.new(0, -0.85, 0)
+	local n = 13
 	for i = 0, n - 1 do
-		local a = math.rad(-66 + i * (132 / (n - 1)))
-		local col = if i % 2 == 0 then Color3.fromRGB(255, 196, 150) else Color3.fromRGB(236, 120, 92)
-		part(m, Vector3.new(0.36, 1.75, 0.2), CFrame.new(0, -0.9, 0) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.95, 0), col, Enum.Material.SmoothPlastic)
+		local t = i / (n - 1) -- 0 left .. 1 right
+		local side = math.abs(t - 0.5) * 2 -- 0 middle .. 1 edge
+		local a = math.rad(-68 + t * 136)
+		local len = 1.85 - side * side * 0.5
+		local ridge = i % 2 == 0
+		local light = Color3.fromRGB(255, 222, 184):Lerp(Color3.fromRGB(244, 150, 112), side)
+		local deep = Color3.fromRGB(240, 170, 130):Lerp(Color3.fromRGB(214, 100, 76), side)
+		local col = if ridge then light else deep
+		-- Domed like a real scallop: the middle ribs stand proud, the sides fall
+		-- back, and each rib leans out from the hinge so the shell is cupped.
+		local z = (if ridge then 0.08 else 0) + (1 - side) * 0.16
+		local cf = hingeAt * CFrame.Angles(0, 0, a) * CFrame.Angles(math.rad(10 * (1 - side)), 0, 0)
+		part(m, Vector3.new(0.5, len, 0.3), cf * CFrame.new(0, len / 2, z), col, Enum.Material.SmoothPlastic)
+		part(m, Vector3.new(0.3, 0.5, 0.5), cf * CFrame.new(0, len, z) * CFrame.Angles(0, math.rad(90), 0), col, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
 	end
+	-- ears and hinge, in front
+	for sx = -1, 1, 2 do
+		part(m, Vector3.new(0.42, 0.36, 0.3), CFrame.new(sx * 0.36, -0.9, 0.24), Color3.fromRGB(246, 196, 156), Enum.Material.SmoothPlastic)
+	end
+	local hinge = part(m, Vector3.new(0.4, 0.42, 0.34), CFrame.new(0, -0.88, 0.28), Color3.fromRGB(232, 150, 116), Enum.Material.SmoothPlastic)
 	return hinge
 end
 -- A cog.
@@ -1293,11 +1351,22 @@ end
 
 -- Returns a new Model for the item, with PrimaryPart set. Every part is anchored,
 -- non-colliding and massless; callers change that if they need physics.
+-- The Tribe Totem in your hands and on its icon: the real carving, shrunk (TotemModel).
+builders.tribe_totem = function(m: Model)
+	local k = 0.13
+	local TotemModel = require(script.Parent.TotemModel)
+	TotemModel.build(m, CFrame.new(0, -TotemModel.SIZE.Y * k / 2, 0), k, Color3.fromRGB(214, 64, 52), false)
+	local centre = part(m, Vector3.new(0.2, 0.2, 0.2), CFrame.new(), Color3.new(1, 1, 1))
+	centre.Transparency = 1
+	return centre
+end
+
 function ItemModels.build(itemId: string): Model
 	local spec = ITEM_MESHES[itemId]
 	local mesh = ArmourModels.build(itemId)
 		or tierTool(itemId)
 		or (spec and Meshes.build(spec.mesh, { centre = not spec.tool, collide = false, scale = spec.scale }))
+		or (spec and spec.old and Meshes.build(spec.old, { centre = not spec.tool, collide = false, scale = spec.scale }))
 	if mesh then
 		mesh.Name = itemId
 		for _, p in mesh:GetChildren() do
