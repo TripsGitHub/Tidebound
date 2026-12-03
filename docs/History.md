@@ -80,3 +80,5 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - Volcano on Ember Isle with eruption plume; obsidian spires.
 - Tribes (T), Shop (B), Settings, mobile HUD, soul drops, kill feed, loading and start screens, combat-log drops, admin menu and /wipe.
 - Banana plants, ponds, decor settling, animal rigs, culling for frame rate.
+- 2026-12-02: scripts/publish.ps1 publishes the saved place through Open Cloud, no Studio UI needed ([[Workflow]]).
+- 2026-12-03: Surface music trimmed to calm island pieces (epic and kalimba tracks out). Intense music no longer plays for idle bosses, far-off eruptions or the eruption warning ([[Audio]]).

@@ -500,7 +500,10 @@ local function bossNear(root: BasePart?): boolean
 			for _, m in f:GetChildren() do
 				if m:FindFirstChild("BossTag") and (m:GetAttribute("HP") or 0) > 0 then
 					local pp = (m :: Model).PrimaryPart
-					if pp and (pp.Position - root.Position).Magnitude < Sounds.BossMusicRange then
+					-- A sleeping boss in its lair stays quiet until you're close or it's been hit.
+					local hurt = (m:GetAttribute("HP") or 0) < (m:GetAttribute("MaxHP") or math.huge)
+					local range = if hurt then Sounds.BossMusicRange else Sounds.BossCloseRange
+					if pp and (pp.Position - root.Position).Magnitude < range then
 						return true
 					end
 				end
@@ -1170,7 +1173,6 @@ function Audio.start()
 			Audio.sting("TribeFounded")
 		elseif kind == "eruption" and string.find(text, "about to", 1, true) then
 			Audio.sting("EruptionWarning")
-			Audio.event("Eruption", 40)
 		elseif kind == "meteor" and string.find(text, "shower", 1, true) then
 			Audio.sting("MeteorShower")
 		elseif kind == "boss" or kind == "lair" then
@@ -1260,7 +1262,9 @@ function Audio.start()
 			end
 		elseif kind == "eruption" and typeof(a) == "Vector3" then
 			Audio.play("Eruption", a)
-			Audio.event("Eruption", 75)
+			if near(a, Sounds.EventMusicRange) then
+				Audio.event("Eruption", 75)
+			end
 		elseif kind == "bomb" and typeof(a) == "Vector3" then
 			Audio.play("FireballWhoosh", a)
 		elseif kind == "meteor" and typeof(a) == "Vector3" then

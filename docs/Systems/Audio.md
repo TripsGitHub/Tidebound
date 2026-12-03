@@ -3,7 +3,7 @@
 Files: `src/shared/Sounds.lua` (every sound id and volume), `src/client/Audio.lua` (plays them), `src/client/Settings.lua` (Music, Ambience, Sound effects sliders). Added in PR #18.
 
 - Sources: Roblox's licensed Creator Store libraries (APM Music, Pro Sound Effects, Roblox UI sounds). Free in any experience. No Island Tribes audio.
-- Music moods: Title, Tropical, Night, Frost, Ember, Marsh, Cave, Combat, Boss, EventEruption, EventMeteor, plus a fallback list. Calm pieces play once, then a short silence (MusicGap). Combat, Boss and the event moods loop while the moment lasts (eruption 75s from the blast, 40s from the warning; meteor shower for its sky time). Boss music starts within 170 studs of a living boss.
+- Music moods: Title, Tropical, Night, Frost, Ember, Marsh, Cave, Combat, Boss, EventEruption, EventMeteor, plus a fallback list. Calm pieces play once, then a short silence (MusicGap). Combat, Boss and the event moods loop while the moment lasts (eruption 75s from the blast, only within 900 studs of it; the warning is a sting only; meteor shower for its sky time). Boss music starts within 170 studs of a boss that has been hit, or 60 studs of an untouched one. Combat music is PvP only (the InCombat tag). Tropical (surface) is calm melodic island pieces only; nothing epic or tense.
 - Biome by nearest island (BiomeNames); more than 700 studs from any island counts as open sea (Tropical).
 - Ambience layers (sea surf and more) and effects (chop, hit stone, hit flesh, pickup, tree fall, UI).
 - To swap a sound: Toolbox > Audio in Studio, copy the id, paste into Sounds.lua. A list of ids means one is picked at random.
