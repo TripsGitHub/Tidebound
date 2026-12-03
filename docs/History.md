@@ -11,6 +11,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-02
+- NPC role gear remodelled as set 9 (`gear9.obj`): 20 sculpted pieces per the concept sheet, fitted per body part; old block gear stays as the fallback until it is imported. See [[Models]].
 - NPC dialogue redesign: the NPC stands above a see-through box and fades into it, letter-by-letter voice blips per NPC (Sounds.Voices, own synthesized waves in assets/sounds), punctuation pauses, talking bob. Role gear fixed: it was an Accessory the Humanoid took over, now a welded Model. See [[Traders and shop]], [[Models]].
 - Added daily and active-playtime Shell rewards with saved claim flags; Quests (Q) and Rewards (Y) menu buttons; kept spawn Quest Master. All NPCs use portrait/typewriter dialogue and menu choices. Standard R15 NPC avatars now wear original role accessories; `/npcpreview` shows six actual outfits. See [[Rewards]], [[Traders and shop]], [[Models]].
 - Fixed floors/roofs blocking replacement walls and gates at their end joints; shared placement/restore checks allow a surface thickness plus 0.3 studs of overlap while still blocking intersections through the middle.
