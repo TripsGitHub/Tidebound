@@ -253,6 +253,91 @@ local function drawMerchant()
 	place()
 end
 
+-- World-event pins (ReplicatedStorage.EventMarks, made by the server's Events.lua):
+-- a meteor shows as a glowing meteor icon with rings pulsing out of it, and stays on
+-- the edge of the map pointing the way when it's off the map.
+local EVENT_STYLE = {
+	meteor = { colour = rgb(150, 120, 255), glyph = "☄", size = 20 },
+}
+local eventPins: { [Instance]: { icon: Frame, rings: { Frame }, tag: TextLabel } } = {}
+local eventLayer: Frame
+
+local function addEventPin(v: Instance)
+	if not v:IsA("Vector3Value") or eventPins[v] then
+		return
+	end
+	local style = EVENT_STYLE[v:GetAttribute("Kind") or ""] or EVENT_STYLE.meteor
+	local rings = {}
+	for _ = 1, 2 do
+		table.insert(rings, new("Frame", { Parent = eventLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(style.size, style.size), BackgroundTransparency = 1, ZIndex = 6 }, {
+			new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+			new("UIStroke", { Color = style.colour, Thickness = 2 }),
+		}))
+	end
+	local icon = new("Frame", { Parent = eventLayer, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(style.size, style.size), BackgroundColor3 = style.colour, ZIndex = 7 }, {
+		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		new("UIStroke", { Color = rgb(240, 236, 255), Thickness = 1.5 }),
+		new("UIScale", { Name = "Pulse", Scale = 1 }),
+	})
+	new("TextLabel", { Parent = icon, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = style.glyph, TextColor3 = rgb(255, 255, 255), TextScaled = true, FontFace = UIKit.FontFace, ZIndex = 8 })
+	local tag = new("TextLabel", { Parent = eventLayer, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(120, 14), BackgroundTransparency = 1, FontFace = UIKit.FontFace, Text = "Meteor", TextSize = 11, TextColor3 = rgb(226, 214, 255), TextStrokeTransparency = 0.2, ZIndex = 8 })
+	eventPins[v] = { icon = icon, rings = rings, tag = tag }
+	v.AncestryChanged:Connect(function()
+		if not v:IsDescendantOf(game) and eventPins[v] then
+			local pin = eventPins[v]
+			pin.icon:Destroy()
+			pin.tag:Destroy()
+			for _, r in pin.rings do
+				r:Destroy()
+			end
+			eventPins[v] = nil
+		end
+	end)
+end
+
+local function watchEventMarks()
+	local folder = ReplicatedStorage:WaitForChild("EventMarks", math.huge)
+	if not folder then
+		return
+	end
+	for _, v in folder:GetChildren() do
+		addEventPin(v)
+	end
+	folder.ChildAdded:Connect(addEventPin)
+end
+
+-- Every frame: place the pins round you (scaled with the zoom) and pulse them.
+local function placeEventPins(pos: Vector3)
+	local half = SIZE / 2
+	local me = surfacePixel(pos.X, pos.Z)
+	local now = os.clock()
+	for v, pin in eventPins do
+		local at = (v :: Vector3Value).Value
+		local style = EVENT_STYLE[v:GetAttribute("Kind") or ""] or EVENT_STYLE.meteor
+		local d = (surfacePixel(at.X, at.Z) - me) * zoom
+		local edge = half - style.size / 2 - 4
+		local off = d.Magnitude > edge
+		if off then
+			d = d.Unit * edge
+		end
+		local p = UDim2.fromOffset(half + d.X, half + d.Y)
+		pin.icon.Position = p
+		pin.icon.BackgroundTransparency = if off then 0.2 else 0
+		;(pin.icon:FindFirstChild("Pulse") :: UIScale).Scale = 1 + 0.12 * math.sin(now * 6)
+		for i, ring in pin.rings do
+			local t = (now * 0.8 + (i - 1) * 0.5) % 1
+			local s = style.size * (1 + t * 2.2)
+			ring.Position = p
+			ring.Size = UDim2.fromOffset(s, s)
+			;(ring:FindFirstChildOfClass("UIStroke") :: UIStroke).Transparency = 0.1 + t * 0.9
+		end
+		pin.tag.Visible = not off
+		pin.tag.Position = UDim2.fromOffset(half + d.X, half + d.Y + style.size / 2 + 1)
+		local label = v:GetAttribute("Label")
+		pin.tag.Text = if label and label ~= "" then "Meteor · " .. label else "Meteor"
+	end
+end
+
 local function loadCaves(data: Folder)
 	for _, v in data:GetChildren() do
 		if string.sub(v.Name, 1, 5) == "Caves" and v:IsA("StringValue") then
@@ -571,6 +656,10 @@ function Minimap.init(parent: ScreenGui)
 	-- Icons over the cave map (above the flashlight ring), placed every frame.
 	markLayer = new("Frame", { Parent = caveLayer, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6 })
 
+	-- World-event pins over the surface map (hidden with it when you go underground).
+	eventLayer = new("Frame", { Parent = surfaceLayer, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 6 })
+	task.spawn(watchEventMarks)
+
 	darkness = new("Frame", { Parent = root, Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(6, 8, 14), BackgroundTransparency = 1, ZIndex = 8 })
 	ripple = new("Frame", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 9 }, {
 		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
@@ -613,6 +702,7 @@ function Minimap.init(parent: ScreenGui)
 		local p = surfacePixel(pos.X, pos.Z)
 		surfaceWorld.Position = UDim2.fromOffset(SIZE / 2 - p.X * zoom, SIZE / 2 - p.Y * zoom)
 		caveWorld.Position = UDim2.fromOffset(SIZE / 2 - pos.X * CAVE_ZOOM * zoom, SIZE / 2 - pos.Z * CAVE_ZOOM * zoom)
+		placeEventPins(pos)
 		local look = workspace.CurrentCamera.CFrame.LookVector
 		arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
 

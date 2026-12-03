@@ -16,8 +16,8 @@ Store.COSMETICS = {}
 
 -- World events for Robux: one purchase sets the event off for the whole server.
 Store.EVENTS = {
-	{ id = "event_meteors", name = "Meteor Shower", text = "Meteors fall on the outer islands now, leaving Moonstone.", robux = 49, product = 0 },
-	{ id = "event_eruption", name = "Eruption", text = "Ember Isle erupts now, pushing up Obsidian Spires.", robux = 49, product = 0 },
+	{ id = "event_meteors", name = "Meteor Shower", text = "Meteors fall on points of interest now, leaving Moonstone.", robux = 49, product = 0 },
+	{ id = "event_eruption", name = "Eruption", text = "Ember Isle erupts now, throwing out Obsidian Spires.", robux = 49, product = 0 },
 	{ id = "event_double_xp", name = "Double XP (15 min)", text = "Everyone on the server gets double XP for 15 minutes.", robux = 99, product = 0 },
 }
 

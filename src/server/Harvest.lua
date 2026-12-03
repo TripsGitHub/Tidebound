@@ -73,6 +73,11 @@ local function deplete(player: Player, model: Model, def, _awayFrom: Vector3)
 	model:SetAttribute("Depleted", true)
 	Progression.addXp(player, def.xp)
 	local loot = rollLoot(def)
+	-- Event spires that were left to flake (Events.lua) give extra ore on top.
+	local bonus = model:GetAttribute("BonusOre") or 0
+	if bonus > 0 and def.ore then
+		table.insert(loot, { item = def.ore, amount = bonus, noMult = true })
+	end
 	-- Trees no longer topple: everything just breaks off and drops, like rocks.
 	local home = model:GetPivot()
 	setVisible(model, false)
@@ -83,11 +88,11 @@ local function deplete(player: Player, model: Model, def, _awayFrom: Vector3)
 	-- skips ore on pickup so it isn't counted twice).
 	for _, drop in loot do
 		if ORE_ITEMS[drop.item] then
-			require(script.Parent.Quests).record(player, "gather", drop.item, drop.amount * mult)
+			require(script.Parent.Quests).record(player, "gather", drop.item, drop.amount * (if drop.noMult then 1 else mult))
 		end
 	end
 	for _, drop in loot do
-		for _ = 1, drop.amount * mult do
+		for _ = 1, drop.amount * (if drop.noMult then 1 else mult) do
 			local a = math.random() * math.pi * 2
 			Drops.spawn(drop.item, 1, center, Vector3.new(math.cos(a), 0.6, math.sin(a)))
 		end

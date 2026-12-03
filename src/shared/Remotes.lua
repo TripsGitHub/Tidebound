@@ -13,7 +13,7 @@ local NAMES = {
 	"Swing", -- (character)
 	"HitFeedback", -- (target)
 	"Marker", -- (position, amount, kind, itemId?) kind: "hit" | "harvest" damage you dealt
-	"WorldFx", -- (kind, ...) big event effects: "quake", "sky", "bomb", "meteor", "impact"
+	"WorldFx", -- (kind, ...) big event effects: "quake", "sky", "bomb", "ejecta", "meteor", "impact", "flake"
 	"ChestState", -- (chestModel, contents | nil) open/refresh the chest panel; nil closes it
 	"Arrow", -- (character, from, to, hit) an arrow flying from a bow
 	"RaftState", -- (raftModel | nil) you're sitting on a raft (for the steer hint)

@@ -145,13 +145,25 @@ Config.Sounds = {
 Config.StartingShells = 0
 
 -- World events (see src/server/Events.lua). Times are in seconds.
+-- Aim: one event is worth sailing over for (a good haul for whoever shows up), but
+-- not so much that a single eruption or shower sets a player up for good.
 Config.Events = {
 	EruptionEvery = { 900, 1500 }, -- Ember Isle erupts every 15-25 minutes, leaving Obsidian
-	EruptionWarning = 20, -- rumbling before the obsidian spires burst out
-	EruptionSpires = { 4, 6 },
-	EruptionLasts = 300, -- unmined spires crumble after this long
-	MeteorChance = 0.06, -- chance each night brings a meteor shower (Moonstone): much rarer than eruptions
-	Meteors = { 1, 2 },
+	EruptionWarning = 20, -- rumbling before it blows
+	EruptionSpires = { 6, 9 }, -- Obsidian Spires thrown out of the crater onto the slopes
+	EruptionLasts = 360, -- unmined spires crumble after this long
+	-- A spire left alone cracks and sheds flakes of obsidian: one every SpireFlakeEvery
+	-- seconds, up to SpireFlakes, each adding SpireFlakeOre to what it gives when it
+	-- breaks. Break it straight away for the base 2-4; wait the full time for about
+	-- three times that (if nobody else gets there first).
+	SpireFlakeEvery = 45,
+	SpireFlakes = 6,
+	SpireFlakeOre = { 1, 2 },
+	LavaBombs = 60, -- molten rocks rained over the island as it blows
+	LavaBombObsidian = 0.3, -- chance each one leaves 1-2 Obsidian where it lands
+	MeteorChance = 0.08, -- chance each night brings a meteor shower (Moonstone): much rarer than eruptions
+	Meteors = { 2, 4 }, -- each lands at a random point of interest (landmark or outpost)
+	MeteorLoot = 3, -- a meteor's Moonstone Cluster gives this many times a normal one (6-12)
 }
 
 return Config

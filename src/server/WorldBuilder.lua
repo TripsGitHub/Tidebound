@@ -1934,6 +1934,12 @@ function WorldBuilder.spawnNodeOn(isl: Island, nodeType: string, zone: string?):
 	return if spot then spawnNode(nodes, nodeType, spot) else nil
 end
 
+-- For world events: put a node down at an exact spot (Events.lua picks it).
+function WorldBuilder.spawnNodeAt(nodeType: string, pos: Vector3): Model?
+	local nodes = workspace:FindFirstChild("Nodes") :: Folder?
+	return if nodes then spawnNode(nodes, nodeType, pos) else nil
+end
+
 -- Ground cover: grass tufts, ferns, flowers, pebbles, mushrooms and reeds, by island.
 -- Not harvestable, no collisions; just so the ground between resources isn't bare.
 local DECOR = {

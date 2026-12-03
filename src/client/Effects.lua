@@ -445,17 +445,75 @@ local function fireball(size: number, color: Color3, heat: Color3): Part
 	return p
 end
 
+-- A lump of obsidian thrown out of the volcano: black glass, glowing hot, trailing
+-- fire and smoke. It lands where the spire then bursts up.
+local function hotRock(size: number): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Material = Enum.Material.Glass
+	p.Color = Color3.fromRGB(34, 30, 44)
+	p.Reflectance = 0.2
+	p.Size = Vector3.new(size, size * 1.5, size * 0.9)
+	for _, face in { Vector3.new(0, size * 0.76, 0), Vector3.new(size * 0.51, 0, 0), Vector3.new(0, 0, size * 0.46) } do
+		local glow = Instance.new("Part")
+		glow.Anchored, glow.CanCollide, glow.CanQuery, glow.CanTouch, glow.Massless = false, false, false, false, true
+		glow.Material = Enum.Material.Neon
+		glow.Color = Color3.fromRGB(255, 120, 40)
+		glow.Size = Vector3.new(size * 0.8, size * 0.8, size * 0.8)
+		glow.CFrame = CFrame.new(face * 0.6)
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = p, glow
+		w.Parent = glow
+		glow.Parent = p
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, size * 0.5, 0), Vector3.new(0, -size * 0.5, 0)
+	a0.Parent, a1.Parent = p, p
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Lifetime = 1.2
+	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 150, 60), Color3.fromRGB(120, 40, 20))
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.WidthScale = NumberSequence.new(1, 0.1)
+	trail.Parent = p
+	local fire = Instance.new("Fire")
+	fire.Size = size * 1.8
+	fire.Heat = 18
+	fire.Color = Color3.fromRGB(255, 150, 60)
+	fire.SecondaryColor = Color3.fromRGB(255, 70, 20)
+	fire.Parent = p
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(50, 44, 44))
+	smoke.Size = NumberSequence.new(size, size * 3)
+	smoke.Transparency = NumberSequence.new(0.3, 1)
+	smoke.Lifetime = NumberRange.new(1.5, 2.5)
+	smoke.Rate = 35
+	smoke.Speed = NumberRange.new(0, 2)
+	smoke.Parent = p
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 120, 50)
+	light.Range = 40
+	light.Brightness = 4
+	light.Parent = p
+	p.Parent = workspace
+	return p
+end
+
 -- Arc from a to b in `t` seconds, peaking `height` studs above the higher end.
-local function arc(p: Part, a: Vector3, b: Vector3, t: number, height: number)
+-- `spin` (radians a second) tumbles it as it flies.
+local function arc(p: Part, a: Vector3, b: Vector3, t: number, height: number, spin: number?)
 	local start = os.clock()
 	local top = math.max(a.Y, b.Y) + height
+	local axis = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit
 	local conn
 	conn = RunService.RenderStepped:Connect(function()
 		local k = math.clamp((os.clock() - start) / t, 0, 1)
 		local flat = a:Lerp(b, k)
 		local y = (1 - k) ^ 2 * a.Y + 2 * (1 - k) * k * top + k ^ 2 * b.Y
 		if p.Parent then
-			p.CFrame = CFrame.new(flat.X, y, flat.Z)
+			p.CFrame = CFrame.new(flat.X, y, flat.Z) * (if spin then CFrame.fromAxisAngle(axis, (os.clock() - start) * spin) else CFrame.identity)
 		end
 		if k >= 1 or not p.Parent then
 			conn:Disconnect()
@@ -537,6 +595,21 @@ function Effects.worldFx(kind: string, a: any, b: any, c: any)
 		p.CFrame = CFrame.new(a)
 		arc(p, a, b, c, math.random(60, 110))
 		Debris:AddItem(p, c + 0.05)
+	elseif kind == "ejecta" then
+		-- An Obsidian Spire on its way out of the volcano (lands where it bursts up).
+		local p = hotRock(math.random(36, 50) / 10)
+		p.CFrame = CFrame.new(a)
+		arc(p, a, b, c, math.random(90, 140), 4)
+		Debris:AddItem(p, c + 0.05)
+	elseif kind == "flake" then
+		-- A flake breaking off an Obsidian Spire (or one crumbling away): b is "obsidian"
+		-- or "moon", c how big a burst.
+		local colour = if b == "moon" then Color3.fromRGB(180, 190, 255) else Color3.fromRGB(255, 120, 40)
+		sparks(a, colour, c or 10)
+		dust(a, if b == "moon" then Color3.fromRGB(150, 150, 180) else Color3.fromRGB(50, 44, 50))
+		if (c or 0) >= 20 then
+			dust(a + Vector3.new(0, 2, 0), Color3.fromRGB(70, 64, 70))
+		end
 	elseif kind == "meteor" then
 		local p = fireball(14, Color3.fromRGB(170, 190, 255), Color3.fromRGB(120, 90, 255))
 		p.CFrame = CFrame.new(a)
