@@ -206,9 +206,12 @@ Config.TotemSpawnRadius = 10 -- tribe mates wake up this far (give or take) from
 
 -- Daily claims advance without losing progress on missed days. Playtime is per UTC
 -- day, across sessions, and pauses after two minutes without server-seen activity.
+-- Playtime milestones are claimed by hand in the Rewards panel; unclaimed ones are
+-- paid automatically when the day rolls over. DailyItems / item: a bonus item on top.
 Config.Rewards = {
 	Daily = { 15, 20, 25, 30, 40, 50, 75 },
-	Playtime = { { seconds = 600, shells = 10 }, { seconds = 1200, shells = 20 }, { seconds = 1800, shells = 30 } },
+	DailyItems = { [7] = { item = "supply_crate", amount = 1 } },
+	Playtime = { { seconds = 600, shells = 10 }, { seconds = 1200, shells = 20 }, { seconds = 1800, shells = 30, item = "supply_crate", amount = 1 } },
 	IdleGrace = 120,
 }
 

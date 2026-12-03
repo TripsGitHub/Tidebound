@@ -2060,7 +2060,7 @@ local function tribePopup(kind: string, tribeName: string, color: Color3, fromNa
 end
 
 local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, wanderer = rebuildWanderer, settings = rebuildSettings, store = rebuildStore, tribe = rebuildTribe }
-rebuilders.rewards = function() Rewards.render(panelLists.rewards) end
+rebuilders.rewards = function() Rewards.render(panels.rewards, panelLists.rewards) end
 for kind in TRADERS do
 	rebuilders[kind] = traderRebuilder(kind)
 end
@@ -2175,6 +2175,7 @@ end
 function UI.setRewards(value)
 	Rewards.set(value)
 	if openPanel == "rewards" then rebuilders.rewards() end
+	Rewards.afterSet()
 end
 
 -- Top-left menu: carved wooden tiles. Each has its name above, the icon on a tan
@@ -2217,6 +2218,7 @@ local function menuButton(parent: Instance, order: number, text: string, key: st
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		onClick()
 	end)
+	return b
 end
 
 function UI.init(cb)
@@ -2265,7 +2267,7 @@ function UI.init(cb)
 	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(508, 80), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	menuButton(menu, 1, "Inventory", "C", "leather_bag", function()
+	local inventoryTile = menuButton(menu, 1, "Inventory", "C", "leather_bag", function()
 		callbacks.onInventory()
 	end)
 	menuButton(menu, 2, "Tribe", "T", "icon_tribe", function()
@@ -2280,7 +2282,7 @@ function UI.init(cb)
 	menuButton(menu, 5, "Quests", "Q", "icon_quests", function()
 		callbacks.onMenu("quests")
 	end)
-	menuButton(menu, 6, "Rewards", "Y", "supply_crate", function()
+	local rewardsTile = menuButton(menu, 6, "Rewards", "Y", "supply_crate", function()
 		callbacks.onMenu("rewards")
 	end)
 	-- Shells: the same carved wooden tile as the menu buttons beside it, with the
@@ -2310,6 +2312,8 @@ function UI.init(cb)
 		new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
 	})
 	local shellsLabel = label({ Parent = plank, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = "0", TextScaled = false, TextSize = 15, TextColor3 = C.gold, ZIndex = 4 })
+	-- The Rewards panel flies shells into this tile, then the count goes up.
+	Rewards.setTargets({ shells = shellBox, bag = inventoryTile, badge = rewardsTile })
 	local shownShells = player:GetAttribute("Shells") or 0
 	local countTween = 0
 	local function gainShells(to: number)
@@ -2490,7 +2494,8 @@ function UI.init(cb)
 	end)
 
 	makePanel("quests", "Quests")
-	makePanel("rewards", "Daily & Playtime Rewards")
+	makePanel("rewards", "Rewards")
+	panels.rewards.Size = UDim2.fromOffset(620, 440)
 	makePanel("shop", "Trader")
 	makePanel("wanderer", "Trader")
 	panels.wanderer.Size = UDim2.fromOffset(440, 480)
@@ -2573,6 +2578,16 @@ function UI.init(cb)
 	player:GetAttributeChangedSignal("Level"):Connect(rebuildHotbar)
 	player:GetAttributeChangedSignal("HealPool"):Connect(healthPending)
 	player:GetAttributeChangedSignal("Shells"):Connect(function()
+		-- Hold the count while reward shells are still flying to the counter.
+		if Rewards.shellsHeldFor() > 0 then
+			task.spawn(function()
+				while Rewards.shellsHeldFor() > 0 do
+					task.wait(0.03)
+				end
+				gainShells(player:GetAttribute("Shells") or 0)
+			end)
+			return
+		end
 		gainShells(player:GetAttribute("Shells") or 0)
 		refreshOpen()
 	end)

@@ -239,6 +239,11 @@ Sounds.Sfx = {
 	EruptionWarning = { ids = { 9048840285 }, volume = 0.7, pitch = { 1, 1 }, length = 14, gap = 5 },
 	MeteorShower = { ids = { 9119447936 }, volume = 0.6, pitch = { 1, 1 }, gap = 5 },
 	BossHorn = { ids = { 1845411462 }, volume = 0.6, pitch = { 1, 1 }, length = 12, gap = 5 },
+	-- Rewards panel: a bright sting on claim, then a coin tick for each shell that
+	-- lands on the counter (Rewards.lua raises the pitch as they land).
+	RewardClaim = { ids = { 9116395089 }, volume = 0.55, pitch = { 1.12, 1.12 }, gap = 0.4 },
+	RewardCoin = { ids = { 127645268874265 }, volume = 0.3, pitch = { 1, 1 }, gap = 0.03, stopAfter = 0.5 },
+	RewardItem = { ids = { 9120873380, 9120873624 }, volume = 0.5, gap = 0.4 },
 	QuestComplete = { ids = { 1836473422 }, volume = 0.5, pitch = { 1, 1 }, stopAfter = 6, gap = 1 },
 
 	-- Interface
