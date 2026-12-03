@@ -27,8 +27,7 @@ end
 function Dialogue.isOpen() return screen ~= nil end
 
 -- A still copy of the NPC as the client sees it right now: their real body colours,
--- hair, face and role gear. The Humanoid is left out on purpose so nothing can
--- re-dress the copy, and every part is anchored where it stands.
+-- hair, face and role gear, every part anchored where it stands.
 local function portraitCopy(npc: Model): Model?
 	local archivable = npc.Archivable
 	npc.Archivable = true
@@ -52,8 +51,13 @@ local function portraitCopy(npc: Model): Model?
 		end
 	end
 	for _, child in clone:GetDescendants() do
-		if child:IsA("LuaSourceContainer") or child:IsA("ProximityPrompt") or child:IsA("BillboardGui") or child:IsA("Sound") or child:IsA("ParticleEmitter") or child:IsA("Humanoid") then
+		if child:IsA("LuaSourceContainer") or child:IsA("ProximityPrompt") or child:IsA("BillboardGui") or child:IsA("Sound") or child:IsA("ParticleEmitter") then
 			child:Destroy()
+		elseif child:IsA("Humanoid") then
+			-- Kept: the default head's skin tone is drawn through the Humanoid, so
+			-- without it the face came out grey. No name or health bar over it.
+			child.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			child.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		elseif child:IsA("BasePart") then
 			child.Anchored, child.CanCollide = true, false
 		end
