@@ -162,8 +162,12 @@ end
 
 local commands: { [string]: (Player, { string }) -> () } = {}
 
+commands.npcpreview = function(player, args)
+	WorldBuilder.previewNpcs(player, args[1] == "clear")
+end
+
 commands.cmds = function(player)
-	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor /wipe")
+	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor /wipe /npcpreview [clear]")
 end
 
 commands.tp = function(player, args)

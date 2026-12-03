@@ -16,6 +16,7 @@ Original Roblox survival game: islands, tribes, caves, bosses, PvP. This vault i
 - [[Survival]]: hunger, healing, air, death, respawn
 - [[Progression]]: levels, XP, Shells, rewards
 - [[Quests and guide]]
+- [[Rewards]]: daily claim track and active playtime rewards
 - [[Crafting, smelting and farming]]
 - [[Building and gates]]
 - [[Tribes and totems]]

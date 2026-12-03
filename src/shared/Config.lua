@@ -204,4 +204,12 @@ Config.TotemStep = 600
 Config.TotemCap = 12
 Config.TotemSpawnRadius = 10 -- tribe mates wake up this far (give or take) from their totem
 
+-- Daily claims advance without losing progress on missed days. Playtime is per UTC
+-- day, across sessions, and pauses after two minutes without server-seen activity.
+Config.Rewards = {
+	Daily = { 15, 20, 25, 30, 40, 50, 75 },
+	Playtime = { { seconds = 600, shells = 10 }, { seconds = 1200, shells = 20 }, { seconds = 1800, shells = 30 } },
+	IdleGrace = 120,
+}
+
 return Config

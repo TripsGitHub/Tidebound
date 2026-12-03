@@ -9,6 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Rewards = require(script.Parent.Rewards)
+local NpcDialogue = require(script.Parent.NpcDialogue)
 local Items = require(Shared.Items)
 local QuestList = require(Shared.Quests)
 local Recipes = require(Shared.Recipes)
@@ -2058,6 +2060,7 @@ local function tribePopup(kind: string, tribeName: string, color: Color3, fromNa
 end
 
 local rebuilders = { quests = rebuildQuests, shop = rebuildShop, chest = rebuildChest, wanderer = rebuildWanderer, settings = rebuildSettings, store = rebuildStore, tribe = rebuildTribe }
+rebuilders.rewards = function() Rewards.render(panelLists.rewards) end
 for kind in TRADERS do
 	rebuilders[kind] = traderRebuilder(kind)
 end
@@ -2081,6 +2084,7 @@ end
 
 function UI.openPanel(name: string)
 	UI.closePanels()
+	if name == "rewards" then Remotes.RewardRequest:FireServer("sync") end
 	if panels[name] then
 		openPanel = name
 		rebuilders[name]()
@@ -2097,6 +2101,7 @@ function UI.togglePanel(name: string)
 end
 
 function UI.closePanels()
+	NpcDialogue.close()
 	for _, p in panels do
 		p.Visible = false
 	end
@@ -2165,6 +2170,11 @@ function UI.setQuests(progress, claimed, path)
 		require(script.Parent.Tutorial).setPath(path)
 		require(script.Parent.Guide).setPath(path)
 	end
+end
+
+function UI.setRewards(value)
+	Rewards.set(value)
+	if openPanel == "rewards" then rebuilders.rewards() end
 end
 
 -- Top-left menu: carved wooden tiles. Each has its name above, the icon on a tan
@@ -2252,7 +2262,7 @@ function UI.init(cb)
 	targetName = UIKit.hudText({ Parent = targetFrame, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18), Text = "", TextScaled = false, TextSize = 16 })
 
 	-- Menu (top left): icon buttons in a row, then the Shells counter
-	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(460, 80), BackgroundTransparency = 1 }, {
+	local menu = new("Frame", { Parent = gui, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(508, 80), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	menuButton(menu, 1, "Inventory", "C", "leather_bag", function()
@@ -2266,6 +2276,12 @@ function UI.init(cb)
 	end)
 	menuButton(menu, 4, "Settings", "P", "icon_settings", function()
 		UI.togglePanel("settings")
+	end)
+	menuButton(menu, 5, "Quests", "Q", "icon_quests", function()
+		callbacks.onMenu("quests")
+	end)
+	menuButton(menu, 6, "Rewards", "Y", "supply_crate", function()
+		callbacks.onMenu("rewards")
 	end)
 	-- Shells: the same carved wooden tile as the menu buttons beside it, with the
 	-- shell drawn like their icons (a small 3D model, fitted inside the tile so it
@@ -2473,7 +2489,8 @@ function UI.init(cb)
 		callbacks.onBuildResize(1)
 	end)
 
-	makePanel("quests", "Quest Board")
+	makePanel("quests", "Quests")
+	makePanel("rewards", "Daily & Playtime Rewards")
 	makePanel("shop", "Trader")
 	makePanel("wanderer", "Trader")
 	panels.wanderer.Size = UDim2.fromOffset(440, 480)

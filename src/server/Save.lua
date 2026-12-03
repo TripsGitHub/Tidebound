@@ -22,6 +22,7 @@ local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 local Progression = require(script.Parent.Progression)
 local Quests = require(script.Parent.Quests)
+local Rewards = require(script.Parent.Rewards)
 local Building = require(script.Parent.Building)
 
 local Save = {}
@@ -93,6 +94,7 @@ local function snapshot(player: Player): { [string]: any }?
 		xp = prog.xp,
 		shells = prog.shells,
 		quests = Quests.export(player),
+		rewards = Rewards.export(player),
 		base = Building.export(player),
 		hotbar = player:GetAttribute("HotbarLayout"),
 		mapNotes = player:GetAttribute("MapNotes"),
@@ -161,6 +163,7 @@ function Save.load(player: Player): boolean
 		Inventory.load(player, data)
 		Progression.load(player, data)
 		Quests.load(player, data.quests)
+		Rewards.load(player, data.rewards)
 		if type(data.mapNotes) == "string" and #data.mapNotes < 4000 then
 			player:SetAttribute("MapNotes", data.mapNotes)
 		end

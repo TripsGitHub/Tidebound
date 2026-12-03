@@ -9,6 +9,8 @@ local NAMES = {
 	"WorldEvent", -- (text) posted in everyone's chat as a server message
 	"PickedUp", -- (itemId, amount) shows in the pickup feed
 	"QuestState", -- (progress, claimed)
+	"RewardState", -- daily track and server-counted playtime progress
+	"NpcDialogue", -- (npc, {name, line, panel?, target?}) RPG conversation
 	"OpenPanel", -- (panelName) "quests" | "shop"
 	"Swing", -- (character)
 	"HitFeedback", -- (target)
@@ -36,6 +38,7 @@ local NAMES = {
 	"Use", -- (model, promptName?) clicked a thing: do its action (server Use.lua)
 	"CancelBuild", -- () put the buildable away; refunds it if it was just crafted
 	"ClaimQuest", -- (questId)
+	"RewardRequest", -- ("daily" | "sync") server validates claims
 	"Buy", -- (shopEntryId)
 	"ChestMove", -- (chestModel, itemId, "put" | "take") move a whole stack
 	"Launch", -- (itemId) put a raft in the water in front of you

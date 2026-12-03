@@ -11,6 +11,7 @@ local Remotes = require(Shared.Remotes)
 
 local Client = script.Parent
 local UI = require(Client.UI)
+local NpcDialogue = require(Client.NpcDialogue)
 local InventoryScreen = require(Client.InventoryScreen)
 local Effects = require(Client.Effects)
 local BuildMode = require(Client.BuildMode)
@@ -61,6 +62,10 @@ local function equipSlot(index: number)
 end
 
 UI.init({
+	onMenu = function(name)
+		InventoryScreen.close()
+		UI.togglePanel(name)
+	end,
 	onSlot = equipSlot,
 	onClaim = function(id)
 		Remotes.ClaimQuest:FireServer(id)
@@ -72,6 +77,7 @@ UI.init({
 		Remotes.ChestMove:FireServer(model, id, dir)
 	end,
 	onInventory = function()
+		UI.closePanels()
 		InventoryScreen.toggle()
 	end,
 	onCancelBuild = function()
@@ -304,6 +310,12 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	elseif input.KeyCode == Enum.KeyCode.B then
 		InventoryScreen.close()
 		UI.togglePanel("store")
+	elseif input.KeyCode == Enum.KeyCode.Q then
+		InventoryScreen.close()
+		UI.togglePanel("quests")
+	elseif input.KeyCode == Enum.KeyCode.Y then
+		InventoryScreen.close()
+		UI.togglePanel("rewards")
 	elseif input.KeyCode == Enum.KeyCode.F then
 		holdingPickup = true
 		tryPickup()
@@ -467,6 +479,14 @@ Remotes.HitFeedback.OnClientEvent:Connect(function(...)
 end)
 Remotes.WorldFx.OnClientEvent:Connect(Effects.worldFx)
 Remotes.QuestState.OnClientEvent:Connect(UI.setQuests)
+Remotes.RewardState.OnClientEvent:Connect(UI.setRewards)
+Remotes.NpcDialogue.OnClientEvent:Connect(function(npc, info)
+	InventoryScreen.close()
+	UI.closePanels()
+	NpcDialogue.open(npc, info, function(name, target)
+		if name == "wanderer" then UI.openWanderer(target) else UI.openPanel(name) end
+	end)
+end)
 Remotes.ChestState.OnClientEvent:Connect(function(model, contents, cap)
 	if model and contents then
 		InventoryScreen.close()

@@ -1876,6 +1876,11 @@ local function makeCaveMouth(centre: Vector3, facing: Vector3, size: number?)
 end
 
 local function prompt(parent: BasePart, action: string, object: string, panel: string)
+	local npc = parent.Parent
+	if npc and npc:IsA("Model") and npc:GetAttribute("NpcName") then
+		require(script.Parent.NpcDialogue).bind(npc, panel, npc, object)
+		return
+	end
 	local p = Instance.new("ProximityPrompt")
 	p.ActionText = action
 	p.ObjectText = object
@@ -1908,7 +1913,17 @@ local function npcRig(outfit: { shirt: Color3, pants: Color3, skin: Color3, hair
 		local ok, made = pcall(function()
 			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		end)
+		desc:Destroy()
 		if not ok or not made then
+			-- An unavailable catalog hair/face must not remove a quest giver or shop.
+			local fallback = Instance.new("HumanoidDescription")
+			ok, made = pcall(function()
+				return Players:CreateHumanoidModelFromDescription(fallback, Enum.HumanoidRigType.R15)
+			end)
+			fallback:Destroy()
+		end
+		if not ok or not made then
+			warn("[NPC] Could not create Roblox avatar: " .. tostring(made))
 			return nil
 		end
 		rig = made
@@ -1940,6 +1955,10 @@ local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shir
 		return nil
 	end
 	model.Name = name
+	require(script.Parent.NpcOutfits).apply(model, name)
+	for _, body in model:GetDescendants() do
+		if body:IsA("BasePart") then body.CanCollide, body.CanTouch = false, false end
+	end
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -1980,6 +1999,29 @@ local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shir
 	return model
 end
 
+-- Admin outfit gallery uses the same rig, wearables and portrait as live NPCs.
+function WorldBuilder.previewNpcs(player: Player, clear: boolean?)
+	local folderName = "NpcPreview_" .. player.UserId
+	local old = workspace:FindFirstChild(folderName)
+	if old then old:Destroy() end
+	if clear then return end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local folder = Instance.new("Folder")
+	folder.Name, folder.Parent = folderName, workspace
+	local roles = { "Quest Master", "Farmer", "Blacksmith", "Pearl Diver", "Curio Dealer", "Reaper" }
+	for i, role in roles do
+		local profile = require(script.Parent.NpcOutfits).profiles[role]
+		local at = root.CFrame * CFrame.new(((i - 1) % 3 - 1) * 6, -3, -9 - math.floor((i - 1) / 3) * 7)
+		local npc = npcAvatar(CFrame.lookAt(at.Position, Vector3.new(root.Position.X, at.Position.Y, root.Position.Z)), role, 1, { shirt = profile.color, pants = Color3.fromRGB(65, 57, 48), skin = Color3.fromRGB(214, 170, 130) })
+		if npc then
+			npc.Parent = folder
+			require(script.Parent.NpcDialogue).bind(npc, nil, nil, role, "This is my outfit preview: a standard Roblox avatar wearing my role's custom accessories.")
+		end
+	end
+	game:GetService("Debris"):AddItem(folder, 180)
+end
+
 local function makeQuestBoard(cf: CFrame)
 	local m = Instance.new("Model")
 	m.Name = "QuestBoard"
@@ -2003,57 +2045,9 @@ end
 -- Traders who stay put (Wanderers.lua): sets the NPC up with its stock and a Trade
 -- prompt that opens the trader panel.
 -- (Skipped while baking in Studio: the bake only keeps terrain.)
--- A held-back trader (Release.lua) only talks: a Talk prompt, a speech bubble over
--- their head for a few seconds, and the line in your notices.
+-- Held-back traders use the same portrait dialogue, without a trade option.
 local function crypticTalk(npc: Model, name: string, line: string)
-	local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local head = npc:FindFirstChild("Head") :: BasePart?
-	if not root then
-		return
-	end
-	local p = Instance.new("ProximityPrompt")
-	p.ActionText = "Talk"
-	p.ObjectText = name
-	p.MaxActivationDistance = 10
-	p.RequiresLineOfSight = false
-	p.Parent = root
-	local busyUntil = 0
-	require(script.Parent.Use).bind(p, function(player)
-		Remotes.Notify:FireClient(player, name .. ": " .. line, "info")
-		if not head or os.clock() < busyUntil then
-			return
-		end
-		busyUntil = os.clock() + 6
-		local bubble = Instance.new("BillboardGui")
-		bubble.Name = "Speech"
-		bubble.Size = UDim2.fromOffset(260, 70)
-		bubble.StudsOffset = Vector3.new(0, 3.4, 0)
-		bubble.MaxDistance = 60
-		bubble.AlwaysOnTop = false
-		bubble.Parent = head
-		local box = Instance.new("TextLabel")
-		box.AnchorPoint = Vector2.new(0.5, 1)
-		box.Position = UDim2.fromScale(0.5, 1)
-		box.Size = UDim2.fromScale(1, 1)
-		box.AutomaticSize = Enum.AutomaticSize.None
-		box.BackgroundColor3 = Color3.fromRGB(24, 20, 30)
-		box.BackgroundTransparency = 0.2
-		box.TextColor3 = Color3.fromRGB(230, 220, 255)
-		box.TextWrapped = true
-		box.TextSize = 15
-		box.Font = Enum.Font.GothamMedium
-		box.Text = line
-		box.Parent = bubble
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = box
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
-		pad.Parent = box
-		task.delay(5.5, function()
-			bubble:Destroy()
-		end)
-	end)
+	require(script.Parent.NpcDialogue).bind(npc, nil, nil, name, line)
 end
 
 -- Name and level over their heads (their stock is in Wanderers.lua).
@@ -2069,15 +2063,7 @@ local function merchant(npc: Model?, kindId: string, place: string)
 		return
 	end
 	local name = require(script.Parent.Wanderers).addFixed(npc, kindId, place)
-	local p = Instance.new("ProximityPrompt")
-	p.ActionText = "Trade"
-	p.ObjectText = name
-	p.MaxActivationDistance = 10
-	p.RequiresLineOfSight = false
-	p.Parent = root
-	require(script.Parent.Use).bind(p, function(player)
-		Remotes.OpenPanel:FireClient(player, "wanderer", npc)
-	end)
+	require(script.Parent.NpcDialogue).bind(npc, "wanderer", npc, name)
 end
 
 local function makeTrader(cf: CFrame)
@@ -3065,15 +3051,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 				npc.Parent = m
 				local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root then
-					local p = Instance.new("ProximityPrompt")
-					p.ActionText = "Trade"
-					p.ObjectText = kind.rarity .. " " .. kind.name
-					p.MaxActivationDistance = 10
-					p.RequiresLineOfSight = false
-					p.Parent = root
-					require(script.Parent.Use).bind(p, function(player)
-						Remotes.OpenPanel:FireClient(player, "wanderer", m)
-					end)
+					require(script.Parent.NpcDialogue).bind(npc, "wanderer", m, kind.name, kind.line)
 				end
 			end
 			return m

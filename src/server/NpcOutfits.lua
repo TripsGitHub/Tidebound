@@ -1,0 +1,104 @@
+-- Original role-specific wearables on ordinary Roblox R15 avatars. No custom
+-- body meshes or catalog dependencies: hats, work gear and bags follow the rig.
+local Outfits = {}
+local rgb = Color3.fromRGB
+local leather, brass, linen = rgb(104, 70, 44), rgb(201, 163, 75), rgb(225, 208, 163)
+local PROFILES = {
+	["Quest Master"] = { color = rgb(155, 67, 45), hat = "cap", bag = "satchel", scroll = true },
+	["Supply Trader"] = { color = rgb(92, 124, 73), hat = "cap", bag = "pack", apron = true },
+	["Dock Trader"] = { color = rgb(55, 104, 146), hat = "cap", bag = "satchel", rope = true },
+	["Hill Trader"] = { color = rgb(139, 74, 48), hat = "miner", bag = "pack", hammer = true },
+	["Pleb Trader"] = { color = rgb(125, 104, 73), hat = "straw", bag = "pack" },
+	["Fisher"] = { color = rgb(57, 123, 135), hat = "straw", bag = "satchel", rope = true },
+	["Farmer"] = { color = rgb(96, 130, 62), hat = "straw", bag = "basket", apron = true },
+	["Hunter"] = { color = rgb(84, 102, 68), hat = "hood", bag = "quiver" },
+	["Ore Trader"] = { color = rgb(109, 121, 130), hat = "miner", bag = "pack", hammer = true },
+	["Star Merchant"] = { color = rgb(53, 77, 136), hat = "tall", bag = "satchel", gem = true },
+	["Rich Trader"] = { color = rgb(107, 46, 73), hat = "tall", bag = "satchel", shoulders = true, gem = true },
+	["Pearl Diver"] = { color = rgb(51, 138, 146), goggles = true, bag = "tank", rope = true },
+	["Drowned Hermit"] = { color = rgb(59, 91, 81), hat = "hood", bag = "satchel", rope = true },
+	["Vault Keeper"] = { color = rgb(67, 67, 93), hat = "helmet", shoulders = true, gem = true },
+	["Reaper"] = { color = rgb(36, 31, 44), hat = "hood", shoulders = true, gem = true },
+	["Blacksmith"] = { color = rgb(87, 59, 43), apron = true, hammer = true, goggles = true },
+	["Fish"] = { color = rgb(47, 143, 161), goggles = true, bag = "tank", gem = true },
+	["Curio Dealer"] = { color = rgb(109, 65, 142), hat = "tall", bag = "satchel", gem = true },
+}
+Outfits.profiles = PROFILES
+function Outfits.apply(model: Model, role: string)
+	local profile = PROFILES[role]
+	local torso, head = model:FindFirstChild("UpperTorso"), model:FindFirstChild("Head")
+	if not profile or not torso or not head or model:FindFirstChild("RoleOutfit") then return end
+	local accessory = Instance.new("Accessory")
+	accessory.Name = "RoleOutfit"
+	local function piece(name, body, size, offset, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Color = name, size, body.CFrame * offset, color
+		p.Material = material or Enum.Material.Fabric
+		p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, true
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		if shape then p.Shape = shape end
+		p.Parent = accessory
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = body, p, p
+		return p
+	end
+	local handle = piece("Handle", torso, Vector3.new(0.1, 0.1, 0.1), CFrame.new(), profile.color)
+	handle.Transparency = 1
+	local width, depth = torso.Size.X, torso.Size.Z
+	local front = -depth / 2 - 0.08
+	piece("Belt", torso, Vector3.new(width + 0.08, 0.18, depth + 0.1), CFrame.new(0, -torso.Size.Y / 2 + 0.12, 0), leather)
+	piece("Buckle", torso, Vector3.new(0.25, 0.22, 0.09), CFrame.new(0, -torso.Size.Y / 2 + 0.12, front - 0.04), brass, Enum.Material.Metal)
+	piece("Collar", torso, Vector3.new(width + 0.14, 0.22, depth + 0.16), CFrame.new(0, torso.Size.Y / 2 - 0.06, 0), profile.color)
+	if profile.hat then
+		local y = head.Size.Y / 2
+		if profile.hat == "hood" then
+			piece("HoodTop", head, Vector3.new(head.Size.X + 0.28, 0.24, head.Size.Z + 0.35), CFrame.new(0, y + 0.08, 0.08), profile.color)
+			for _, x in { -1, 1 } do piece("HoodSide", head, Vector3.new(0.2, head.Size.Y + 0.3, head.Size.Z + 0.3), CFrame.new(x * (head.Size.X / 2 + 0.06), 0, 0.1), profile.color) end
+			piece("HoodBack", head, Vector3.new(head.Size.X + 0.2, head.Size.Y + 0.2, 0.2), CFrame.new(0, 0, head.Size.Z / 2 + 0.1), profile.color)
+		else
+			local wide = profile.hat == "straw" or profile.hat == "tall"
+			local color = if profile.hat == "straw" then rgb(198, 166, 103) else profile.color
+			local diameter = head.Size.X + (if wide then 1.15 else 0.3)
+			piece("HatBrim", head, Vector3.new(0.12, diameter, diameter), CFrame.new(0, y + 0.08, 0) * CFrame.Angles(0, 0, math.pi / 2), color, nil, Enum.PartType.Cylinder)
+			local height = if profile.hat == "tall" then 0.85 else 0.35
+			piece("HatCrown", head, Vector3.new(height, head.Size.X + 0.12, head.Size.X + 0.12), CFrame.new(0, y + height / 2 + 0.12, 0) * CFrame.Angles(0, 0, math.pi / 2), color, if profile.hat == "helmet" or profile.hat == "miner" then Enum.Material.Metal else nil, Enum.PartType.Cylinder)
+			piece("HatBand", head, Vector3.new(0.12, head.Size.X + 0.16, head.Size.X + 0.16), CFrame.new(0, y + 0.21, 0) * CFrame.Angles(0, 0, math.pi / 2), leather, nil, Enum.PartType.Cylinder)
+			if profile.hat == "miner" then piece("Headlamp", head, Vector3.new(0.32, 0.28, 0.18), CFrame.new(0, y + 0.3, -head.Size.Z / 2 - 0.2), rgb(244, 214, 139), Enum.Material.Neon) end
+		end
+	end
+	if profile.goggles then
+		for _, side in { -1, 1 } do
+			piece("GoggleRim", head, Vector3.new(0.44, 0.36, 0.16), CFrame.new(side * 0.28, 0.12, -head.Size.Z / 2 - 0.06), brass, Enum.Material.Metal)
+			piece("GoggleLens", head, Vector3.new(0.32, 0.24, 0.06), CFrame.new(side * 0.28, 0.12, -head.Size.Z / 2 - 0.17), rgb(75, 165, 180), Enum.Material.Glass)
+		end
+	end
+	if profile.apron then
+		piece("WorkApron", torso, Vector3.new(width * 0.74, torso.Size.Y + 0.35, 0.12), CFrame.new(0, -0.17, front - 0.06), if role == "Farmer" then linen else leather)
+		piece("ApronPocket", torso, Vector3.new(width * 0.48, 0.3, 0.08), CFrame.new(0, -0.3, front - 0.16), profile.color)
+	end
+	if profile.bag then
+		local satchel = profile.bag == "satchel"
+		local x, z = if satchel then width / 2 + 0.1 else 0, if satchel then 0.1 else depth / 2 + 0.45
+		local narrow = profile.bag == "quiver" or profile.bag == "tank"
+		piece("TravelBag", torso, Vector3.new(if narrow then 0.62 elseif satchel then 0.65 else 1.3, if satchel then 0.75 else 1.5, if satchel then 0.8 else 0.7), CFrame.new(x, if satchel then -0.55 else 0, z), if profile.bag == "tank" then brass elseif profile.bag == "basket" then linen else leather, if profile.bag == "tank" then Enum.Material.Metal else nil)
+		for _, side in { -1, 1 } do piece("BagStrap", torso, Vector3.new(0.12, torso.Size.Y, 0.08), CFrame.new(side * width * 0.32, 0, front), leather) end
+		if profile.bag == "pack" then piece("Bedroll", torso, Vector3.new(1.5, 0.4, 0.4), CFrame.new(0, 0.95, z), linen, nil, Enum.PartType.Cylinder) end
+		if profile.bag == "quiver" then
+			for i = -1, 1 do piece("ArrowShaft", torso, Vector3.new(0.06, 1.2, 0.06), CFrame.new(i * 0.15, 0.85, z), linen, Enum.Material.Wood) end
+		end
+	end
+	if profile.scroll then piece("MapRoll", torso, Vector3.new(0.75, 0.22, 0.22), CFrame.new(width / 2 + 0.1, -0.12, -0.2) * CFrame.Angles(0, 0, 0.3), linen, nil, Enum.PartType.Cylinder) end
+	if profile.hammer then
+		piece("HammerHandle", torso, Vector3.new(0.12, 0.9, 0.12), CFrame.new(width / 2 + 0.12, -0.5, 0), leather, Enum.Material.Wood)
+		piece("HammerHead", torso, Vector3.new(0.5, 0.23, 0.25), CFrame.new(width / 2 + 0.12, -0.05, 0), rgb(110, 117, 123), Enum.Material.Metal)
+	end
+	if profile.shoulders then
+		for _, side in { -1, 1 } do piece("ShoulderGuard", torso, Vector3.new(0.54, 0.25, depth + 0.25), CFrame.new(side * width / 2, torso.Size.Y / 2, 0), if role == "Vault Keeper" then brass else profile.color, Enum.Material.Metal) end
+	end
+	if profile.gem then piece("Clasp", torso, Vector3.new(0.24, 0.3, 0.12), CFrame.new(0, torso.Size.Y / 2 - 0.28, front - 0.05) * CFrame.Angles(0, 0, math.pi / 4), if role == "Reaper" then rgb(157, 117, 211) else rgb(87, 194, 192), Enum.Material.Neon) end
+	if profile.rope then
+		for i = 1, 3 do piece("RopeLoop", torso, Vector3.new(0.46, 0.06, 0.5), CFrame.new(width / 2 + 0.12, -0.25 - i * 0.09, 0.05), linen) end
+	end
+	accessory.Parent = model
+end
+return Outfits

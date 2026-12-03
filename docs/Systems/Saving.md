@@ -8,6 +8,7 @@ Files: `src/server/Save.lua`, `src/server/Building.lua` (Building.export / load 
 - If loading fails, that session is not saved (so a hiccup can't wipe progress) and the player is told.
 - Base: every piece on your base (up to 250) with position, rotation, surface size (`t`), HP, lock, chest and plant box contents, totem age. On rejoin you're told to craft and place a base to bring them back; pieces that don't fit or can't be restored yet stay in the save. A broken or retrieved base keeps everything that was standing on it in the save the same way.
 - Admin `/wipe <player|UserId>` resets a save for good (asks for "confirm").
+- `rewards`: seven-claim daily-track position and last UTC claim day, plus today's active seconds and paid playtime milestones. Saved with Shells in the same snapshot; old saves initialize empty. See [[Rewards]].
 - Restore collisions and the placement limit never discard saved builds: unrestored pieces remain pending, with their contents and attributes, and count toward new-placement capacity. Export and packing preserve all existing entries instead of truncating survivors at 250.
 - Studio: needs "Enable Studio Access to API Services" or nothing saves.
 

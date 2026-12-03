@@ -87,6 +87,7 @@ end
 
 -- kind is "gather", "craft", "build", "hunt" or "smelt".
 function Quests.record(player: Player, kind: string, itemId: string?, amount: number)
+	player:SetAttribute("RewardActiveAt", os.clock())
 	local d = data[player]
 	if not d then
 		return
@@ -111,7 +112,7 @@ function Quests.record(player: Player, kind: string, itemId: string?, amount: nu
 				d.progress[quest.id] = math.min(quest.amount, current + amount)
 				changed = true
 				if d.progress[quest.id] >= quest.amount then
-					Remotes.Notify:FireClient(player, "Quest done: " .. quest.title .. ". Claim it at the Quest Board", "good")
+					Remotes.Notify:FireClient(player, "Quest done: " .. quest.title .. ". Claim it from the Quests button", "good")
 				end
 			end
 		end

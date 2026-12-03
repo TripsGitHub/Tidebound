@@ -3,6 +3,8 @@
 Files: `assets/models/` (OBJ sets and the Blender scripts in `blender/`, see its README), `src/shared/Meshes.lua` (builds a Model from the MeshParts in ReplicatedStorage.Models), `src/shared/MeshColors.lua` (generated part colours), `src/shared/ItemModels.lua` (held and dropped items), `src/shared/ArmourModels.lua`, `src/shared/RelicFx.lua` (relic lights, particles, trails).
 
 ## Sets
+NPCs keep ordinary Roblox R15 avatars. `src/server/NpcOutfits.lua` adds original welded role wearables for all 18 named roles: hats/hoods, satchels/packs, aprons, goggles, headlamps, tools, shoulder guards and clasps. These are code-built accessories, not imported UGC or replacement bodies. Existing hair/face selections remain; avatar creation retries with a default description if catalog assets fail. NPC bodies and wearables do not obstruct players. Preview six actual outfits and portraits with `/npcpreview`; `/npcpreview clear` removes them (also expire after 180 seconds). Generated outfit sheets are concepts, not Studio captures.
+
 - `tidebound_models.obj`: sets 1 to 4 (trees, rocks, animals, bosses, coral, camps, armour and tier tools, bags, the first items).
 - `relics.obj`: set 5, the held-back endgame items and the Aqua armour style. See [[Traders and shop]].
 - `items6.obj`: set 6, polished everyday items under new `item_*` names: rock (a knapped hand-axe), stone (two river stones with moss), stick (bent branch with a knot, twig and leaves), leaves (three broad leaves with midribs), leather (rolled hide tied with cord), raw and cooked meat (drumsticks with fat bands or grill marks). Preview: `docs/previews/items6.png`.

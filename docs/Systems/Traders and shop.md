@@ -7,7 +7,9 @@ Files: `src/server/Traders.lua` (special traders), `src/server/Wanderers.lua` (e
 - aqua: Aqua (tidecaller_*) gear plus Star Shard, Abyss Pearl and Ancient Rune. They never come out of crates (Survival.openCrate skips them), never show in any trader's stock (Wanderers roll skips offers that give or take them), and the Curio Dealer no longer lists the three materials.
 - blacksmith and reaper: every recipe whose trader is blacksmith or reaper is locked (Traders.canCraft says "Not yet").
 - deep: the Drowned Hermit and Vault Keeper don't trade.
-- Locked traders (Fish, Blacksmith, Reaper, Drowned Hermit, Vault Keeper) get a Talk prompt instead of Trade. Talking shows their cryptic line (`Release.CRYPTIC`) in your notices and in a speech bubble over their head for about 5 seconds (WorldBuilder `crypticTalk`).
+- All NPCs use Talk and the RPG dialogue panel (`src/server/NpcDialogue.lua`, `src/client/NpcDialogue.lua`): portrait cloned from the actual avatar, eased entrance, skippable typewriter text, role-specific greeting, menu choice, more information and Goodbye. Conversations close on death, walking over 22 studs away, NPC departure or opening another panel.
+- Locked traders (Fish, Blacksmith, Reaper, Drowned Hermit, Vault Keeper) show `Release.CRYPTIC` in that panel with no trade choice. No overhead speech bubble. Release locks still apply.
+- Fixed and wandering traders offer Let's trade, opening their existing buy/sell/swap panels; special traders open their material trade panels. All transactions retain their server-side range/material/stock checks. Spawn Quest Master offers Show quests.
 
 ## Special traders (never move; stand in secret rooms; you bring every material)
 Held back for now (see above): only the Curio Dealer trades, and only crates. Costs as of 2026-12-01, for when they open:

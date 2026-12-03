@@ -935,6 +935,15 @@ function builders.icon_shells(m)
 	local hinge = part(m, Vector3.new(0.4, 0.42, 0.34), CFrame.new(0, -0.88, 0.28), Color3.fromRGB(232, 150, 116), Enum.Material.SmoothPlastic)
 	return hinge
 end
+-- A pinned parchment for the Quests menu.
+function builders.icon_quests(m)
+	local board = part(m, Vector3.new(1.7, 2.1, 0.18), CFrame.new(), Color3.fromRGB(112, 76, 46), Enum.Material.Wood)
+	part(m, Vector3.new(1.38, 1.76, 0.08), CFrame.new(0, 0, -0.14), Color3.fromRGB(236, 220, 175), Enum.Material.SmoothPlastic)
+	for i = 0, 2 do
+		part(m, Vector3.new(0.95 - i * 0.13, 0.07, 0.04), CFrame.new(-i * 0.05, 0.4 - i * 0.36, -0.2), Color3.fromRGB(108, 80, 52), Enum.Material.SmoothPlastic)
+	end
+	return board
+end
 -- A cog.
 function builders.icon_settings(m)
 	local metal = Color3.fromRGB(176, 180, 190)
