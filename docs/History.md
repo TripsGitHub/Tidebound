@@ -11,6 +11,7 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - v142 and v143 (2026-11-30): crack fill (bake 14), boss gate prompt, base corner walls. v143 had the forcefield gate, since replaced.
 
 ## 2026-12-02
+- Fixed base restore losing blocked or over-limit pieces: keep them pending, preserve all survivors through save/retrieve/break, and reserve their build slots (`Building.lua`).
 - Fix: "Parent property of Border_Bark is locked" spam when placing a wood base or wall; mesh parts were destroyed along with their temporary model before being moved onto the build (Building meshRow, dressWithMesh).
 - Retrieve needs 5 seconds of standing still with an on-screen countdown; moving, getting hurt or combat cancels it. Still refused in combat and within 90 s of a hit.
 - Walls and gates 20 studs wide (were 12), bases 60/80/100 (3/4/5 walls a side), surfaces 20 to 80; walls meet end to end instead of overlapping (they phased into each other). Clicking now uses gates, chests and every other prompt from up to 18 studs through server Use.lua, ahead of proximity.

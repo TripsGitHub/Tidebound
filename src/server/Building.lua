@@ -1187,7 +1187,9 @@ function countPieces(player: Player, at: Vector3): (number, number, boolean)
 			end
 		end
 	end
-	return on, loose, frame ~= nil and onBase(frame, size, at)
+	-- Pieces waiting to be restored still occupy saved build slots.
+	local waiting = pending[player]
+	return on + (if waiting then #waiting.builds else 0), loose, frame ~= nil and onBase(frame, size, at)
 end
 
 local function round1(n: number): number
@@ -1216,14 +1218,12 @@ local function entryFor(m: Model, frame: CFrame): any
 end
 
 -- Keep these pieces in the player's save until they place a base again (added in
--- front of anything already waiting, up to the base limit).
+-- front of anything already waiting). Enforce limits when placing, never by
+-- deleting saved pieces that could not be restored yet.
 local function stash(player: Player, itemId: string?, entries: { any })
 	local old = pending[player]
 	local list = table.clone(entries)
 	for _, e in if old then old.builds else {} do
-		if #list >= Config.MaxStructures then
-			break
-		end
 		table.insert(list, e)
 	end
 	if #list > 0 then
@@ -1273,7 +1273,7 @@ function rebuildOn(player: Player, base: Model)
 	end
 	pending[player] = nil
 	local frame, plate = baseFrame(base)
-	local count, skipped = 0, 0
+	local count = 0
 	local leftover = {}
 	for _, e in saved.builds do
 		local id = type(e) == "table" and e.i
@@ -1300,15 +1300,15 @@ function rebuildOn(player: Player, base: Model)
 				end
 				count += 1
 			else
-				skipped += 1
+				table.insert(leftover, e) -- blocked or at the limit: still saved
 			end
 		end
 	end
 	if #leftover > 0 then
-		-- Remember what didn't fit, so a bigger plate later still brings it back.
+		-- Keep every unrestored piece for a later placement, including blocked ones.
 		pending[player] = { itemId = saved.itemId, builds = leftover }
 	end
-	Remotes.Notify:FireClient(player, "Your base is back" .. (if count > 0 then " with " .. count .. " pieces" else "") .. (if #leftover > 0 then " (" .. #leftover .. " could not be restored yet)" elseif skipped > 0 then " (" .. skipped .. " were blocked)" else ""), "good")
+	Remotes.Notify:FireClient(player, "Your base is back" .. (if count > 0 then " with " .. count .. " pieces" else "") .. (if #leftover > 0 then " (" .. #leftover .. " still saved for your next base)" else ""), "good")
 end
 
 -- What to save: your base and everything on it. nil when you have no base.
@@ -1322,15 +1322,9 @@ function Building.export(player: Player): any
 	local list = {}
 	for _, m in piecesOn(player.UserId, base, frame, size) do
 		table.insert(list, entryFor(m, frame))
-		if #list >= Config.MaxStructures then
-			break
-		end
 	end
 	local waiting = pending[player]
 	for _, e in if waiting then waiting.builds else {} do
-		if #list >= Config.MaxStructures then
-			break
-		end
 		table.insert(list, e)
 	end
 	return { i = base:GetAttribute("ItemId"), hp = math.floor(base:GetAttribute("HP") or 0), builds = list }
