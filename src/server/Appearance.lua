@@ -6,6 +6,7 @@ local Items = require(Shared.Items)
 local ItemModels = require(Shared.ItemModels)
 local Config = require(Shared.Config)
 local ArmourModels = require(Shared.ArmourModels)
+local RelicFx = require(Shared.RelicFx)
 
 local Appearance = {}
 
@@ -49,6 +50,9 @@ local function updateWeight(player: Player)
 	local function add(id: string?)
 		local tier = id and string.match(id, "^(%a+)_")
 		local heavy = tier and HEAVY[tier]
+		if id and string.match(id, "_bag$") then
+			heavy = nil -- bags never weigh you down
+		end
 		if heavy then
 			walk += heavy.walk
 			jump += heavy.jump
@@ -68,6 +72,31 @@ game:GetService("Players").PlayerRemoving:Connect(function(player)
 	worn[player] = nil
 	held[player] = nil
 end)
+
+-- How each kind of tool sits in the fist: { yaw, tilt, roll } in degrees. Tools are
+-- built standing up out of the grip (+Y); with the arm hanging at your side a tilt
+-- of -90 points the tool straight ahead. Island Tribes holds tools with the arm
+-- relaxed (Anim HOLD) and the tool pointing ahead, a little out to the right:
+--   slash (swords, clubs): level ahead, angled out, and turned a quarter round its
+--     length so the blade's edge leads the chop instead of the flat.
+--   chop (harvesters, the Rock): ahead and a touch down, angled out; the head's
+--     edge already faces down the swing.
+--   shoot (bows, crossbows): at right angles to the forearm, so when the arm comes
+--     up to aim the bow stands upright with the string towards you and the
+--     crossbow's stock points at the target (the old grip laid them along the arm).
+-- Checked for every tool shape with the preview renders in docs/previews/grips.
+local GRIPS: { [string]: { number } } = {
+	slash = { -35, -105, 90 },
+	chop = { -25, -110, 0 },
+	shoot = { 0, -90, 0 },
+}
+GRIPS.swing = GRIPS.chop
+-- Single items that need their own angle.
+local GRIP_FOR: { [string]: { number } } = {
+	-- The long-shafted scythe stands upright at your side like a staff, blade forward
+	-- at the top, and still comes over in the chop.
+	reaper_scythe = { -20, -55, 90 },
+}
 
 function Appearance.setTool(player: Player, itemId: string?)
 	held[player] = itemId
@@ -91,14 +120,12 @@ function Appearance.setTool(player: Player, itemId: string?)
 	model:ScaleTo(Config.HeldScale) -- scales around the grip
 	model.Name = "HeldItem"
 	model:SetAttribute("ItemId", itemId)
-	-- Grip at the bottom of the fist. Axes and harvesters stand up out of the fist;
-	-- swords and clubs lean forward, blade out in front at about 40 degrees.
-	local slash = Items[itemId].swing == "slash"
-	local tilt = if slash then -70 elseif Items[itemId].swing == "shoot" then 0 else -90
-	-- Blades are modelled with their edges left and right; the strike comes down from
-	-- overhead, so turn the blade a quarter round its length to lead with the edge.
-	local edge = if slash then CFrame.Angles(0, math.rad(90), 0) else CFrame.identity
-	model:PivotTo(hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 + 0.1, 0) * CFrame.Angles(math.rad(tilt), 0, 0) * edge)
+	-- Grip at the bottom of the fist, then the tool's angle in the hand (see GRIPS).
+	local item = Items[itemId]
+	local g = GRIP_FOR[itemId] or GRIPS[item.swing or "chop"] or GRIPS.chop
+	model:PivotTo(hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 + 0.1, 0)
+		* CFrame.Angles(0, math.rad(g[1]), 0) * CFrame.Angles(math.rad(g[2]), 0, 0) * CFrame.Angles(0, math.rad(g[3]), 0))
+	RelicFx.apply(model, itemId) -- light, particles and a swing trail on relics
 	weldModel(model, hand)
 	model.Parent = character
 end

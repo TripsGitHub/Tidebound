@@ -3,6 +3,7 @@
 -- plain parts (no meshes), anchored, and named so it reads in the Explorer.
 local Props = {}
 
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Meshes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Meshes"))
 
 local rng = Random.new(5150)
@@ -74,14 +75,15 @@ end
 -- A post with a burning torch on top.
 function Props.torchPost(parent: Instance, at: Vector3, height: number?)
 	local h = height or 6
-	part(parent, { Name = "TorchPost", Size = Vector3.new(0.7, h, 0.7), CFrame = CFrame.new(at + Vector3.new(0, h / 2, 0)), Color = Props.WOOD_DARK, Material = Enum.Material.Wood })
-	local bowl = part(parent, { Name = "TorchBowl", Size = Vector3.new(1.3, 0.6, 1.3), CFrame = CFrame.new(at + Vector3.new(0, h + 0.3, 0)), Color = rgb(60, 56, 52), Material = Enum.Material.Metal })
-	local fire = Instance.new("Fire")
-	fire.Size = 3
-	fire.Heat = 6
-	fire.Color = rgb(255, 150, 60)
-	fire.SecondaryColor = rgb(255, 220, 120)
-	fire.Parent = bowl
+	local up = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X; stand them up
+	part(parent, { Name = "TorchPost", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 0.6, 0.6), CFrame = CFrame.new(at + Vector3.new(0, h / 2, 0)) * up, Color = Props.WOOD_DARK, Material = Enum.Material.Wood })
+	for k = 0, 1 do
+		part(parent, { Name = "TorchCord", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.18, 0.72, 0.72), CFrame = CFrame.new(at + Vector3.new(0, h - 0.6 - k * 0.3, 0)) * up, Color = rgb(204, 176, 122), Material = Enum.Material.Fabric, CanCollide = false })
+	end
+	local bowl = part(parent, { Name = "TorchBowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 1.4, 1.4), CFrame = CFrame.new(at + Vector3.new(0, h + 0.3, 0)) * up, Color = rgb(60, 56, 52), Material = Enum.Material.Metal })
+	local coal = part(parent, { Name = "TorchCoal", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = CFrame.new(at + Vector3.new(0, h + 0.55, 0)), Color = rgb(255, 140, 50), Material = Enum.Material.Neon, CanCollide = false })
+	coal.CastShadow = false
+	Flames.add(coal, { size = 2.25, colour = rgb(255, 150, 60), tip = rgb(255, 220, 120) })
 	local light = Instance.new("PointLight")
 	light.Color = rgb(255, 170, 90)
 	light.Range = 20
@@ -223,10 +225,7 @@ function Props.campfire(parent: Instance, at: Vector3)
 		part(parent, { Name = "FireStone", Size = Vector3.new(1.2, 0.9, 1.2), CFrame = CFrame.new(at + Vector3.new(math.cos(a) * 2.2, 0.35, math.sin(a) * 2.2)) * CFrame.Angles(0, a, 0.2), Color = rgb(120, 116, 110), Material = Enum.Material.Slate })
 	end
 	local core = part(parent, { Name = "Embers", Size = Vector3.new(2.6, 0.4, 2.6), CFrame = CFrame.new(at + Vector3.new(0, 0.2, 0)), Color = rgb(255, 120, 40), Material = Enum.Material.Neon, CanCollide = false })
-	local fire = Instance.new("Fire")
-	fire.Size = 5
-	fire.Heat = 9
-	fire.Parent = core
+	Flames.add(core, { size = 3.75 })
 	local light = Instance.new("PointLight")
 	light.Color = rgb(255, 160, 80)
 	light.Range = 26

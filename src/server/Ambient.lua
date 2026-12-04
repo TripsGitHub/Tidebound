@@ -2,6 +2,7 @@
 -- a trader's cart left by the road, a woodcutter's corner, a hanging birdcage, a ring
 -- of violet spirit torches round a standing stone, a fish-drying rack on the shore,
 -- an old campsite, a signpost, a rain barrel corner. All plain parts, anchored.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Props = require(script.Parent.Props)
 
 local Ambient = {}
@@ -86,10 +87,7 @@ function SCENES.spiritStones(m: Instance, cf: CFrame)
 		local at = (cf * CFrame.new(math.cos(a) * 5, 0, math.sin(a) * 5)).Position
 		part(m, { Name = "SpiritPost", Size = Vector3.new(0.6, 4.5, 0.6), CFrame = CFrame.new(at + Vector3.new(0, 2.25, 0)), Color = rgb(60, 48, 70), Material = Enum.Material.Wood })
 		local bowl = part(m, { Name = "SpiritBowl", Size = Vector3.new(1.2, 0.5, 1.2), CFrame = CFrame.new(at + Vector3.new(0, 4.7, 0)), Color = IRON, Material = Enum.Material.Metal })
-		local fire = Instance.new("Fire")
-		fire.Size, fire.Heat = 3, 7
-		fire.Color, fire.SecondaryColor = rgb(170, 80, 255), rgb(230, 170, 255)
-		fire.Parent = bowl
+		Flames.add(bowl, { size = 2.25, colour = rgb(170, 80, 255), tip = rgb(230, 170, 255) })
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Shadows = rgb(180, 110, 255), 16, 1.2, false
 		light.Parent = bowl

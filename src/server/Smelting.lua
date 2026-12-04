@@ -1,7 +1,8 @@
 -- Smelting at campfires, the survival-tribe way: drop raw ore (or raw meat) into a
 -- lit fire and it comes back out as bars (or cooked meat) one at a time. Drop logs,
--- sticks or leaves in to keep it burning. Every fire shows two bars over it: how much
--- fuel it has left, and how far along the current piece is.
+-- sticks or leaves in to keep it burning. Different things cook side by side (gold
+-- and silver in together both work at once). Every fire shows a bar for its fuel and
+-- one for each thing in it: how far along the current piece is and how many are left.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -27,7 +28,8 @@ local START_FUEL = 60 -- a freshly built fire
 local MAX_FUEL = 600
 local REACH = 6 -- how close to the fire a dropped item must land
 
-type Fire = { model: Model, core: BasePart, queue: { string }, owners: { number }?, progress: number, gui: BillboardGui, fuelFill: Frame, workFill: Frame, workText: TextLabel, fuelText: TextLabel }
+type Line = { id: string, owners: { number }, progress: number, fill: Frame, text: TextLabel }
+type Fire = { model: Model, core: BasePart, lines: { Line }, gui: BillboardGui, fuelFill: Frame, fuelText: TextLabel }
 local fires: { [Model]: Fire } = {}
 
 local function bar(parent: Instance, y: number, colour: Color3): (Frame, TextLabel)
@@ -80,16 +82,14 @@ local function watch(model: Model)
 	gui.LightInfluence = 0
 	gui.Parent = core
 	local fuelFill, fuelText = bar(gui, 0, Color3.fromRGB(255, 150, 60))
-	local workFill, workText = bar(gui, 22, Color3.fromRGB(236, 236, 240))
-	workFill.Parent.Visible = false
-	fires[model] = { model = model, core = core, queue = {}, owners = {}, progress = 0, gui = gui, fuelFill = fuelFill, workFill = workFill, workText = workText, fuelText = fuelText }
+	fires[model] = { model = model, core = core, lines = {}, gui = gui, fuelFill = fuelFill, fuelText = fuelText }
 	model.Destroying:Connect(function()
 		local f = fires[model]
 		fires[model] = nil
 		-- Anything still waiting in the fire comes back out raw.
 		if f then
-			for _, id in f.queue do
-				Drops.spawn(id, 1, core.Position + Vector3.new(0, 2, 0))
+			for _, line in f.lines do
+				Drops.spawn(line.id, #line.owners, core.Position + Vector3.new(0, 2, 0))
 			end
 		end
 	end)
@@ -117,10 +117,19 @@ local function step(f: Fire, dt: number)
 					fuel = math.min(MAX_FUEL, fuel + Smelting.FUEL[id] * amount)
 					drop:Destroy()
 				elseif Smelting.RECIPES[id] then
-					f.owners = f.owners or {}
+					local line: Line? = nil
+					for _, l in f.lines do
+						if l.id == id then
+							line = l
+						end
+					end
+					if not line then
+						local fill, text = bar(f.gui, 0, Color3.fromRGB(236, 236, 240))
+						line = { id = id, owners = {}, progress = 0, fill = fill, text = text }
+						table.insert(f.lines, line :: Line)
+					end
 					for _ = 1, amount do
-						table.insert(f.queue, id)
-						table.insert(f.owners, drop:GetAttribute("DroppedBy") or 0)
+						table.insert((line :: Line).owners, drop:GetAttribute("DroppedBy") or 0)
 					end
 					drop:Destroy()
 				end
@@ -129,37 +138,44 @@ local function step(f: Fire, dt: number)
 	end
 	-- Burn: the fire goes down whether or not it's working, like a real fire.
 	fuel = math.max(0, fuel - dt)
-	if fuel > 0 and #f.queue > 0 then
-		local r = Smelting.RECIPES[f.queue[1]]
-		f.progress += dt / r.time
-		if f.progress >= 1 then
-			f.progress = 0
-			local done = table.remove(f.queue, 1)
-			local ownerId = if f.owners then table.remove(f.owners, 1) else nil
-			-- XP for smelting, more for rarer ore, to whoever dropped it in.
-			local owner = ownerId and ownerId ~= 0 and game:GetService("Players"):GetPlayerByUserId(ownerId)
-			local xp = Config.SmeltXp[done]
-			if owner and xp then
-				require(script.Parent.Progression).addXp(owner, xp)
-				local Quests = require(script.Parent.Quests)
-				Quests.record(owner, "smelt", done, 1)
+	if fuel > 0 then
+		for i = #f.lines, 1, -1 do
+			local line = f.lines[i]
+			local r = Smelting.RECIPES[line.id]
+			line.progress += dt / r.time
+			if line.progress >= 1 then
+				line.progress = 0
+				local ownerId = table.remove(line.owners, 1)
+				-- XP for smelting, more for rarer ore, to whoever dropped it in.
+				local owner = ownerId and ownerId ~= 0 and game:GetService("Players"):GetPlayerByUserId(ownerId)
+				local xp = Config.SmeltXp[line.id]
+				if owner and xp then
+					require(script.Parent.Progression).addXp(owner, xp)
+					local Quests = require(script.Parent.Quests)
+					Quests.record(owner, "smelt", line.id, 1)
+				end
+				local a = math.random() * math.pi * 2
+				Drops.spawn(r.out, 1, pos + Vector3.new(math.cos(a) * 3.5, 2, math.sin(a) * 3.5), Vector3.new(math.cos(a), 0.5, math.sin(a)))
+				if #line.owners == 0 then
+					line.fill.Parent:Destroy()
+					table.remove(f.lines, i)
+				end
 			end
-			local a = math.random() * math.pi * 2
-			Drops.spawn(r.out, 1, pos + Vector3.new(math.cos(a) * 3.5, 2, math.sin(a) * 3.5), Vector3.new(math.cos(a), 0.5, math.sin(a)))
 		end
 	end
 	f.model:SetAttribute("Fuel", fuel)
 	setLit(f, fuel > 0)
 
-	-- The bars.
+	-- The bars: fuel on top, then one per thing cooking.
 	f.fuelFill.Size = UDim2.fromScale(math.clamp(fuel / 120, 0, 1), 1)
 	f.fuelText.Text = if fuel > 0 then string.format("Fire  %ds", math.ceil(fuel)) else "Out: drop wood in"
-	local working = #f.queue > 0
-	;(f.workFill.Parent :: Frame).Visible = working
-	if working then
-		local id = f.queue[1]
-		f.workFill.Size = UDim2.fromScale(math.clamp(f.progress, 0, 1), 1)
-		f.workText.Text = string.format("%s  %d left", Items[Smelting.RECIPES[id].out].name, #f.queue)
+	f.gui.Size = UDim2.fromOffset(170, 18 + 22 * #f.lines)
+	f.gui.StudsOffsetWorldSpace = Vector3.new(0, 6 + 0.5 * #f.lines, 0)
+	for i, line in f.lines do
+		local back = line.fill.Parent :: Frame
+		back.Position = UDim2.fromOffset(0, 22 * i)
+		line.fill.Size = UDim2.fromScale(math.clamp(line.progress, 0, 1), 1)
+		line.text.Text = string.format("%s  %d left", Items[Smelting.RECIPES[line.id].out].name, #line.owners)
 	end
 end
 

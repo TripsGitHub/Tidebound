@@ -12,7 +12,7 @@ local WorldBake = {}
 local ServerStorage = game:GetService("ServerStorage")
 local HttpService = game:GetService("HttpService")
 
-WorldBake.VERSION = 7
+WorldBake.VERSION = 16
 
 local real = workspace.Terrain
 
@@ -126,6 +126,55 @@ function WorldBake.loadNetwork(): any
 	return decode(table.concat(parts))
 end
 
+-- Extras: things worked out from the baked terrain alone, made once in Studio and kept
+-- in ServerStorage.WorldBake.Extras so a new server just copies them instead of
+-- raycasting the whole map again (about 26 seconds saved on a Studio PC):
+--   MapLand  the minimap's Land values (Minimap.writeLand)
+--   Seabed   the sea-floor dressing: coral, kelp, sea grass, shells, fish schools
+-- Returns nil when there are none for this bake version (the server then makes them).
+function WorldBake.extra(name: string): Instance?
+	if not WorldBake.baked then
+		return nil
+	end
+	local f = bakeFolder()
+	local extras = f and f:FindFirstChild("Extras")
+	if extras and extras:GetAttribute("Version") == WorldBake.VERSION then
+		return extras:FindFirstChild(name)
+	end
+	return nil
+end
+
+-- Makes the Extras for the current bake. Runs at the end of bakeInStudio; to add them
+-- to a place that is already baked, run in EDIT mode, then save the place:
+--   local s = game.ServerScriptService.Server:Clone() s.Parent = game.ServerStorage require(s.WorldBake).bakeExtras() s:Destroy()
+function WorldBake.bakeExtras()
+	assert(not game:GetService("RunService"):IsRunning(), "stop the game first: bake in edit mode")
+	local f = assert(bakeFolder(), "bake the map first (bakeInStudio)")
+	assert(real:GetAttribute("BakeVersion") == WorldBake.VERSION, "the map's bake is out of date: run bakeInStudio")
+	WorldBake.baked = true -- terrain writes do nothing while the extras are made
+	local t0 = os.clock()
+	local old = f:FindFirstChild("Extras")
+	if old then
+		old:Destroy()
+	end
+	local extras = Instance.new("Folder")
+	extras.Name = "Extras"
+	local islands = require(script.Parent.WorldBuilder).Islands
+	local land = Instance.new("Folder")
+	land.Name = "MapLand"
+	require(script.Parent.Minimap).writeLand(land, islands)
+	land.Parent = extras
+	local stray = workspace:FindFirstChild("Seabed")
+	if stray then
+		stray:Destroy()
+	end
+	local bed = require(script.Parent.SeaFloor).dressOnly(islands)
+	bed.Parent = extras
+	extras:SetAttribute("Version", WorldBake.VERSION)
+	extras.Parent = f
+	print(string.format("[WorldBake] extras made in %.0fs: map %d values, sea floor %d pieces. Save the place", os.clock() - t0, #land:GetChildren(), #bed:GetDescendants()))
+end
+
 -- After a slow build in Studio: copies the terrain and the cave network into
 -- ServerStorage.WorldBake, ready to be copied into the place.
 -- lo, hi: the corners of the world in studs, to copy the terrain too (nil: network only).
@@ -228,6 +277,10 @@ function WorldBake.bakeInStudio()
 	end
 	real:SetAttribute("BakeVersion", WorldBake.VERSION)
 	WorldBake.baked = true
+	local okExtras, errExtras = pcall(WorldBake.bakeExtras)
+	if not okExtras then
+		warn("[WorldBake] extras failed (servers will make them instead): " .. tostring(errExtras))
+	end
 	print(string.format("[WorldBake] baked version %d in %.0fs: save the place", WorldBake.VERSION, os.clock() - t0))
 end
 

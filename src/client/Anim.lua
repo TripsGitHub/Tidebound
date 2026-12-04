@@ -7,7 +7,8 @@
 -- Idle, jump, swim and climb use Roblox's default animations; running on the ground is
 -- our own (runPose). On top
 -- of them this module only drives:
---   1. Holding a tool keeps the right arm out in front.
+--   1. Holding a tool: the right arm hangs relaxed with the tool pointing ahead
+--      (Island Tribes style), breathing with the idle and swinging a little as you run.
 --   2. One-off actions (Anim.play): chop, slash, eat, place, pick up, drawing and
 --      stowing a tool, and putting on each piece of armour.
 --
@@ -17,6 +18,16 @@
 --   Root/Waist x- leans forward and y twists, Neck x- looks down,
 --   RightShoulder z+ / LeftShoulder z- lifts the arm out to the side.
 -- RootPos moves the whole body (studs), for bobbing and crouching.
+--
+-- Keeping it smooth (not stiff or robotic):
+--   * Keys are joined by a spline that carries speed through each key (Catmull-Rom),
+--     so a swing flows wind-up -> strike -> follow-through. A key marked stop = true
+--     pauses there (the hang at the top of a wind-up).
+--   * A new action blends in from wherever the arm already is (BLEND_IN), so
+--     swinging again mid-swing or swinging right after drawing never snaps.
+--   * Joints we let go of ease back into Roblox's own animation (FADE_OUT).
+-- The swing poses were solved against tool directions taken from Island Tribes
+-- footage and checked in preview renders (docs/previews/anim3).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -24,7 +35,7 @@ local TweenService = game:GetService("TweenService")
 local Anim = {}
 
 type Pose = { [string]: Vector3 }
-type Key = { t: number, pose: Pose? } -- pose nil = back to whatever the body is doing
+type Key = { t: number, pose: Pose?, stop: boolean? } -- pose nil = back to whatever the body is doing; stop = pause at this key
 
 local JOINTS: { [string]: { string } } = {
 	Root = { "LowerTorso", "Root" },
@@ -53,47 +64,57 @@ local ABSOLUTE = {
 
 local V = Vector3.new
 
--- Holding a tool: arm out in front so the tool is clearly visible.
+-- Holding a tool, Island Tribes style: the arm hangs relaxed at your side, a little
+-- forward and out, elbow soft, and the tool points out in front of you from the fist
+-- (the grip angle per tool is in Appearance.setTool).
 local HOLD: Pose = {
-	RightShoulder = V(32, 0, 0),
-	RightElbow = V(28, 0, 0),
+	RightShoulder = V(12, 0, 6),
+	RightElbow = V(18, 0, 0),
 }
 
+-- Seconds an action takes to blend in from wherever the arm was, and for a joint
+-- an action or the hold lets go of to ease back into Roblox's own animation.
+local BLEND_IN = 0.08
+local FADE_OUT = 0.18
+
 local ANIMS: { [string]: { Key } } = {
-	-- Overhead chop, Island Tribes style: short and snappy (about 0.4s). The arm goes
-	-- up, comes straight down hard, and settles; the body only leans a little.
+	-- Tools (harvesters, the Rock): an overhead chop, Island Tribes style. The arm
+	-- whips up so the tool is behind your head, hangs there for a beat, then comes
+	-- straight down hard in front of you and settles back to the hold. About 0.5s,
+	-- the hit lands at 0.2s.
 	swing = {
 		{ t = 0 },
-		{ t = 0.1, pose = { RightShoulder = V(165, 0, -8), RightElbow = V(40, 0, 0), Waist = V(4, -8, 0), Neck = V(4, 0, 0) } },
-		{ t = 0.17, pose = { RightShoulder = V(14, 0, 6), RightElbow = V(4, 0, 0), Waist = V(-10, 8, 0), Neck = V(-6, 0, 0) } },
-		{ t = 0.24, pose = { RightShoulder = V(22, 0, 6), RightElbow = V(12, 0, 0), Waist = V(-6, 5, 0), Neck = V(-3, 0, 0) } },
-		{ t = 0.4 },
+		{ t = 0.12, stop = true, pose = { RightShoulder = V(141, 10, -3), RightElbow = V(67, 0, 0), RightWrist = V(3, 0, 0), Waist = V(5, -10, 0), Neck = V(5, 0, 0) } },
+		{ t = 0.2, pose = { RightShoulder = V(51, -34, -24), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-12, 8, 0), Neck = V(-8, 0, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(26, -36, -29), RightElbow = V(0, 0, 0), RightWrist = V(-20, 0, 0), Waist = V(-7, 5, 0), Neck = V(-4, 0, 0) } },
+		{ t = 0.5 },
 	},
-	-- Weapon strikes (clubs and swords) come as a two-hit combo: the first swing
-	-- sweeps from your right across to your left, the next one comes back from the
-	-- left to the right (Effects.swing alternates them). The arm is held out level
-	-- (Shoulder z 90) and the sweep is the Shoulder y angle: 0 points out to the
-	-- right, 90 straight ahead, 150 across to the left. The body twists into it.
+	-- Weapons (clubs and swords) swing as a two-hit combo (Effects.swing alternates
+	-- them). The first is Island Tribes' big chop: up high on your right, then down
+	-- and across your body to your left hip. The next comes back the other way, a
+	-- backhand from your left shoulder out to your right. The body twists into each.
 	slash = {
 		{ t = 0 },
-		{ t = 0.08, pose = { RightShoulder = V(28, -15, 90), RightElbow = V(30, 0, 0), Waist = V(2, -28, 0), Neck = V(0, 10, 0) } },
-		{ t = 0.15, pose = { RightShoulder = V(4, 95, 90), RightElbow = V(4, 0, 0), Waist = V(-6, 6, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
-		{ t = 0.22, pose = { RightShoulder = V(-8, 150, 90), RightElbow = V(10, 0, 0), Waist = V(-6, 30, 0), Neck = V(-2, -10, 0), RootPos = V(0, -0.06, -0.1) } },
-		{ t = 0.38 },
+		{ t = 0.13, stop = true, pose = { RightShoulder = V(122, -14, 17), RightElbow = V(39, 0, 0), RightWrist = V(-3, 0, 0), Waist = V(4, -25, 0), Neck = V(0, 10, 0) } },
+		{ t = 0.22, pose = { RightShoulder = V(85, 40, -18), RightElbow = V(0, 0, 0), RightWrist = V(-23, 0, 0), Waist = V(-10, 15, 0), Neck = V(-4, -5, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(46, 31, -43), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-8, 28, 0), Neck = V(-3, -10, 0) } },
+		{ t = 0.55 },
 	},
 	slashBack = {
 		{ t = 0 },
-		{ t = 0.08, pose = { RightShoulder = V(32, 155, 90), RightElbow = V(40, 0, 0), Waist = V(2, 30, 0), Neck = V(0, -10, 0) } },
-		{ t = 0.15, pose = { RightShoulder = V(4, 80, 90), RightElbow = V(4, 0, 0), Waist = V(-6, -4, 0), Neck = V(-2, 0, 0), RootPos = V(0, -0.06, -0.15) } },
-		{ t = 0.22, pose = { RightShoulder = V(-8, 5, 90), RightElbow = V(8, 0, 0), Waist = V(-6, -28, 0), Neck = V(-2, 10, 0), RootPos = V(0, -0.06, -0.1) } },
-		{ t = 0.38 },
+		{ t = 0.12, stop = true, pose = { RightShoulder = V(40, 110, 50), RightElbow = V(30, 0, 0), RightWrist = V(0, 0, 0), Waist = V(2, 30, 0), Neck = V(0, -10, 0) } },
+		{ t = 0.21, pose = { RightShoulder = V(72, 19, -33), RightElbow = V(0, 0, 0), RightWrist = V(-26, 0, 0), Waist = V(-6, -5, 0), Neck = V(-2, 0, 0) } },
+		{ t = 0.29, pose = { RightShoulder = V(66, -10, -1), RightElbow = V(0, 0, 0), RightWrist = V(-22, 0, 0), Waist = V(-4, -25, 0), Neck = V(0, 8, 0) } },
+		{ t = 0.55 },
 	},
 	-- Bow: raise it level, draw the string back to the cheek, loose.
 	shoot = {
 		{ t = 0 },
-		{ t = 0.12, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(10, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
-		{ t = 0.3, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(18, 0, 0), Waist = V(0, -34, 0), Neck = V(0, 28, 0), RootPos = V(0, 0, 0.06) } },
-		{ t = 0.36, pose = { RightShoulder = V(96, 0, 0), RightElbow = V(4, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
+		-- The left hand comes up to the string beside the bow, draws it back to the cheek,
+		-- and flicks open on the release.
+		{ t = 0.12, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(10, 0, 0), LeftShoulder = V(88, 0, 22), LeftElbow = V(24, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(90, 0, 0), RightElbow = V(18, 0, 0), LeftShoulder = V(84, 0, 34), LeftElbow = V(120, 0, 0), Waist = V(0, -34, 0), Neck = V(0, 28, 0), RootPos = V(0, 0, 0.06) } },
+		{ t = 0.36, pose = { RightShoulder = V(96, 0, 0), RightElbow = V(4, 0, 0), LeftShoulder = V(76, 0, 12), LeftElbow = V(70, 0, 0), Waist = V(0, -30, 0), Neck = V(0, 25, 0) } },
 		{ t = 0.6 },
 	},
 	-- Bring food to the mouth and chew twice.
@@ -128,7 +149,7 @@ local ANIMS: { [string]: { Key } } = {
 		{ t = 0 },
 		{ t = 0.1, pose = { RightShoulder = V(-28, 0, 22), RightElbow = V(8, 0, 0), Waist = V(0, -10, 0), Neck = V(-4, -6, 0) } },
 		{ t = 0.22, pose = { RightShoulder = V(70, 0, 6), RightElbow = V(50, 0, 0), Waist = V(2, 6, 0) } },
-		{ t = 0.3, pose = { RightShoulder = V(38, 0, 0), RightElbow = V(30, 0, 0), Waist = V(0, 2, 0) } },
+		{ t = 0.3, pose = { RightShoulder = V(22, 0, 6), RightElbow = V(26, 0, 0), Waist = V(0, 2, 0) } },
 		{ t = 0.42 },
 	},
 	-- Put a tool away: tuck it back to the hip.
@@ -173,11 +194,11 @@ local ANIMS: { [string]: { Key } } = {
 		{ t = 0.48, pose = { RootPos = V(0, -0.14, 0), RightKnee = V(-10, 0, 0), LeftKnee = V(-10, 0, 0), RightShoulder = V(0, 0, 10), LeftShoulder = V(0, 0, -10) } },
 		{ t = 0.66 },
 	},
-	-- Bag: hitch it up onto the back with a shrug.
+	-- Bag: thumbs hook the straps at the chest, then hitch it up onto the back with a shrug.
 	dress_bag = {
 		{ t = 0 },
-		{ t = 0.14, pose = { RightShoulder = V(-20, 0, 18), RightElbow = V(70, 0, 0), LeftShoulder = V(-20, 0, -18), LeftElbow = V(70, 0, 0), Waist = V(-8, 0, 0) } },
-		{ t = 0.26, pose = { RightShoulder = V(-10, 0, 12), RightElbow = V(80, 0, 0), LeftShoulder = V(-10, 0, -12), LeftElbow = V(80, 0, 0), Waist = V(6, 0, 0), RootPos = V(0, 0.12, 0) } },
+		{ t = 0.14, pose = { RightShoulder = V(28, 0, -12), RightElbow = V(118, 0, 0), LeftShoulder = V(28, 0, 12), LeftElbow = V(118, 0, 0), Waist = V(-8, 0, 0), Neck = V(-6, 0, 0) } },
+		{ t = 0.26, pose = { RightShoulder = V(18, 0, -8), RightElbow = V(132, 0, 0), LeftShoulder = V(18, 0, 8), LeftElbow = V(132, 0, 0), Waist = V(6, 0, 0), Neck = V(4, 0, 0), RootPos = V(0, 0.12, 0) } },
 		{ t = 0.5 },
 	},
 }
@@ -208,7 +229,7 @@ type State = {
 	airborne: boolean,
 	airSince: number,
 	fallSpeed: number,
-	action: { name: string, start: number }?,
+	action: { name: string, start: number, from: Pose? }?,
 	react: { name: string, start: number, scale: number }?,
 	health: number?,
 	held: string?,
@@ -216,6 +237,8 @@ type State = {
 	armourFolder: Instance?,
 	born: number,
 	run: number?, -- 0..1 how much of our own run is showing
+	last: Pose?, -- the arm/action pose applied last frame
+	fade: { [string]: { v: Vector3, w: number } }?, -- joints easing back to Roblox's pose
 }
 
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -331,7 +354,7 @@ local function runPose(phase: number): Pose
 		LeftElbow = V(82 + 14 * math.max(0, -s), 0, 0),
 		RightWrist = V(-10, 0, 0),
 		LeftWrist = V(-10, 0, 0),
-		RootPos = V(0, 0.32 * hop - 0.22, 0),
+		RootPos = V(0, 0.14 * hop + 0.04, 0), -- feet meet the ground at each footfall (was 0.32 * hop - 0.22, which sank them up to 0.33 studs in)
 	}
 end
 
@@ -381,38 +404,59 @@ end
 
 -- Sampling one-off animations -----------------------------------------------------------
 
--- Samples keys on top of `under`. Absolute joints blend from/to `under`; the rest
--- (and every joint when `additive` is set) are offsets that blend from/to zero.
+-- The angle a key gives joint j: its own, or (when the key leaves the joint out) the
+-- body's pose underneath for arm joints and nothing extra for the rest.
+local function keyValue(key: Key, j: string, under: Pose, abs: boolean): Vector3
+	local p = key.pose
+	if p and p[j] then
+		return p[j]
+	end
+	return if abs then get(under, j) else Vector3.zero
+end
+
+-- How fast joint j is moving as it passes key i (degrees a second). The first and last
+-- keys, and keys marked stop, are passed at rest; the rest flow through (Catmull-Rom),
+-- so a swing carries its speed from one key into the next instead of stopping dead
+-- at every key, which is what made the old animations look stiff.
+local function tangent(keys: { Key }, i: number, j: string, under: Pose, abs: boolean): Vector3
+	local key = keys[i]
+	if i == 1 or i == #keys or key.stop then
+		return Vector3.zero
+	end
+	local p, q = keys[i - 1], keys[i + 1]
+	return (keyValue(q, j, under, abs) - keyValue(p, j, under, abs)) / (q.t - p.t)
+end
+
+-- Samples keys on top of `under` along a smooth curve through every key. Absolute
+-- joints blend from/to `under`; the rest (and every joint when `additive` is set) are
+-- offsets that blend from/to zero.
 local function sample(keys: { Key }, under: Pose, t: number, scale: number?, additive: boolean?): (Pose, boolean)
-	if t >= keys[#keys].t then
+	local n = #keys
+	if t >= keys[n].t then
 		return under, true
 	end
 	local k = scale or 1
-	local a, b = keys[1], keys[#keys]
-	for i = 1, #keys - 1 do
-		if t >= keys[i].t and t < keys[i + 1].t then
-			a, b = keys[i], keys[i + 1]
-			break
-		end
+	local i = 1
+	while i < n - 1 and t >= keys[i + 1].t do
+		i += 1
 	end
-	local f = smooth((t - a.t) / (b.t - a.t))
+	local a, b = keys[i], keys[i + 1]
+	local h = b.t - a.t
+	local u = math.clamp((t - a.t) / h, 0, 1)
+	local u2, u3 = u * u, u * u * u
+	local h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2
 	local out = table.clone(under)
 	local joints = {}
-	for _, key in { a, b } do
+	for _, key in keys do
 		for j in key.pose or {} do
 			joints[j] = true
 		end
 	end
 	for j in joints do
-		if ABSOLUTE[j] and not additive then
-			local va = if a.pose and a.pose[j] then a.pose[j] else get(under, j)
-			local vb = if b.pose and b.pose[j] then b.pose[j] else get(under, j)
-			out[j] = va:Lerp(vb, f)
-		else
-			local va = if a.pose and a.pose[j] then a.pose[j] else Vector3.zero
-			local vb = if b.pose and b.pose[j] then b.pose[j] else Vector3.zero
-			out[j] = get(under, j) + va:Lerp(vb, f) * k
-		end
+		local abs = ABSOLUTE[j] == true and not additive
+		local v = keyValue(a, j, under, abs) * h00 + tangent(keys, i, j, under, abs) * (h10 * h)
+			+ keyValue(b, j, under, abs) * h01 + tangent(keys, i + 1, j, under, abs) * (h11 * h)
+		out[j] = if abs then v else get(under, j) + v * k
 	end
 	return out, false
 end
@@ -424,6 +468,13 @@ local function jointFrame(motor: any): CFrame
 	end
 	local a = motor.Attachment0
 	return if a then a.CFrame else CFrame.identity
+end
+
+-- The Transform we last wrote to each joint.
+local written: { [Instance]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+
+local function sameFrame(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 1e-4 and a.LookVector:Dot(b.LookVector) > 0.99999 and a.UpVector:Dot(b.UpVector) > 0.99999
 end
 
 local function apply(character: Model, pose: Pose, weight: number?)
@@ -445,10 +496,30 @@ local function apply(character: Model, pose: Pose, weight: number?)
 			cf = CFrame.new(base:VectorToObjectSpace(rootPos)) * cf
 		end
 		if weight and weight < 1 then
-			-- Blend from whatever Roblox's animation wrote this frame.
+			-- Blend over what is on the joint right now: Roblox's animation for this
+			-- frame, rest (settle cleared our old value), or a layer we already put on
+			-- this frame (the run under a fade).
 			cf = motor.Transform:Lerp(cf, weight)
 		end
 		motor.Transform = cf
+		written[motor] = cf
+	end
+end
+
+-- Runs before any layer each frame. A joint Roblox's Animator didn't write this frame
+-- (its idle and jump leave the Root alone) still holds what we wrote last frame.
+-- Blending on top of that compounded frame after frame and left the body lowered and
+-- leaning: after a jump, a run, or a swing with a tool in hand. The old fix only
+-- caught it in some paths (a second layer in the same frame, a fade, or a joint whose
+-- last write was a blend slipped past it), so now every stale joint goes back to rest
+-- first and each frame starts from Roblox's pose and nothing else.
+local function settle(character: Model)
+	for _, motor in motorsOf(character) do
+		local mine = written[motor]
+		if mine and sameFrame(motor.Transform, mine) then
+			motor.Transform = CFrame.identity
+		end
+		written[motor] = nil
 	end
 end
 
@@ -482,7 +553,9 @@ local function readArmour(folder: Instance): { [string]: string }
 end
 
 local function startAction(s: State, name: string)
-	s.action = { name = name, start = os.clock() }
+	-- Start from wherever the arm is right now (mid-swing, mid-draw), not from rest,
+	-- so a new action never snaps the arm.
+	s.action = { name = name, start = os.clock(), from = s.last }
 end
 
 local function watchEquipment(character: Model, s: State, now: number)
@@ -565,6 +638,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	s.health = hp
 
 	watchEquipment(character, s, now)
+	settle(character)
 
 	-- Running on the ground is our own (runPose); idle, jumping, swimming and climbing
 	-- stay Roblox's default animations. The run fades in and out over Roblox's pose.
@@ -579,8 +653,11 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	end
 
 	-- Falling for a while spreads your arms (pose only: the fall speed is untouched).
-	local falling = s.airborne and now - s.airSince > 0.55 and vel.Y < -10 and state == Enum.HumanoidStateType.Freefall
-	s.glide = (s.glide or 0) + ((if falling then 1 else 0) - (s.glide or 0)) * math.min(1, dt * 6)
+	-- Only a real drop (not a jump that lands a little lower), and it lets go fast on
+	-- landing: it tips the whole body forward from the hips, which read as the player
+	-- dropping into the ground for half a second after a jump.
+	local falling = s.airborne and now - s.airSince > 0.9 and vel.Y < -35 and state == Enum.HumanoidStateType.Freefall
+	s.glide = (s.glide or 0) + ((if falling then 1 else 0) - (s.glide or 0)) * math.min(1, dt * (if falling then 6 else 20))
 	if s.glide > 0.01 then
 		apply(character, glidePose(now), s.glide)
 	end
@@ -592,21 +669,35 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	end
 
 	-- The tool-holding arm and one-off actions go on top, on just the joints they use.
+	-- The held arm breathes with the idle and swings a little with your stride.
 	local pose: Pose = {}
 	if character:FindFirstChild("HeldItem") then
-		for joint, v in HOLD do
-			pose[joint] = v
-		end
+		local b = math.sin(now * 1.7)
+		local r = s.run or 0
+		local stride = math.sin(s.phase) * r
+		pose.RightShoulder = HOLD.RightShoulder + V(1.5 * b - 14 * stride, 0, 0.8 * b + 3 * r)
+		pose.RightElbow = HOLD.RightElbow + V(b + 20 * r + 8 * math.max(0, stride), 0, 0)
 	end
 
-	-- 3. One-off action.
+	-- 3. One-off action, blended in from the pose the arm was in when it started.
 	local a = s.action
 	if a then
 		local keys = ANIMS[a.name]
-		local out, done = sample(keys, pose, now - a.start)
+		local t = now - a.start
+		local out, done = sample(keys, pose, t)
 		if done then
 			s.action = nil
 		else
+			local from = a.from
+			if from and t < BLEND_IN then
+				local f = smooth(t / BLEND_IN)
+				for j, v in out do
+					local was = from[j]
+					if was then
+						out[j] = was:Lerp(v, f)
+					end
+				end
+			end
 			pose = out
 		end
 	end
@@ -616,7 +707,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	if RunService:IsStudio() then
 		local preview = character:GetAttribute("PosePreview")
 		if type(preview) == "string" then
-			local name, t = string.match(preview, "^(%w+)@([%d%.]+)$")
+			local name, t = string.match(preview, "^([%w_]+)@([%d%.]+)$")
 			if name and ANIMS[name] then
 				pose = (sample(ANIMS[name], pose, tonumber(t) :: number))
 			end
@@ -624,6 +715,30 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	end
 
 	apply(character, pose)
+
+	-- Joints that were posed last frame and aren't now (an action ended with no tool
+	-- in hand, or the tool was put away) ease back into Roblox's pose instead of
+	-- snapping to it.
+	local fade = s.fade or {}
+	s.fade = fade
+	for j, v in s.last or {} do
+		if pose[j] == nil and JOINTS[j] then
+			fade[j] = { v = v, w = 1 }
+		end
+	end
+	for j, f in fade do
+		if pose[j] ~= nil then
+			fade[j] = nil
+		else
+			f.w -= dt / FADE_OUT
+			if f.w <= 0 then
+				fade[j] = nil
+			else
+				apply(character, { [j] = f.v }, smooth(f.w))
+			end
+		end
+	end
+	s.last = pose
 end
 
 -- Public -------------------------------------------------------------------------------------

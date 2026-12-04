@@ -98,7 +98,13 @@ local function phGround(x, z)
 end
 local PH_POOLS = {}
 for _, p in { { -36, -4, 12 }, { -30, 62, 9 } } do
-	table.insert(PH_POOLS, { p[1], p[2], p[3], phGround(p[1], p[2]) - 0.6 })
+	-- Level with the lowest ground round the rim, so the pool sits in its hollow.
+	local level = phGround(p[1], p[2])
+	for k = 0, 15 do
+		local a = k / 16 * pi * 2
+		level = math.min(level, phGround(p[1] + cos(a) * (p[3] + 2), p[2] + sin(a) * (p[3] + 2)))
+	end
+	table.insert(PH_POOLS, { p[1], p[2], p[3], level - 0.6 })
 end
 function PH.height(x, z)
 	local h = phGround(x, z)
@@ -373,7 +379,7 @@ end
 local EI = {} :: any
 EI.name = "Ember Isle"
 EI.bounds = { -200, 200, -200, 200 }
-EI.ytop = 64
+EI.ytop = 200
 -- The volcano stands in a wide ring of lowland (ash flats, scorched grass, black
 -- beaches), so there is room to land, camp and build round it.
 local EI_R = 150
@@ -387,28 +393,7 @@ local function eiLanding(x, z)
 	return smooth((0.55 - abs(a)) / 0.3) * smooth((hypot(x, z) - 60) / 10)
 end
 EI.landing = eiLanding
-function EI.height(x, z)
-	local l = EI.land(x, z)
-	local h = beach(l)
-	if l <= 0 then
-		return h
-	end
-	local d = hypot(x, z)
-	local inland = smooth((l - 0.06) / 0.25)
-	local cone = smooth(1 - d / 96) ^ 1.5 * 52
-	h += inland * (cone + 3 + noise(x * 1.5, z * 1.5) * 1.5)
-	h += (1 - eiLanding(x, z)) * smooth((l - 0.02) / 0.08) * smooth((105 - d) / 12) * 8 -- a cliff step up to the volcano, except at the landing
-	h += smooth(l / 0.2) * detail(x, z) * 0.9
-	if d < 22 then
-		h = math.min(h, 40 + (d / 22) ^ 2 * 12) -- crater
-	end
-	local t = eiLanding(x, z) * smooth((d - 58) / 8) * smooth((92 - d) / 8) -- ash terrace
-	if l > 0.1 then
-		h += (6.5 - h) * t
-	end
-	return h
-end
-local STREAMS = { { pi, 0.25 }, { -pi / 2, 0.2 } } -- north, west
+local STREAMS = { { pi, 0.25 }, { -pi / 2, 0.2 }, { 1.0, 0.2 }, { -2.3, 0.22 } } -- north, west, south-east, north-west
 local function eiStream(x, z)
 	local best = 0
 	local a, d = atan2(x, z), hypot(x, z)
@@ -420,6 +405,42 @@ local function eiStream(x, z)
 		best = math.max(best, 1 - da / (5 + d * 0.04))
 	end
 	return best
+end
+function EI.height(x, z)
+	local l = EI.land(x, z)
+	local h = beach(l)
+	if l <= 0 then
+		return h
+	end
+	local d = hypot(x, z)
+	local a = atan2(z, x)
+	local inland = smooth((l - 0.06) / 0.25)
+	-- A proper stratovolcano: a steep, concave cone that sweeps up out of the lowland,
+	-- its flanks cut by ridges and gullies, with a deep crater at the top.
+	local u = math.max(0, 1 - d / 100)
+	local cone = u ^ 1.7 * 190
+	local ridge = sin(a * 9 + noise(x * 0.7, z * 0.7) * 2.6) * 0.5 + 0.5
+	local fine = sin(a * 23 + noise(x * 1.3 + 7, z * 1.3) * 3) * 0.5 + 0.5
+	cone *= 1 - (0.11 * ridge + 0.04 * fine) * smooth((d - 22) / 26)
+	h += inland * (cone + 3 + noise(x * 1.5, z * 1.5) * 1.5)
+	h += (1 - eiLanding(x, z)) * smooth((l - 0.02) / 0.08) * smooth((105 - d) / 12) * 8 -- a cliff step up to the volcano, except at the landing
+	h += smooth(l / 0.2) * detail(x, z) * 0.9
+	-- The crater: a jagged rim round a bowl, lava pooled at the bottom.
+	local rimR = 22 + noise(x * 2, z * 2) * 1.5
+	if d < rimR + 8 then
+		local rimH = (1 - rimR / 100) ^ 1.7 * 190 + 3
+		h += smooth(1 - math.abs(d - rimR) / 8) * (3 + noise(x * 3, z * 3) * 2) -- the lip
+		if d < rimR then
+			h = math.min(h, rimH - 30 + (d / rimR) ^ 2.4 * 33)
+		end
+	end
+	-- Lava runs down two gullies from the rim.
+	h -= eiStream(x, z) * 3.5
+	local t = eiLanding(x, z) * smooth((d - 64) / 8) * smooth((92 - d) / 8) -- ash terrace
+	if l > 0.1 then
+		h += (6.5 - h) * t
+	end
+	return h
 end
 function EI.zoneAt(x, z)
 	local d = hypot(x, z)
@@ -454,7 +475,17 @@ function EI.material(x, z, h, slope)
 		end
 		return if n < -0.35 then M.Basalt else M.Ground
 	end
-	if slope > 0.8 + g * 0.15 then
+	-- The cone: dark basalt gullies between paler slate ridges (the same ridges the
+	-- height field cuts), and a rim still glowing in places.
+	if d < 32 and noise(x * 1.4 + 11, z * 1.4) > 0.55 then
+		return M.CrackedLava
+	end
+	local a = atan2(z, x)
+	local ridge = sin(a * 9 + noise(x * 0.7, z * 0.7) * 2.6) * 0.5 + 0.5
+	if d < 100 and ridge > 0.6 + g * 0.1 then
+		return M.Slate
+	end
+	if slope > 1.1 + g * 0.15 then
 		return M.Slate
 	end
 	return M.Basalt
@@ -580,7 +611,15 @@ local function make(spec): Field
 		return h + smooth(l / 0.2) * detail(x, z) * 0.6
 	end
 	for _, pd in ponds do
-		pd[4] = ground(pd[1], pd[2]) - 0.6 -- water level, just under the ground there
+		-- Water level: just under the LOWEST ground round the rim, so on a slope the
+		-- water stays in its dip instead of hanging in a flat sheet over the downhill
+		-- side (those were the stray water patches).
+		local level = ground(pd[1], pd[2])
+		for k = 0, 15 do
+			local a = k / 16 * pi * 2
+			level = math.min(level, ground(pd[1] + cos(a) * (pd[3] + 2), pd[2] + sin(a) * (pd[3] + 2)))
+		end
+		pd[4] = level - 0.6
 	end
 	local function height(x, z)
 		local h = ground(x, z)

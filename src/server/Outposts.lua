@@ -6,6 +6,7 @@
 -- Every piece is placed on the ground under it. Buildings on a slope stand on a
 -- floor at the height of the highest corner, with posts down to the ground, so
 -- nothing floats and nothing is buried.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Props = require(script.Parent.Props)
 
 local Outposts = {}
@@ -462,9 +463,7 @@ function CAMPS.quarry(c: Ctx, name: string, banner: Color3, terrain: Terrain)
 	local forge = c.at(-22, -14)
 	part(c.m, { Name = "Forge", Size = Vector3.new(5, 3, 5), CFrame = CFrame.new(forge + Vector3.new(0, 1.5, 0)), Color = STONE_DARK, Material = Enum.Material.Cobblestone })
 	local coals = part(c.m, { Name = "Coals", Size = Vector3.new(3.4, 0.4, 3.4), CFrame = CFrame.new(forge + Vector3.new(0, 3.1, 0)), Color = rgb(255, 110, 40), Material = Enum.Material.Neon, CanCollide = false })
-	local fire = Instance.new("Fire")
-	fire.Size, fire.Heat = 3, 5
-	fire.Parent = coals
+	Flames.add(coals, { size = 2.25 })
 	part(c.m, { Name = "Anvil", Size = Vector3.new(1.4, 1.6, 2.6), CFrame = CFrame.new(forge + Vector3.new(4.5, 0.8, 0)), Color = rgb(60, 58, 62), Material = Enum.Material.Metal })
 	Props.banner(c.m, c.at(-30, -28), banner, 12)
 	return 34

@@ -22,6 +22,7 @@ local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 local Progression = require(script.Parent.Progression)
 local Quests = require(script.Parent.Quests)
+local Rewards = require(script.Parent.Rewards)
 local Building = require(script.Parent.Building)
 
 local Save = {}
@@ -93,8 +94,10 @@ local function snapshot(player: Player): { [string]: any }?
 		xp = prog.xp,
 		shells = prog.shells,
 		quests = Quests.export(player),
+		rewards = Rewards.export(player),
 		base = Building.export(player),
 		hotbar = player:GetAttribute("HotbarLayout"),
+		mapNotes = player:GetAttribute("MapNotes"),
 		settings = player:GetAttribute("Settings"),
 		cosmetics = player:GetAttribute("Cosmetics"),
 		trail = player:GetAttribute("Trail"),
@@ -160,6 +163,10 @@ function Save.load(player: Player): boolean
 		Inventory.load(player, data)
 		Progression.load(player, data)
 		Quests.load(player, data.quests)
+		Rewards.load(player, data.rewards)
+		if type(data.mapNotes) == "string" and #data.mapNotes < 4000 then
+			player:SetAttribute("MapNotes", data.mapNotes)
+		end
 		if type(data.hotbar) == "string" and #data.hotbar < 800 then
 			player:SetAttribute("HotbarLayout", data.hotbar)
 		end
@@ -237,6 +244,49 @@ function Save.leave(player: Player)
 		Save.save(player, true, state)
 		loaded[player] = nil
 	end)
+end
+
+-- Wipes a player's save for good (the admin "Reset progress" option). The player, if
+-- they're on this server, stops being saved first, so nothing writes their old state
+-- back; the caller then kicks them and they start fresh when they rejoin. Offline
+-- players can be reset by UserId too, unless they're playing on another server right
+-- now (that server would just save over the reset). Yields. Returns ok, message.
+function Save.reset(userId: number, player: Player?): (boolean, string)
+	if player then
+		loaded[player] = nil
+		while saving[player] do
+			task.wait(0.2)
+		end
+	end
+	if not store then
+		return true, "saving is off on this server, so there was no save to wipe"
+	end
+	local jobId = if game.JobId ~= "" then game.JobId else "studio"
+	local busy = false
+	local ok = retry("reset " .. userId, function()
+		return (store :: DataStore):UpdateAsync(key(userId), function(old)
+			local lock = type(old) == "table" and old.lock
+			if
+				not player
+				and type(lock) == "table"
+				and lock.job ~= jobId
+				and type(lock.time) == "number"
+				and os.time() - lock.time < LOCK_STALE_SECONDS
+			then
+				busy = true
+				return nil
+			end
+			-- No version number, so the next load treats them as a brand new player.
+			return { resetAt = os.time() }
+		end)
+	end)
+	if busy then
+		return false, "they're playing on another server right now. Reset them from that server"
+	end
+	if not ok then
+		return false, "couldn't reach Roblox's save service. Try again in a minute"
+	end
+	return true, "their save was wiped"
 end
 
 function Save.start()

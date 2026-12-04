@@ -9,6 +9,7 @@
 --
 -- Gates: a heavy iron gate shuts each lair. Hold E with a Maw Key to unlock it; the
 -- key is used up and the gate stays open a minute for your whole group.
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -241,9 +242,7 @@ local function fireball(s, target: BasePart)
 	ball.Color = Color3.fromRGB(255, 110, 30)
 	ball.Size = Vector3.one * 3.5
 	ball.CFrame = CFrame.new(from)
-	local fire = Instance.new("Fire")
-	fire.Size, fire.Heat = 5, 6
-	fire.Parent = ball
+	Flames.add(ball, { size = 3.75 })
 	ball.Parent = folder()
 	local flight = 1.3
 	telegraph(at, 8, flight, function()
@@ -416,10 +415,7 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 			local bx = side * (dsz / 2 + 3.5)
 			part({ Name = "BrazierPost", Size = Vector3.new(1.6, 5, 1.6), CFrame = dlook * CFrame.new(bx, -dsz / 2 + 2.5, z), Color = dark, Material = Enum.Material.Slate })
 			local bowl = part({ Name = "Brazier", Size = Vector3.new(2.8, 1, 2.8), CFrame = dlook * CFrame.new(bx, -dsz / 2 + 5.4, z), Color = Color3.fromRGB(60, 50, 44), Material = Enum.Material.Metal })
-			local fire = Instance.new("Fire")
-			fire.Size, fire.Heat = 4, 6
-			fire.Color, fire.SecondaryColor = glowColour, Color3.fromRGB(255, 230, 160)
-			fire.Parent = bowl
+			Flames.add(bowl, { size = 3.0, colour = glowColour, tip = Color3.fromRGB(255, 230, 160) })
 			local pl = Instance.new("PointLight")
 			pl.Color, pl.Range, pl.Brightness = glowColour, 20, 1.6
 			pl.Parent = bowl
@@ -464,21 +460,16 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 	local lock = part({ Name = "Lock", Size = Vector3.new(1.6, 2, 1.2), CFrame = dlook * CFrame.new(0, -1, 1.2), Color = Color3.fromRGB(150, 50, 40), Material = Enum.Material.Metal })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Unlock"
-	prompt.ObjectText = "Lair Gate (Maw Key)"
+	prompt.ObjectText = "Lair Gate (Maw Key, or free from inside)"
 	prompt.HoldDuration = 1.2
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	prompt.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
 	prompt.Parent = lock
 	local lever = part({ Name = "Lever", Size = Vector3.new(0.6, 3, 0.6), CFrame = dlook * CFrame.new(dsz / 2 - 3, -dsz / 2 + 3, -1.4) * CFrame.Angles(0.4, 0, 0), Color = Color3.fromRGB(120, 90, 60), Material = Enum.Material.Wood })
-	local inside = Instance.new("ProximityPrompt")
-	inside.ActionText = "Open"
-	inside.ObjectText = "Lair Gate"
-	inside.HoldDuration = 0.6
-	inside.MaxActivationDistance = 10
-	inside.RequiresLineOfSight = false
-	inside.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
-	inside.Parent = lever
+	-- One prompt only, on the lock: two prompts this close together (the lock and the
+	-- lever) both showed and E went to the lever, so a Maw Key never opened the gate.
+	-- From the lair side the same prompt opens it free (see Triggered below).
+	lever.CanCollide = false
 	local function onLairSide(player: Player): boolean
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		return root ~= nil and (root.Position - look.Position):Dot(look.LookVector) > 0
@@ -493,7 +484,6 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 	local function openGate(withKey: boolean?)
 		open = true
 		prompt.Enabled = false
-		inside.Enabled = false
 		if onOpen and withKey then
 			onOpen() -- only a Maw Key wakes the boss; the inside lever just lets you out
 		end
@@ -511,10 +501,9 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 			end
 			open = false
 			prompt.Enabled = true
-			inside.Enabled = true
 		end)
 	end
-	prompt.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(prompt, function(player)
 		if open then
 			return
 		end
@@ -529,16 +518,6 @@ function Bosses.makeGate(b, bossName: string, onOpen: (() -> ())?)
 		local def = AnimalDefs[bossName]
 		Remotes.WorldEvent:FireAllClients(player.DisplayName .. " unlocked the lair of the " .. (if def then def.name else bossName) .. "!", "lair")
 		openGate(true)
-	end)
-	inside.Triggered:Connect(function(player)
-		if open then
-			return
-		end
-		if not onLairSide(player) then
-			Remotes.Notify:FireClient(player, "The lever is on the other side of the bars", "warn")
-			return
-		end
-		openGate()
 	end)
 	return wall
 end

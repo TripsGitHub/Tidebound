@@ -5,12 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Items)
 local Remotes = require(Shared.Remotes)
+local Config = require(Shared.Config)
 
 local Systems = script.Parent
 local WorldBuilder = require(Systems.WorldBuilder)
 local Inventory = require(Systems.Inventory)
 local Progression = require(Systems.Progression)
 local Quests = require(Systems.Quests)
+local Rewards = require(Systems.Rewards)
 local Harvest = require(Systems.Harvest)
 local Survival = require(Systems.Survival)
 local Rafts = require(Systems.Rafts)
@@ -25,6 +27,7 @@ local Oxygen = require(Systems.Oxygen)
 local Avatar = require(Systems.Avatar)
 local Admin = require(Systems.Admin)
 local Combat = require(Systems.Combat)
+local Tribes = require(Systems.Tribes)
 
 -- Characters are spawned by hand (see onPlayerAdded), once the world exists and the
 -- player's save has loaded; otherwise they drop in at the map's centre before the
@@ -39,6 +42,7 @@ task.spawn(function()
 	if not ok then
 		warn("[World] build failed: " .. tostring(err))
 		workspace:SetAttribute("SpawnReady", true) -- never leave players stuck loading
+		workspace:SetAttribute("WorldReady", true)
 	end
 end)
 while not workspace:GetAttribute("SpawnReady") do
@@ -88,11 +92,33 @@ local function onCharacterAdded(player: Player, character: Model)
 			task.defer(function()
 				local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				if root then
+					pcall(player.RequestStreamAroundAsync, player, bedAt, 5) -- the ground arrives first
 					character:PivotTo(CFrame.new(bedAt))
 				end
 			end)
 		else
 			player:SetAttribute("BedAt", nil)
+		end
+	end
+	-- No bed: tribe mates wake up at their tribe totem, or all on their tribe's
+	-- island (Tribes.spawnFor). Otherwise, past the first five Tribe Path steps (the
+	-- guided start on Clover Island), you wash up somewhere new each time: a random
+	-- spot on one of the other islands.
+	if player:GetAttribute("BedAt") == nil then
+		local pastStart = Quests.pathIndex(player) > 5
+		local at, place = Tribes.spawnFor(player, WorldBuilder.SpawnSpots, pastStart)
+		if not at and pastStart and #WorldBuilder.SpawnSpots > 0 then
+			local pick = WorldBuilder.SpawnSpots[math.random(1, #WorldBuilder.SpawnSpots)]
+			at, place = pick.at, pick.place
+		end
+		if at then
+			task.defer(function()
+				if character.Parent then
+					pcall(player.RequestStreamAroundAsync, player, at, 5) -- the ground arrives first
+					character:PivotTo(CFrame.new(at))
+					Remotes.Notify:FireClient(player, if place == "your tribe totem" then "You woke up at your tribe totem" else "You washed up on " .. place, "good")
+				end
+			end)
 		end
 	end
 	if not Inventory.getEquipped(player) then
@@ -101,7 +127,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
 		Death.onDied(player, character)
-		task.delay(Players.RespawnTime, function()
+		task.delay(Config.RespawnDelay, function()
 			if player.Parent and player.Character == character then
 				Avatar.load(player)
 			end
@@ -109,12 +135,43 @@ local function onCharacterAdded(player: Player, character: Model)
 	end)
 end
 
+-- Where you wake up (your totem, bed or a spawn point round the map) only exists once
+-- the whole world is built (WorldReady, set by WorldBuilder's last stage). Pressing
+-- Play or Skip loading early holds you on the "islands await" screen until then,
+-- instead of dropping you on Clover Island. Never longer than three minutes.
+local function spawnWhenReady(player: Player)
+	local t = os.clock()
+	while not workspace:GetAttribute("WorldReady") and os.clock() - t < 180 do
+		task.wait(0.25)
+	end
+	player.ReplicationFocus = nil
+	if player.Parent and not player.Character then
+		Avatar.load(player)
+	end
+end
+
+-- Nobody spawns until they press Play on the start screen (client Loading.client.lua).
+local waitingToPlay: { [Player]: boolean } = {}
+local function letIn(player: Player)
+	player:SetAttribute("Playing", true)
+	if not waitingToPlay[player] then
+		return -- not set up yet: onPlayerAdded spawns them when it gets there
+	end
+	waitingToPlay[player] = nil
+	task.spawn(spawnWhenReady, player)
+end
+Remotes.Play.OnServerEvent:Connect(letIn)
+
 local function onPlayerAdded(player: Player)
+	-- Keep the camera close enough that the world (and nameplates) stay readable.
+	player.CameraMaxZoomDistance = 45
 	Inventory.init(player)
 	Progression.init(player)
 	Quests.init(player)
+	Rewards.init(player)
 	-- Load their save before the character is set up, so they spawn with their gear.
 	Save.load(player)
+	Rewards.start(player)
 	if not player.Parent then
 		return
 	end
@@ -123,8 +180,14 @@ local function onPlayerAdded(player: Player)
 	end)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
+	elseif player:GetAttribute("Playing") then
+		task.spawn(spawnWhenReady, player)
 	else
-		Avatar.load(player)
+		-- Wait on the start screen until they press Play (Remotes.Play below). The
+		-- world streams in round the spawn meanwhile, for the menu camera.
+		waitingToPlay[player] = true
+		player.ReplicationFocus = workspace:FindFirstChild("TideboundSpawn") :: BasePart?
+		task.delay(900, letIn, player) -- never leave anyone stuck on the menu
 	end
 	task.delay(1, function()
 		Inventory.sync(player)
@@ -140,16 +203,15 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	-- Combat logging: leave while in combat and your held tool and armour stay
 	-- behind on the ground (before the save, so you don't keep them).
-	if Combat.inCombat(player) then
-		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if hum and hum.Health > 0 and Death.dropGear(player, player.Character) then
-			Remotes.WorldEvent:FireAllClients(player.DisplayName .. " logged out in combat and dropped their gear!")
-		end
+	if Death.combatLog(player) then
+		Remotes.WorldEvent:FireAllClients(player.DisplayName .. " logged out in combat and dropped their gear!")
 	end
+	waitingToPlay[player] = nil
 	Save.leave(player) -- snapshots first, so this must come before removePlayer
 	Crafting.removePlayer(player)
 	Inventory.removePlayer(player)
 	Quests.removePlayer(player)
+	Rewards.removePlayer(player)
 	Harvest.removePlayer(player)
 	Combat.removePlayer(player)
 	Survival.removePlayer(player)
@@ -167,6 +229,8 @@ Remotes.Eat.OnServerEvent:Connect(function(player, itemId)
 	end
 end)
 Remotes.Place.OnServerEvent:Connect(Building.onPlace)
+Remotes.BaseAction.OnServerEvent:Connect(Building.onBaseAction)
+Remotes.Use.OnServerEvent:Connect(require(script.Parent.Use).onUse)
 Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 800 then
 		player:SetAttribute("HotbarLayout", text)
@@ -177,7 +241,8 @@ do
 	Remotes.StoreBuy.OnServerEvent:Connect(Store.onBuy)
 	Remotes.StoreWear.OnServerEvent:Connect(Store.onWear)
 	Store.start()
-	require(script.Parent.Tribes).start()
+	Tribes.start()
+	require(script.Parent.MapMarks).start()
 end
 Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 1500 then
@@ -186,7 +251,9 @@ Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
 end)
 Remotes.CancelBuild.OnServerEvent:Connect(Crafting.cancelBuild)
 Remotes.ClaimQuest.OnServerEvent:Connect(Quests.claim)
+Remotes.RewardRequest.OnServerEvent:Connect(Rewards.request)
 Remotes.Buy.OnServerEvent:Connect(Shop.onBuy)
+Remotes.WandererTrade.OnServerEvent:Connect(require(Systems.Wanderers).onTrade)
 Remotes.PickUp.OnServerEvent:Connect(Drops.pickUp)
 Remotes.ToggleLock.OnServerEvent:Connect(Building.toggleLock)
 Remotes.Drop.OnServerEvent:Connect(Drops.dropFromBag)

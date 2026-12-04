@@ -117,7 +117,7 @@ function Vehicles.rig(model: Model, root: BasePart, kind: string, speed: number,
 	ride.RequiresLineOfSight = false
 	ride.UIOffset = Vector2.new(0, -40)
 	ride.Parent = vs
-	ride.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(ride, function(player)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not require(script.Parent.Access).canUse(player, model) then

@@ -1,6 +1,7 @@
 -- Phones and tablets: a layout that keeps clear of the thumbstick and jump button, a
 -- big Pick up button (hold it to sweep up everything in reach), an Eat button for
--- food on the ground, and auto pick-up (Settings) as you walk over things.
+-- food on the ground, an Interact button for the nearest prompt (traders, chests,
+-- gates: the things a keyboard opens with E), and optional auto pick-up (Settings).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -71,7 +72,7 @@ function Mobile.start(hud: ScreenGui)
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
-			if Settings.get("autoPickup") then
+			if Settings.get("autoPickupOn") then
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 				local drops = workspace:FindFirstChild("Drops")
 				if root and drops then
@@ -108,6 +109,27 @@ function Mobile.start(hud: ScreenGui)
 	end
 	local pickBtn, pickIcon = roundButton("PickUp", "Pick up", 0, C.panel)
 	local eatBtn, eatIcon = roundButton("Eat", "Eat", -90, C.good)
+	-- Interact: works the nearest prompt, held for as long as you hold it.
+	local Prompts = require(script.Parent.Prompts)
+	local actBtn = roundButton("Interact", "Talk", -180, Color3.fromRGB(122, 64, 190))
+	local actLabel = label({ Parent = actBtn, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(70, 30), Text = "E", TextScaled = false, TextSize = 26 })
+	local actName = actBtn:FindFirstChildWhichIsA("TextLabel") :: TextLabel?
+	local holdingPrompt: ProximityPrompt? = nil
+	actBtn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			local p = Prompts.nearest()
+			if p then
+				holdingPrompt = p
+				p:InputHoldBegin()
+			end
+		end
+	end)
+	actBtn.InputEnded:Connect(function(input)
+		if (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) and holdingPrompt then
+			holdingPrompt:InputHoldEnd()
+			holdingPrompt = nil
+		end
+	end)
 	local shownFor: { [Frame]: string } = {}
 	local function setIcon(box: Frame, itemId: string)
 		if shownFor[box] == itemId then
@@ -171,7 +193,38 @@ function Mobile.start(hud: ScreenGui)
 		if not pickBtn.Visible then
 			holding = false
 		end
+		local p = Prompts.nearest()
+		actBtn.Visible = p ~= nil
+		if p then
+			local words = if p.ActionText ~= "" then p.ActionText else "Use"
+			if actName and actName.Text ~= words then
+				actName.Text = words
+			end
+		end
+		_ = actLabel
 	end)
+end
+
+-- On touch screens, dragging a dropped item with a finger could leave it stuck in
+-- mid-air under the screen, so drops can't be dragged there: tap them to pick up.
+function Mobile.noDropDrag()
+	local UIS = game:GetService("UserInputService")
+	if not UIS.TouchEnabled or UIS.KeyboardEnabled then
+		return
+	end
+	local function off(d: Instance)
+		if d:IsA("DragDetector") then
+			d.Enabled = false
+		end
+	end
+	local drops = workspace:WaitForChild("Drops", 600)
+	if not drops then
+		return
+	end
+	for _, d in drops:GetDescendants() do
+		off(d)
+	end
+	drops.DescendantAdded:Connect(off)
 end
 
 return Mobile

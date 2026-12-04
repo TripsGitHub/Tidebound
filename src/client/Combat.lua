@@ -2,6 +2,11 @@
 --  * "You are in combat! If you log out you will lose your equipped items!" in red
 --    over the hotbar while you're tagged (the InCombat attribute, set by the server).
 --  * The kill feed, middle left: "Killer(lvl) [weapon] Victim(lvl)".
+--  * A combat overlay while you're tagged: a red, heartbeat-pulsing vignette and a
+--    harsher, desaturated picture, stronger the lower your health is. It eases off
+--    over the last seconds of the tag.
+--  * Whenever you take damage, in combat or not: a red punch at the screen edges
+--    and a quick jolt of the camera.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -98,9 +103,104 @@ local function addFeedLine(killer: string?, killerLevel: number?, weapon: string
 	end)
 end
 
+-- The in-combat overlay (see the header). Its own ScreenGui, under the HUD.
+local function startOverlay()
+	local gui = new("ScreenGui", { Name = "CombatOverlay", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = -1, Parent = player:WaitForChild("PlayerGui") })
+	-- Four edge strips, red at the screen edge fading to clear inwards. They overlap in
+	-- the corners, which darkens them like a real vignette.
+	local edges: { Frame } = {}
+	local function edge(anchor: Vector2, pos: UDim2, size: UDim2, rotation: number)
+		local f = new("Frame", { Parent = gui, AnchorPoint = anchor, Position = pos, Size = size, BackgroundColor3 = Color3.fromRGB(150, 6, 4), BorderSizePixel = 0, BackgroundTransparency = 1 }, {
+			new("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.55), NumberSequenceKeypoint.new(1, 1) }) }),
+		})
+		table.insert(edges, f)
+	end
+	edge(Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(0.3, 1), 0) -- left
+	edge(Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(0.3, 1), 180) -- right
+	edge(Vector2.new(0, 0), UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.32), 90) -- top
+	edge(Vector2.new(0, 1), UDim2.fromScale(0, 1), UDim2.fromScale(1, 0.32), -90) -- bottom
+	-- A full-screen red wash for the hit flash.
+	local flash = new("Frame", { Parent = gui, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(200, 20, 10), BorderSizePixel = 0, BackgroundTransparency = 1 })
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "CombatGrade"
+	cc.Parent = workspace.CurrentCamera
+
+	local level, hitFlash, lastHealth = 0, 0, nil :: number?
+	local punch = 0
+	-- The jolt: a small kick of the camera that dies away in a fraction of a second.
+	RunService:BindToRenderStep("HitPunch", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		if punch <= 0.01 then
+			punch = 0
+			return
+		end
+		local cam = workspace.CurrentCamera
+		local a = punch * 0.035
+		cam.CFrame = cam.CFrame * CFrame.Angles((math.random() - 0.5) * a, (math.random() - 0.5) * a, (math.random() - 0.5) * a * 0.6)
+		punch = math.max(0, punch - dt * 4)
+	end)
+	local function watch(character: Model)
+		local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?
+		if not hum then
+			return
+		end
+		lastHealth = hum.Health
+		hum.HealthChanged:Connect(function(h)
+			-- Any hit (a player, a beast, a fall, starving): a red punch at the screen
+			-- edges and a quick jolt of the camera, harder for bigger hits.
+			if lastHealth and h < lastHealth - 0.5 and h > 0 then
+				local share = (lastHealth - h) / math.max(1, hum.MaxHealth)
+				hitFlash = math.min(1, hitFlash + 0.45 + share * 2)
+				punch = math.min(1, punch + 0.35 + share * 3)
+			end
+			lastHealth = h
+		end)
+	end
+	if player.Character then
+		task.spawn(watch, player.Character)
+	end
+	player.CharacterAdded:Connect(watch)
+
+	RunService.RenderStepped:Connect(function(dt)
+		local target = 0
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local low = if hum and hum.MaxHealth > 0 then 1 - math.clamp(hum.Health / hum.MaxHealth, 0, 1) else 0
+		if player:GetAttribute("InCombat") and hum and hum.Health > 0 then
+			target = 0.6 + 0.4 * low
+			-- Ease off over the last 3 seconds of the tag.
+			local untilT = player:GetAttribute("CombatUntil")
+			if type(untilT) == "number" then
+				target *= math.clamp((untilT - workspace:GetServerTimeNow()) / 3, 0, 1)
+			end
+		end
+		level += (target - level) * math.min(1, dt * (if target > level then 6 else 2))
+		hitFlash = math.max(0, hitFlash - dt * 2.5)
+		if level < 0.01 and hitFlash < 0.01 then
+			gui.Enabled = false
+			cc.Enabled = false
+			return
+		end
+		gui.Enabled = true
+		cc.Enabled = true
+		-- Heartbeat: a double thump that speeds up as your health drops.
+		local rate = 1.2 + 1.3 * low
+		local phase = (os.clock() * rate) % 1
+		local beat = math.max(math.exp(-((phase - 0.05) / 0.06) ^ 2), 0.6 * math.exp(-((phase - 0.3) / 0.07) ^ 2))
+		local strength = level * (0.55 + 0.45 * beat) + hitFlash * 0.75
+		for _, f in edges do
+			f.BackgroundTransparency = 1 - math.clamp(strength, 0, 0.95)
+		end
+		flash.BackgroundTransparency = 1 - hitFlash * 0.22
+		cc.Saturation = -0.35 * level
+		cc.Contrast = 0.15 * level
+		cc.Brightness = -0.03 * level
+		cc.TintColor = Color3.new(1, 1 - 0.1 * level - 0.08 * hitFlash, 1 - 0.13 * level - 0.1 * hitFlash)
+	end)
+end
+
 function Combat.init(root: ScreenGui)
+	task.spawn(startOverlay)
 	-- Warning over the hotbar while you're in combat.
-	local warning = UIKit.label({ Parent = root, Name = "CombatWarning", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(640, 24), Text = "You are in combat! If you log out you will lose your equipped items!", TextScaled = false, TextSize = 20, TextColor3 = RED, TextStrokeColor3 = Color3.fromRGB(40, 6, 4), Visible = false })
+	local warning = UIKit.label({ Parent = root, Name = "CombatWarning", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(780, 24), Text = "In combat! Die or log out and you lose every weapon and tool you brought out, plus your armour!", TextScaled = false, TextSize = 20, TextColor3 = RED, TextStrokeColor3 = Color3.fromRGB(40, 6, 4), Visible = false })
 	local function refresh()
 		warning.Visible = player:GetAttribute("InCombat") == true
 	end

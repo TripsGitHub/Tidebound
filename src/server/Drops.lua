@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
 local ItemModels = require(Shared.ItemModels)
+local RelicFx = require(Shared.RelicFx)
 local Remotes = require(Shared.Remotes)
 local Inventory = require(script.Parent.Inventory)
 
@@ -14,6 +15,40 @@ local Ores = require(Shared.Ores)
 local Tiers = require(Shared.Tiers)
 
 local Drops = {}
+
+-- Drops never push players about (no getting stuck on, standing on, or being flung by
+-- a pile of loot): they're in their own collision group that ignores characters.
+do
+	local PhysicsService = game:GetService("PhysicsService")
+	local Players = game:GetService("Players")
+	pcall(function()
+		PhysicsService:RegisterCollisionGroup("Drops")
+		PhysicsService:RegisterCollisionGroup("Characters")
+		PhysicsService:CollisionGroupSetCollidable("Drops", "Characters", false)
+	end)
+	local function tag(inst: Instance)
+		if inst:IsA("BasePart") then
+			inst.CollisionGroup = "Characters"
+		end
+	end
+	local function onCharacter(character: Model)
+		for _, d in character:GetDescendants() do
+			tag(d)
+		end
+		character.DescendantAdded:Connect(tag)
+	end
+	local function onPlayer(p: Player)
+		p.CharacterAdded:Connect(onCharacter)
+		if p.Character then
+			onCharacter(p.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, p in Players:GetPlayers() do
+		onPlayer(p)
+	end
+end
+
 local onPickedUp: ((Player, string, number) -> ())? = nil
 
 local function dropFolder(): Folder
@@ -32,6 +67,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	model:SetAttribute("Amount", amount)
 	local spin = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
 	model:PivotTo(CFrame.new(position) * spin)
+	RelicFx.apply(model, itemId) -- relics glow and sparkle on the ground too
 
 	-- Physics: the main part collides so it lands on the ground; the rest is welded on.
 	-- Small items get an invisible box round them to land on instead, so they never
@@ -54,6 +90,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 		if p:IsA("BasePart") then
 			p.Anchored = false
 			p.CanQuery = true
+			p.CollisionGroup = "Drops"
 			if p ~= primary then
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = primary
@@ -210,7 +247,7 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 	-- Settle: once it lands, anchor it so hundreds of drops don't cost physics.
 	task.delay(2.5, function()
 		-- Souls stay unanchored: they keep floating and bobbing.
-		if model.Parent and itemId ~= "soul" then
+		if model.Parent and itemId ~= "soul" and not model:GetAttribute("Dragged") then
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") then
 					p.Anchored = true
@@ -219,6 +256,87 @@ function Drops.spawn(itemId: string, amount: number, position: Vector3, directio
 			primary.CanCollide = false
 		end
 	end)
+	-- Drag it about with the mouse (or a finger). It's pulled along by a soft force,
+	-- not teleported: it slides over the ground, bumps into rocks, trees and walls,
+	-- drops off ledges under its own weight, and never pushes you about (drops don't
+	-- collide with characters). The dragger's own client runs its physics while they
+	-- drag, so it follows the cursor smoothly; it settles and anchors again after.
+	if itemId ~= "soul" then
+		local mass = 0
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and not p.Massless then
+				mass += p:GetMass()
+			end
+		end
+		local drag = Instance.new("DragDetector")
+		drag.MaxActivationDistance = 16
+		drag.DragStyle = Enum.DragDetectorDragStyle.TranslatePlane
+		drag.ResponseStyle = Enum.DragDetectorResponseStyle.Physical
+		drag.Axis = Vector3.yAxis -- the plane it slides in is flat
+		drag.MinDragTranslation = Vector3.new(-16, -4, -16)
+		drag.MaxDragTranslation = Vector3.new(16, 4, 16)
+		drag.ApplyAtCenterOfMass = true
+		-- Less than its weight: it can be pulled along and up a slope, but not lifted
+		-- into the air, so gravity still has it.
+		drag.MaxForce = math.max(1, mass * workspace.Gravity * 0.85)
+		drag.MaxTorque = math.max(1, mass * 40)
+		drag.Responsiveness = 30
+		drag.CursorIcon = ""
+		drag.Parent = model
+		local dragging = 0
+		local slick = PhysicalProperties.new(1, 0.15, 0.1)
+		local grip = PhysicalProperties.new(1, 0.6, 0.1)
+		drag.DragStart:Connect(function(who: Player)
+			dragging += 1
+			model:SetAttribute("Dragged", true)
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = false
+				end
+			end
+			primary.CanCollide = true
+			primary.CustomPhysicalProperties = slick
+			pcall(function()
+				primary:SetNetworkOwner(who)
+			end)
+		end)
+		drag.DragEnd:Connect(function()
+			if not model.Parent then
+				return
+			end
+			primary.CustomPhysicalProperties = grip
+			local mine = dragging
+			-- Let it come to rest, then hand it back to the server and anchor it.
+			task.spawn(function()
+				local still = 0
+				for _ = 1, 40 do
+					task.wait(0.1)
+					if not model.Parent or dragging ~= mine then
+						return
+					end
+					if primary.AssemblyLinearVelocity.Magnitude < 0.6 then
+						still += 1
+						if still >= 4 then
+							break
+						end
+					else
+						still = 0
+					end
+				end
+				if model.Parent and dragging == mine then
+					pcall(function()
+						primary:SetNetworkOwner(nil)
+					end)
+					for _, p in model:GetDescendants() do
+						if p:IsA("BasePart") then
+							p.Anchored = true
+						end
+					end
+					primary.CanCollide = false
+				end
+			end)
+		end)
+	end
 	Debris:AddItem(model, Config.DropLifetime)
 	return model
 end

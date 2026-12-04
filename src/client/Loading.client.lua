@@ -1,102 +1,507 @@
--- While the server builds the world (a minute or two), cover the screen with a
--- loading card instead of an empty orange sky, so it doesn't look stuck. It shows
--- what's being built (workspace "LoadingStep", set by WorldBuilder) and how long
--- it's been, and fades out once your character is in the world.
+-- The loading screen and the start screen.
+--
+-- Loading: a sand-coloured screen with a big rounded card of the Tidebound key art.
+-- A flat green bar at the bottom of the card counts the world build ("Loading..
+-- (3/14)", workspace "LoadingStep" set by WorldBuilder) with a little turning sun.
+--
+-- Start: the card fades away to the world. The camera circles the spawn island with
+-- the logo in the middle, and under it a big green Play button, a purple Shop button
+-- and a small orange Settings button. Nobody spawns until they press Play (the
+-- server waits for Remotes.Play, see Main.server.lua).
+--
+-- After Play: the sand screen comes back with the logo bouncing in and "The islands
+-- await..", then a circle opens from the middle onto your character.
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local ContentProvider = game:GetService("ContentProvider")
+local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
 if player.Character then
-	return
+	return -- a Studio restart of the script with a character already in: skip it all
 end
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Loading"
-gui.IgnoreGuiInset = true
-gui.DisplayOrder = 100
-gui.ResetOnSpawn = false
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Remotes = require(Shared.Remotes)
 
-local back = Instance.new("Frame")
-back.Size = UDim2.fromScale(1, 1)
-back.BackgroundColor3 = Color3.fromRGB(22, 44, 56)
-back.BorderSizePixel = 0
-back.Parent = gui
-local grad = Instance.new("UIGradient")
-grad.Rotation = 90
-grad.Color = ColorSequence.new(Color3.fromRGB(40, 96, 110), Color3.fromRGB(14, 28, 40))
-grad.Parent = back
+local LOGO = Config.TitleLogo or ""
+local ART = Config.LoadingArt or ""
+local STEPS = 15 -- how many stage() calls WorldBuilder makes on a baked map (workspace LoadingIndex)
+local SKIP_AFTER = 6 -- seconds before the Skip loading button shows
+local SAND = Color3.fromRGB(196, 176, 130) -- the HUD's panel tan
+local GREEN = Color3.fromRGB(88, 186, 74)
+local PURPLE = Color3.fromRGB(122, 64, 190)
+local ORANGE = Color3.fromRGB(236, 140, 60)
+local EDGE = Color3.fromRGB(46, 34, 20)
+local BOLD = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+local HEAVY = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Heavy)
 
-local title = Instance.new("TextLabel")
-title.BackgroundTransparency = 1
-title.AnchorPoint = Vector2.new(0.5, 0.5)
-title.Position = UDim2.fromScale(0.5, 0.42)
-title.Size = UDim2.fromOffset(600, 90)
-title.Font = Enum.Font.FredokaOne
-title.Text = "TIDEBOUND"
-title.TextSize = 72
-title.TextColor3 = Color3.fromRGB(246, 230, 196)
-title.Parent = back
-local stroke = Instance.new("UIStroke")
-stroke.Thickness = 4
-stroke.Color = Color3.fromRGB(70, 46, 30)
-stroke.Parent = title
+local function new(class: string, props: { [string]: any }, children: { Instance }?): any
+	local o = Instance.new(class)
+	for k, v in props do
+		if k ~= "Parent" then
+			(o :: any)[k] = v
+		end
+	end
+	for _, c in children or {} do
+		c.Parent = o
+	end
+	o.Parent = props.Parent
+	return o
+end
 
-local pill = Instance.new("Frame")
-pill.AnchorPoint = Vector2.new(0.5, 0)
-pill.Position = UDim2.fromScale(0.5, 0.52)
-pill.Size = UDim2.fromOffset(360, 44)
-pill.BackgroundColor3 = Color3.fromRGB(196, 164, 116)
-pill.Parent = back
-Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 10)
-local inner = Instance.new("Frame")
-inner.AnchorPoint = Vector2.new(0.5, 0.5)
-inner.Position = UDim2.fromScale(0.5, 0.5)
-inner.Size = UDim2.new(1, -10, 1, -10)
-inner.BackgroundColor3 = Color3.fromRGB(120, 92, 62)
-inner.Parent = pill
-Instance.new("UICorner", inner).CornerRadius = UDim.new(0, 7)
-local step = Instance.new("TextLabel")
-step.BackgroundTransparency = 1
-step.Size = UDim2.fromScale(1, 1)
-step.Font = Enum.Font.BuilderSansBold
-step.TextSize = 20
-step.TextColor3 = Color3.new(1, 1, 1)
-step.Text = "Building the world"
-step.Parent = inner
+local function tween(o: Instance, t: number, props: { [string]: any }, style: Enum.EasingStyle?, dir: Enum.EasingDirection?)
+	local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	tw:Play()
+	return tw
+end
 
-local hint = Instance.new("TextLabel")
-hint.BackgroundTransparency = 1
-hint.AnchorPoint = Vector2.new(0.5, 0)
-hint.Position = UDim2.fromScale(0.5, 0.6)
-hint.Size = UDim2.fromOffset(600, 24)
-hint.Font = Enum.Font.BuilderSans
-hint.TextSize = 17
-hint.TextColor3 = Color3.fromRGB(200, 220, 225)
-hint.Text = ""
-hint.Parent = back
+-- White bold text with the game's dark outline.
+local function text(props: { [string]: any }): TextLabel
+	props.BackgroundTransparency = 1
+	props.FontFace = props.FontFace or BOLD
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	props.TextStrokeTransparency = props.TextStrokeTransparency or 0.2
+	props.TextStrokeColor3 = props.TextStrokeColor3 or EDGE
+	return new("TextLabel", props)
+end
+
+-- The logo: the uploaded image, or a text stand-in.
+local function makeLogo(parent: Instance, widthScale: number): GuiObject
+	if LOGO ~= "" then
+		return new("ImageLabel", { Parent = parent, Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = LOGO, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(widthScale, 1) }, {
+			new("UIAspectRatioConstraint", { AspectRatio = 1024 / 293, DominantAxis = Enum.DominantAxis.Width }),
+			new("UISizeConstraint", { MaxSize = Vector2.new(1100, 315) }),
+		})
+	end
+	local label = text({ Parent = parent, Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(widthScale, 0.16), Text = "TIDEBOUND", TextScaled = true, FontFace = HEAVY, TextStrokeTransparency = 1 })
+	new("UIGradient", { Parent = label, Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(230, 200, 255), Color3.fromRGB(90, 40, 170)) })
+	new("UIStroke", { Parent = label, Thickness = 4, Color = Color3.fromRGB(26, 10, 46) })
+	return label
+end
+
+local function fadeAll(root: Instance, t: number)
+	for _, d in root:GetDescendants() do
+		if d:IsA("ImageLabel") then
+			tween(d, t, { ImageTransparency = 1 })
+		end
+		if d:IsA("GuiObject") and d.BackgroundTransparency < 1 then
+			tween(d, t, { BackgroundTransparency = 1 })
+		end
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			tween(d, t, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		end
+		if d:IsA("UIStroke") then
+			tween(d, t, { Transparency = 1 })
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Loading screen
+
+local gui = new("ScreenGui", { Name = "Loading", IgnoreGuiInset = true, DisplayOrder = 100, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+local sand = new("Frame", { Parent = gui, Name = "Sand", Size = UDim2.fromScale(1, 1), BackgroundColor3 = SAND, BorderSizePixel = 0 })
+
+-- The card: the key art with rounded corners.
+local card = new("ImageLabel", { Parent = sand, Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.88, 0.84), BackgroundColor3 = Color3.fromRGB(30, 40, 60), BorderSizePixel = 0, Image = ART, ScaleType = Enum.ScaleType.Crop }, {
+	new("UICorner", { CornerRadius = UDim.new(0, 26) }),
+})
+local cardScale = new("UIScale", { Parent = card, Scale = 1 })
+-- Darken the bottom of the art so the bar reads.
+new("Frame", { Parent = card, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, BackgroundTransparency = 0 }, {
+	new("UICorner", { CornerRadius = UDim.new(0, 26) }),
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.65, 1), NumberSequenceKeypoint.new(1, 0.45) }) }),
+})
+
+-- The bar.
+local bar = new("Frame", { Parent = card, Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.new(0.44, 0, 0, 22), BackgroundColor3 = Color3.fromRGB(40, 52, 34), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, {
+	new("UICorner", { CornerRadius = UDim.new(0, 4) }),
+})
+local fill = new("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 }, {
+	new("UICorner", { CornerRadius = UDim.new(0, 4) }),
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 225, 200)) }),
+})
+local barText = text({ Parent = bar, Size = UDim2.fromScale(1, 1), TextSize = 13, Text = "Loading.. (0/" .. STEPS .. ")", ZIndex = 2 })
+-- The little turning sun just right of the bar.
+local sun = new("Frame", { Parent = bar, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 10, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1 })
+for i = 0, 7 do
+	new("Frame", { Parent = sun, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(3, 22), Rotation = i * 22.5, BackgroundColor3 = Color3.fromRGB(255, 196, 40), BorderSizePixel = 0 })
+end
+new("Frame", { Parent = sun, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromRGB(255, 226, 90), BorderSizePixel = 0 }, {
+	new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+	new("UIStroke", { Thickness = 1.5, Color = Color3.fromRGB(220, 140, 20) }),
+})
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
-local start = os.clock()
-local conn = RunService.Heartbeat:Connect(function()
-	local dots = string.rep(".", math.floor(os.clock() * 2) % 4)
-	step.Text = (workspace:GetAttribute("LoadingStep") or "Building the world") .. dots
-	hint.Text = string.format("Setting up the islands (%ds)", os.clock() - start)
+-- Hide the top bar and every other screen while this is up.
+local hidden: { [ScreenGui]: boolean } = {}
+local hideConn = RunService.Heartbeat:Connect(function()
+	for _, g in player.PlayerGui:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= gui and g.Enabled and not hidden[g] then
+			hidden[g] = true
+			g.Enabled = false
+		end
+	end
+end)
+local function restoreOthers()
+	hideConn:Disconnect()
+	for g in hidden do
+		if g.Parent then
+			g.Enabled = true
+		end
+	end
+	pcall(StarterGui.SetCore, StarterGui, "TopbarEnabled", true)
+end
+task.spawn(function()
+	for _ = 1, 20 do
+		if pcall(StarterGui.SetCore, StarterGui, "TopbarEnabled", false) then
+			break
+		end
+		task.wait(0.25)
+	end
 end)
 
-player.CharacterAdded:Wait()
-task.wait(1)
-conn:Disconnect()
-local info = TweenInfo.new(0.8)
-for _, d in gui:GetDescendants() do
-	if d:IsA("Frame") then
-		TweenService:Create(d, info, { BackgroundTransparency = 1 }):Play()
-	elseif d:IsA("TextLabel") then
-		TweenService:Create(d, info, { TextTransparency = 1 }):Play()
-	elseif d:IsA("UIStroke") then
-		TweenService:Create(d, info, { Transparency = 1 }):Play()
+task.spawn(function()
+	pcall(ContentProvider.PreloadAsync, ContentProvider, { card })
+end)
+
+-- Pop the card in.
+cardScale.Scale = 0.92
+card.ImageTransparency = 1
+tween(cardScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+tween(card, 0.3, { ImageTransparency = 0 })
+
+-- Loading waits for everything, not just the spawn island, so the start screen
+-- isn't left stuttering while the server is still building and the map is still
+-- arriving:
+--   1. the server's whole world build (LoadingIndex counts its stages, WorldReady
+--      marks the end; Main also holds your spawn until then)
+--   2. game.Loaded, the ground round the spawn streamed in, and the HUD's images
+--   3. the frame rate settling (or 8 seconds, whichever comes first)
+-- The bar's first 80% is the server build, the rest this device. After SKIP_AFTER
+-- seconds a Skip loading button lets you go straight to the start screen; pressing
+-- Play early still waits for the world before you spawn (Main.server.lua).
+local phase = "world" -- world, device, settle
+local deviceDone = 0 -- 0 to 1 through the device steps
+local skipped = false
+
+local skip = new("TextButton", { Parent = card, Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -22), Size = UDim2.fromOffset(132, 30), BackgroundColor3 = Color3.fromRGB(58, 44, 28), BackgroundTransparency = 0.25, AutoButtonColor = false, Text = "Skip loading", FontFace = BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(246, 236, 210), TextStrokeTransparency = 0.4, TextStrokeColor3 = EDGE, Visible = false }, {
+	new("UICorner", { CornerRadius = UDim.new(0, 6) }),
+	new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(214, 190, 150), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+})
+local skipScale = new("UIScale", { Parent = skip, Scale = 1 })
+skip.MouseEnter:Connect(function()
+	tween(skipScale, 0.12, { Scale = 1.05 })
+end)
+skip.MouseLeave:Connect(function()
+	tween(skipScale, 0.12, { Scale = 1 })
+end)
+skip.Activated:Connect(function()
+	skipped = true
+end)
+task.delay(SKIP_AFTER, function()
+	if skip.Parent and phase ~= "done" then
+		skip.Visible = true
+		skip.TextTransparency = 1
+		skip.BackgroundTransparency = 1
+		tween(skip, 0.3, { TextTransparency = 0, BackgroundTransparency = 0.25 })
+	end
+end)
+
+local start = os.clock()
+local shown = 0
+local loadConn = RunService.RenderStepped:Connect(function(dt)
+	local t = os.clock() - start
+	local index = workspace:GetAttribute("LoadingIndex") or 0
+	local worldDone = workspace:GetAttribute("WorldReady") == true
+	local target
+	if phase == "world" and not worldDone then
+		target = math.clamp(index / STEPS, 0.03, 1) * 0.8
+	elseif phase == "done" then
+		target = 1
+	else
+		target = 0.8 + 0.2 * deviceDone
+	end
+	shown += (target - shown) * math.min(1, dt * 4)
+	fill.Size = UDim2.fromScale(shown, 1)
+	local dots = string.rep(".", 2 + math.floor(t * 2) % 2)
+	if phase == "world" and not worldDone then
+		local step = workspace:GetAttribute("LoadingStep")
+		barText.Text = (if type(step) == "string" then step else "Loading") .. dots .. " (" .. math.min(index, STEPS) .. "/" .. STEPS .. ")"
+	elseif phase == "settle" then
+		barText.Text = "Settling in" .. dots
+	else
+		barText.Text = "Loading the islands round you" .. dots
+	end
+	sun.Rotation = t * 90
+end)
+
+-- Waits until done() is true, the player skips, or `limit` seconds pass.
+local function waitFor(done: () -> boolean, limit: number)
+	local t = os.clock()
+	while not done() and not skipped and os.clock() - t < limit do
+		task.wait(0.1)
 	end
 end
-task.wait(0.9)
+
+-- 1. The server's world build.
+waitFor(function()
+	return workspace:GetAttribute("WorldReady") == true
+end, 240)
+-- (SpawnReady is always set by then, but a skip can come first.)
+waitFor(function()
+	return workspace:GetAttribute("SpawnReady") == true
+end, 240)
+phase = "device"
+
+-- 2. This device: the game itself, the ground round the spawn, the HUD's pictures.
+if not game:IsLoaded() and not skipped then
+	task.spawn(function()
+		game.Loaded:Wait()
+	end)
+	waitFor(function()
+		return game:IsLoaded()
+	end, 60)
+end
+deviceDone = 0.3
+local spawnAt = workspace:WaitForChild("TideboundSpawn", 20) :: BasePart?
+if spawnAt and not skipped then
+	-- The server already focuses your streaming on the spawn while you're on the
+	-- menu; asking here too makes the wait explicit where the engine allows it.
+	task.spawn(pcall, player.RequestStreamAroundAsync, player, spawnAt.Position, 8)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	waitFor(function()
+		return workspace:Raycast(spawnAt.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params) ~= nil
+	end, 15)
+end
+deviceDone = 0.6
+if not skipped then
+	local images = {}
+	for _, d in player.PlayerGui:GetDescendants() do
+		if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" then
+			table.insert(images, d)
+		end
+	end
+	local finished = false
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, images)
+		finished = true
+	end)
+	waitFor(function()
+		return finished
+	end, 10)
+end
+deviceDone = 0.85
+
+-- 3. Let the frame rate settle: a second in a row of frames under 1/40 s.
+phase = "settle"
+if not skipped then
+	local calm, t0 = 0, os.clock()
+	while not skipped and calm < 1 and os.clock() - t0 < 8 do
+		local dt = RunService.RenderStepped:Wait()
+		calm = if dt < 1 / 40 then calm + dt else 0
+	end
+end
+deviceDone = 1
+phase = "done"
+skip.Visible = false
+if not skipped then
+	local waited = 0
+	while shown < 0.99 and waited < 1 do
+		waited += task.wait()
+	end
+end
+task.wait(0.1)
+
+-------------------------------------------------------------------------------
+-- Start screen
+
+local camera = workspace.CurrentCamera
+local spawnPart = workspace:WaitForChild("TideboundSpawn", 20) :: BasePart?
+local centre = if spawnPart then spawnPart.Position else Vector3.new(0, 10, 0)
+local ORBIT_R, ORBIT_H, ORBIT_SPEED = 170, 55, 0.025
+local orbitStart = os.clock()
+local function orbitCFrame(): CFrame
+	local a = (os.clock() - orbitStart) * ORBIT_SPEED + 0.6
+	local eye = centre + Vector3.new(math.cos(a) * ORBIT_R, ORBIT_H + 5 * math.sin(a * 2.3), math.sin(a) * ORBIT_R)
+	return CFrame.lookAt(eye, centre + Vector3.new(0, 18, 0))
+end
+camera.CameraType = Enum.CameraType.Scriptable
+camera.CFrame = orbitCFrame()
+RunService:BindToRenderStep("TitleCamera", Enum.RenderPriority.Camera.Value + 1, function()
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = orbitCFrame()
+end)
+
+local title = new("Frame", { Parent = gui, Name = "StartLayer", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
+local titleLogo = makeLogo(title, 0.62)
+titleLogo.Position = UDim2.fromScale(0.5, 0.36)
+
+local function button(label: string, colour: Color3, w: number, h: number, size: number): (TextButton, UIScale)
+	local b = new("TextButton", { Parent = title, Name = label, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(w, 0, 0, h), BackgroundColor3 = colour, AutoButtonColor = false, Text = label, FontFace = BOLD, TextSize = size, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, TextStrokeColor3 = EDGE, BorderSizePixel = 0 }, {
+		new("UICorner", { CornerRadius = UDim.new(0, 6) }),
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)) }),
+		new("UISizeConstraint", { MinSize = Vector2.new(w * 700, 0) }),
+	})
+	local scale = new("UIScale", { Parent = b, Scale = 1 })
+	b.MouseEnter:Connect(function()
+		tween(scale, 0.12, { Scale = 1.05 })
+	end)
+	b.MouseLeave:Connect(function()
+		tween(scale, 0.12, { Scale = 1 })
+	end)
+	return b, scale
+end
+-- The buttons sit side by side under the logo: Shop | Play | Settings.
+local row = new("Frame", { Parent = title, Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.new(0.9, 0, 0, 50), BackgroundTransparency = 1 }, {
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local shop = button("Shop", PURPLE, 0.13, 36, 20)
+local play, playScale = button("Play", GREEN, 0.2, 50, 32)
+local settings = button("Settings", ORANGE, 0.13, 36, 20)
+for i, b in { shop, play, settings } do
+	b.AnchorPoint = Vector2.new(0, 0)
+	b.LayoutOrder = i
+	b.Parent = row
+end
+
+-- Fade the loading card away to the world.
+loadConn:Disconnect()
+fadeAll(sand, 0.4)
+tween(sand, 0.4, { BackgroundTransparency = 1 })
+tween(cardScale, 0.4, { Scale = 1.06 })
+task.delay(0.45, function()
+	sand.Visible = false
+end)
+-- Logo and buttons pop in.
+local logoScale = new("UIScale", { Parent = titleLogo, Scale = 0 })
+task.delay(0.1, function()
+	tween(logoScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+end)
+for i, b in { play, shop, settings } do
+	local s = b:FindFirstChildOfClass("UIScale") :: UIScale
+	s.Scale = 0
+	task.delay(0.25 + i * 0.06, function()
+		tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+end
+
+local titleStart = os.clock()
+local titleConn = RunService.RenderStepped:Connect(function()
+	local t = os.clock() - titleStart
+	titleLogo.Position = UDim2.new(0.5, 0, 0.36, 4 * math.sin(t * 1.2))
+	titleLogo.Rotation = 1.2 * math.sin(t * 0.8)
+end)
+
+-- Shop and Settings open the HUD's own panels over the start screen.
+local UI = require(script.Parent.UI)
+local busy = false
+local function showPanel(name: string)
+	local hud = UI.root
+	if busy or not hud then
+		return
+	end
+	local panel = hud:FindFirstChild(name) :: GuiObject?
+	if not panel then
+		return
+	end
+	busy = true
+	-- Borrow the panel into this screen (the rest of the HUD stays hidden).
+	local oldParent = panel.Parent
+	panel.Parent = gui
+	title.Visible = false
+	UI.openPanel(name)
+	while panel.Visible and panel.Parent == gui do
+		panel:GetPropertyChangedSignal("Visible"):Wait()
+	end
+	panel.Parent = oldParent
+	title.Visible = true
+	busy = false
+end
+shop.Activated:Connect(function()
+	task.spawn(showPanel, "store")
+end)
+settings.Activated:Connect(function()
+	task.spawn(showPanel, "settings")
+end)
+
+-- Press Play.
+local pressed = false
+play.Activated:Connect(function()
+	if pressed or busy then
+		return
+	end
+	pressed = true
+	tween(playScale, 0.08, { Scale = 0.92 }).Completed:Wait()
+	tween(playScale, 0.15, { Scale = 1 })
+	Remotes.Play:FireServer()
+end)
+while not pressed do
+	play.Activated:Wait()
+	task.wait()
+end
+
+-------------------------------------------------------------------------------
+-- "The islands await.." then the circle opens onto your character.
+
+local curtain = new("Frame", { Parent = gui, Name = "Curtain", Size = UDim2.fromScale(1, 1), BackgroundColor3 = SAND, BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 5 })
+tween(curtain, 0.2, { BackgroundTransparency = 0 }).Completed:Wait()
+title.Visible = false
+titleConn:Disconnect()
+local bigLogo = makeLogo(gui, 0.66)
+bigLogo.ZIndex = 8
+bigLogo.Position = UDim2.fromScale(0.5, 0.44)
+local bigScale = new("UIScale", { Parent = bigLogo, Scale = 0.2 })
+bigLogo.Rotation = -8
+tween(bigScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+tween(bigLogo, 0.6, { Rotation = 0 }, Enum.EasingStyle.Elastic)
+local await = text({ Parent = gui, ZIndex = 8, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.new(0.6, 0, 0, 26), TextSize = 20, Text = "" })
+task.spawn(function()
+	-- Pressed Play (or skipped) before the world finished: the server holds the spawn
+	-- until your totem, bed or wash-up spot exists, so say why it's taking a moment.
+	local line = if workspace:GetAttribute("WorldReady") then "The islands await.." else "The islands are still forming.."
+	for i = 1, #line do
+		await.Text = string.sub(line, 1, i)
+		task.wait(0.022)
+	end
+end)
+
+local shownAt = os.clock()
+local character = player.Character or player.CharacterAdded:Wait()
+local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+task.wait(math.max(0.2, 0.9 - (os.clock() - shownAt)))
+
+-- Hand the camera back behind the character, then open the circle.
+RunService:UnbindFromRenderStep("TitleCamera")
+camera.CameraType = Enum.CameraType.Custom
+local hum = character:FindFirstChildOfClass("Humanoid")
+if hum then
+	camera.CameraSubject = hum
+end
+if root then
+	camera.CFrame = CFrame.lookAt((root.CFrame * CFrame.new(0, 5, 12)).Position, root.Position + Vector3.new(0, 2, 0))
+end
+restoreOthers()
+task.wait(0.05)
+
+-- The iris: a clear circle with a huge sand-coloured outline, growing from nothing.
+local vp = camera.ViewportSize
+local diag = math.sqrt(vp.X ^ 2 + vp.Y ^ 2)
+local iris = new("Frame", { Parent = gui, Name = "Iris", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, ZIndex = 7 }, {
+	new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+	new("UIStroke", { Thickness = diag, Color = SAND, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+})
+curtain:Destroy()
+if bigLogo:IsA("ImageLabel") then
+	tween(bigLogo, 0.3, { ImageTransparency = 1 })
+end
+tween(await, 0.25, { TextTransparency = 1, TextStrokeTransparency = 1 })
+tween(iris, 0.6, { Size = UDim2.fromOffset(diag * 1.05, diag * 1.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
 gui:Destroy()

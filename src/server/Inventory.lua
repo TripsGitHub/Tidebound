@@ -11,6 +11,7 @@ type PlayerData = {
 	items: { [string]: number },
 	equipped: string?,
 	armour: { [string]: string }, -- slot -> itemId (worn items stay counted in items)
+	combatOut: { [string]: boolean }?, -- weapons and tools brought out in the current fight
 }
 
 local Inventory = {}
@@ -18,6 +19,13 @@ local data: { [Player]: PlayerData } = {}
 
 function Inventory.init(player: Player)
 	data[player] = { items = {}, equipped = nil, armour = {} }
+	-- When a fight ends without dying, what you brought out is safe again.
+	player:GetAttributeChangedSignal("InCombat"):Connect(function()
+		local d = data[player]
+		if d and player:GetAttribute("InCombat") ~= true then
+			d.combatOut = nil
+		end
+	end)
 end
 
 function Inventory.removePlayer(player: Player)
@@ -40,9 +48,9 @@ function Inventory.used(player: Player): number
 		-- Worn armour and your bag don't take up bag space.
 		local item = Items[itemId]
 		local worn = item.kind == "armour" and d.armour[item.slot] == itemId
-		total += if worn then count - 1 else count
+		total += (if worn then count - 1 else count) * (item.weight or 1)
 	end
-	return total
+	return math.floor(total * 10 + 0.5) / 10
 end
 
 function Inventory.space(player: Player): number
@@ -86,7 +94,7 @@ function Inventory.add(player: Player, itemId: string, amount: number, ignoreSpa
 	if not d or amount <= 0 then
 		return 0
 	end
-	local n = if ignoreSpace then amount else math.min(amount, Inventory.space(player))
+	local n = if ignoreSpace then amount else math.min(amount, math.floor(Inventory.space(player) / (Items[itemId].weight or 1) + 1e-6))
 	if n > 0 then
 		d.items[itemId] = (d.items[itemId] or 0) + n
 		Inventory.sync(player)
@@ -136,6 +144,24 @@ function Inventory.getAll(player: Player): { [string]: number }
 	return if d then table.clone(d.items) else {}
 end
 
+-- Every weapon or tool brought out during the current fight (see setEquipped).
+function Inventory.combatOut(player: Player): { string }
+	local d = data[player]
+	local out = {}
+	if d and d.combatOut then
+		for id in d.combatOut do
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+function Inventory.clearCombatOut(player: Player)
+	local d = data[player]
+	if d then
+		d.combatOut = nil
+	end
+end
+
 function Inventory.getArmour(player: Player): { [string]: string }
 	local d = data[player]
 	return if d then table.clone(d.armour) else {}
@@ -182,12 +208,21 @@ end
 -- Would taking `amount` of itemId take away gear the player has on, mid-combat?
 function Inventory.gearLocked(player: Player, itemId: string, amount: number): boolean
 	local d = data[player]
+	-- The starter Rock never leaves you: it can't be dropped, stored, sold or traded
+	-- away (losing it left new players with nothing to gather with).
+	if d and itemId == "rock" and (d.items.rock or 0) - amount < 1 then
+		Remotes.Notify:FireClient(player, "Your Rock always stays with you", "warn")
+		return true
+	end
 	if not d or not Inventory.inCombat(player) then
 		return false
 	end
 	local item = Items[itemId]
 	local worn = item and item.kind == "armour" and d.armour[item.slot] == itemId
-	if (d.equipped == itemId or worn) and (d.items[itemId] or 0) - amount <= 0 then
+	-- Worn armour can't leave your bag at all mid-fight (not even a spare copy
+	-- of it), and nor can the last of what you hold or brought out in this fight.
+	local brought = d.combatOut and d.combatOut[itemId]
+	if worn or ((d.equipped == itemId or brought) and (d.items[itemId] or 0) - amount <= 0) then
 		Remotes.Notify:FireClient(player, LOCK_TEXT, "warn")
 		return true
 	end
@@ -199,16 +234,24 @@ function Inventory.setEquipped(player: Player, itemId: string?)
 	if not d then
 		return
 	end
-	if Inventory.inCombat(player) and itemId ~= d.equipped then
-		Remotes.Notify:FireClient(player, LOCK_TEXT, "warn")
-		Inventory.sync(player) -- puts the client's hotbar back on what you hold
-		return
-	end
 	if itemId ~= nil then
 		local item = Items[itemId]
 		if not item or (d.items[itemId] or 0) <= 0 or item.kind == "resource" or item.kind == "armour" then
 			return
 		end
+	end
+	-- In combat you may switch freely, but every weapon and tool you bring out is
+	-- at stake: die before the fight ends and you drop all of them (Death.lua).
+	if Inventory.inCombat(player) then
+		d.combatOut = d.combatOut or {}
+		if d.equipped and d.equipped ~= "rock" and Items[d.equipped].kind == "tool" then
+			d.combatOut[d.equipped] = true
+		end
+		if itemId and itemId ~= "rock" and Items[itemId].kind == "tool" then
+			d.combatOut[itemId] = true
+		end
+	else
+		d.combatOut = nil
 	end
 	d.equipped = itemId
 	Appearance.setTool(player, itemId)
@@ -258,7 +301,7 @@ function Inventory.defense(player: Player, vs: string?): number
 		local mult = if vs == "mob" then item.vsMob elseif vs == "player" then item.vsPlayer else 1
 		total += (item.defense or 0) * (mult or 1)
 	end
-	return math.min(total, 0.9)
+	return math.min(total, 0.92)
 end
 
 -- A copy of what the player has, for saving. Plain tables only (DataStore-safe).

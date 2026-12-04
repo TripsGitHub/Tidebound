@@ -4,6 +4,7 @@
 -- hand-designed shape (CloverIsland.lua, IslandFields.lua) with named zones that
 -- decide what grows where.
 -- (The hand-built v2 map replaces this in a later milestone.)
+local Flames = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Flames"))
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Nodes = require(Shared.Nodes)
 local Meshes = require(Shared.Meshes)
+local ItemModels = require(Shared.ItemModels)
 local Grottos = require(script.Parent.Grottos)
 local Tiers = require(Shared.Tiers)
 local Remotes = require(Shared.Remotes)
@@ -21,6 +23,7 @@ local CloverIsland = require(script.Parent.CloverIsland)
 local IslandFields = require(script.Parent.IslandFields)
 local MapScale = require(script.Parent.MapScale)
 local Caves = require(script.Parent.Caves)
+
 local Landmarks = require(script.Parent.Landmarks)
 local Minimap = require(script.Parent.Minimap)
 local Props = require(script.Parent.Props)
@@ -29,6 +32,28 @@ local Outposts = require(script.Parent.Outposts)
 local Bosses = require(script.Parent.Bosses)
 local SeaFloor = require(script.Parent.SeaFloor)
 local WorldBake = require(script.Parent.WorldBake)
+
+-- Walks every cave path and opens any stretch that terrain filled back in (the same
+-- check Caves.verify reports on), so a way the minimap shows as open is open. Run
+-- after anything that writes terrain over the caves, the crack fill last of all.
+local function reopenCavePaths(network): number
+	local opened = 0
+	for n, path in network.paths or {} do
+		for _, pt in Caves.samples(path) do
+			local region = Region3.new(pt - Vector3.one * 2, pt + Vector3.one * 2):ExpandToGrid(4)
+			local mats, occ = workspace.Terrain:ReadVoxels(region, 4)
+			local m = mats[1][1][1]
+			if m ~= Enum.Material.Air and m ~= Enum.Material.Water and occ[1][1][1] > 0.5 then
+				WorldBake.terrain:FillBall(pt, Caves.HALL_R * 0.7, if pt.Y < -2 and m == Enum.Material.Sand then Enum.Material.Water else Enum.Material.Air)
+				opened += 1
+			end
+		end
+		if n % 4 == 0 then
+			task.wait()
+		end
+	end
+	return opened
+end
 
 local WorldBuilder = {}
 local rng = Random.new(1911)
@@ -245,7 +270,6 @@ local NODE_MESHES = {
 	Pine = { mesh = "pine", scale = { 1.25, 1.7 } },
 	Palm = { mesh = "palm", scale = { 1.2, 1.6 } },
 	FruitPalm = { mesh = "palm", scale = { 1.3, 1.7 } },
-	BananaPalm = { mesh = "palm", scale = { 1.2, 1.6 } },
 	Boulder = { mesh = "boulder", scale = { 1.1, 1.6 } },
 	Bush = { mesh = "bush", scale = { 0.7, 1.6 } },
 	SlimePool = { mesh = "slimepool", scale = { 1, 1 } },
@@ -439,6 +463,42 @@ local function deco(model: Model, props): Part
 	return p
 end
 
+-- The same model as the item you pick up (ItemModels), shrunk to `size` studs across
+-- and hung at cf, so what grows on a tree looks like what lands in your bag.
+local function fruitModel(model: Model, itemId: string, cf: CFrame, size: number)
+	local ok, fruit = pcall(ItemModels.build, itemId)
+	if not ok or not fruit then
+		return
+	end
+	local _, ext = fruit:GetBoundingBox()
+	local biggest = math.max(ext.X, ext.Y, ext.Z)
+	if biggest > 0 then
+		fruit:ScaleTo(size / biggest)
+	end
+	fruit:PivotTo(cf)
+	for _, p in fruit:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Name = "Fruit"
+		end
+	end
+	fruit.Name = "Fruit"
+	fruit.Parent = model
+end
+
+-- Banana trees: built as real banana plants (BananaPlant.lua), not palms.
+makers.BananaPalm = function(cf: CFrame): Model
+	local m = Instance.new("Model")
+	local trunk = require(script.Parent.BananaPlant).build(m, cf, rng:NextNumber(1.05, 1.35), { hands = rng:NextInteger(3, 4), seed = rng:NextInteger(1, 1e6) })
+	m.PrimaryPart = trunk
+	trunk.PivotOffset = trunk.CFrame:Inverse() * cf
+	return m
+end
+
 function dressFruit(model: Model, nodeType: string, tint: string?)
 	if nodeType ~= "Palm" and nodeType ~= "FruitPalm" and nodeType ~= "BananaPalm" and nodeType ~= "Bush" then
 		return
@@ -464,6 +524,12 @@ function dressFruit(model: Model, nodeType: string, tint: string?)
 		if not colour then
 			return
 		end
+		-- The bush mesh already carries its berries: don't pile balls on top of them.
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and (p.Name == "Berries" or p:GetAttribute("Mat") == "Berry") then
+				return
+			end
+		end
 		-- Not every bush is in fruit, and the ones that are carry a few bunches in
 		-- different spots, not one even ring.
 		if rng:NextNumber() < 0.3 then
@@ -474,32 +540,54 @@ function dressFruit(model: Model, nodeType: string, tint: string?)
 			local a = rng:NextNumber(0, math.pi * 2)
 			local y = rng:NextNumber(-0.1, 0.6)
 			local centre = mid + Vector3.new(math.cos(a) * r.X * 0.85, y * r.Y, math.sin(a) * r.Z * 0.85)
-			for _ = 1, rng:NextInteger(2, 4) do
-				local at = centre + Vector3.new(rng:NextNumber(-0.45, 0.45), rng:NextNumber(-0.35, 0.35), rng:NextNumber(-0.45, 0.45))
-				deco(model, { Name = "Berry", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(0.45, 0.65), CFrame = CFrame.new(at), Color = colour:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.25)), Material = Enum.Material.SmoothPlastic })
+			if tint == "blueberry" then
+				for _ = 1, rng:NextInteger(2, 4) do
+					local at = centre + Vector3.new(rng:NextNumber(-0.45, 0.45), rng:NextNumber(-0.35, 0.35), rng:NextNumber(-0.45, 0.45))
+					deco(model, { Name = "Berry", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(0.45, 0.65), CFrame = CFrame.new(at), Color = colour:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.25)), Material = Enum.Material.SmoothPlastic })
+				end
+			else
+				-- Red bushes carry the very berries you pick (the Redberries model).
+				fruitModel(model, "berries", CFrame.new(centre) * CFrame.Angles(0, a, 0), 1.0)
 			end
 		end
 		return
 	end
 	-- Under the crown: a little below the leaves' centre, around the trunk top.
 	local crown = Vector3.new(mid.X, lo.Y + (hi.Y - lo.Y) * 0.35, mid.Z)
+	-- The palm mesh comes with its own coconuts. A plain palm keeps them; fruit and
+	-- banana palms lose them, so only their own fruit hangs there (the coconut balls
+	-- tinted orange or yellow didn't look like sunfruit or bananas).
+	local meshNuts = {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and (p.Name == "Coconuts" or p:GetAttribute("Mat") == "Coconut") then
+			table.insert(meshNuts, p)
+		end
+	end
+	if nodeType == "Palm" then
+		if #meshNuts > 0 then
+			return
+		end
+	else
+		for _, p in meshNuts do
+			p:Destroy()
+		end
+	end
 	local count = if nodeType == "BananaPalm" then 2 else 3
 	for i = 1, count do
 		local a = i / count * math.pi * 2 + rng:NextNumber(0, 0.6)
 		local at = crown + Vector3.new(math.cos(a) * 1.1, -rng:NextNumber(0, 0.6), math.sin(a) * 1.1)
 		if nodeType == "Palm" then
-			deco(model, { Name = "Coconut", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = CFrame.new(at), Color = Color3.fromRGB(104, 70, 44), Material = Enum.Material.Fabric })
+			fruitModel(model, "coconut", CFrame.new(at) * CFrame.Angles(0, a, 0), 1.3)
 		elseif nodeType == "FruitPalm" then
-			deco(model, { Name = "Sunfruit", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = CFrame.new(at), Color = Color3.fromRGB(255, 146, 36), Material = Enum.Material.SmoothPlastic })
+			fruitModel(model, "sunfruit", CFrame.new(at) * CFrame.Angles(0, a, 0.2), 1.4)
 		else
-			-- A hand of bananas: a short stalk with curved yellow fingers fanning out.
+			-- A hand of bananas: a short stalk with the same bananas you pick up fanning
+			-- out round it, tips curling up.
 			local base = CFrame.new(at) * CFrame.Angles(0, a, 0)
-			deco(model, { Name = "Stalk", Size = Vector3.new(0.4, 2.2, 0.4), CFrame = base * CFrame.new(0, 0.6, 0), Color = Color3.fromRGB(110, 120, 50), Material = Enum.Material.Wood })
-			for row = 0, 1 do
-				for k = -2, 2 do
-					local f = base * CFrame.new(0, 0.4 - row * 0.9, 0) * CFrame.Angles(0, k * 0.45, 0) * CFrame.new(0, 0, -0.55) * CFrame.Angles(math.rad(-55), 0, 0)
-					deco(model, { Name = "Banana", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 0.42, 0.42), CFrame = f * CFrame.Angles(0, 0, math.rad(90)) * CFrame.new(0.5, 0, 0), Color = Color3.fromRGB(250, 214, 60), Material = Enum.Material.SmoothPlastic })
-				end
+			deco(model, { Name = "Stalk", Size = Vector3.new(0.35, 2, 0.35), CFrame = base * CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(110, 120, 50), Material = Enum.Material.Wood })
+			for k = 0, 4 do
+				local turn = k / 5 * math.pi * 2
+				fruitModel(model, "banana", base * CFrame.Angles(0, turn, 0) * CFrame.new(0, -0.2, -0.55) * CFrame.Angles(0, math.pi / 2, 0), 1.6)
 			end
 		end
 	end
@@ -625,6 +713,7 @@ for _, isl in ISLANDS do
 	isl.r *= MapScale.H
 end
 WorldBuilder.Islands = ISLANDS
+WorldBuilder.SpawnSpots = {} :: { { at: Vector3, place: string } }
 -- The named islands only: these get caves, landmarks and names on the map.
 local NAMED: { Island } = {}
 for _, isl in ISLANDS do
@@ -1330,7 +1419,17 @@ local function surfaceDir(): Vector3
 end
 
 -- A torch stuck in the wall: the shallow caves are lit by people, not crystals.
+-- Torches already placed, so none end up crowded together (chamber rings, tunnels
+-- and ladder lanterns all meet at the same spots).
+local torchSpots: { Vector3 } = {}
+local TORCH_GAP = 16
 local function torch(parent: Instance, wall: Vector3, normal: Vector3)
+	for _, o in torchSpots do
+		if (o - wall).Magnitude < TORCH_GAP then
+			return
+		end
+	end
+	table.insert(torchSpots, wall)
 	local m = Instance.new("Model")
 	m.Name = "CaveTorch"
 	local out = Vector3.new(normal.X, 0, normal.Z)
@@ -1346,23 +1445,19 @@ local function torch(parent: Instance, wall: Vector3, normal: Vector3)
 	stick.CanCollide = false
 	local flame = part(m, {
 		Name = "Flame",
-		Size = Vector3.new(0.5, 0.7, 0.5),
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 0.55,
 		CFrame = stick.CFrame * CFrame.new(0, 1.3, 0),
 		Color = TORCH_GLOW,
 		Material = Enum.Material.Neon,
 	})
 	flame.CanCollide = false
 	flame.CanQuery = false
-	local fire = Instance.new("Fire")
-	fire.Size = 2
-	fire.Heat = 4
-	fire.Color = Color3.fromRGB(255, 150, 60)
-	fire.SecondaryColor = Color3.fromRGB(255, 220, 120)
-	fire.Parent = flame
+	Flames.add(flame, { size = 1.5, colour = Color3.fromRGB(255, 150, 60), tip = Color3.fromRGB(255, 220, 120) })
 	local light = Instance.new("PointLight")
 	light.Color = TORCH_GLOW
-	light.Range = 24
-	light.Brightness = 1.3
+	light.Range = 16
+	light.Brightness = 0.8
 	light.Shadows = false
 	light.Parent = flame
 	m.Parent = parent
@@ -1390,7 +1485,7 @@ local function dressCaves(nodeFolder: Folder, chambers: { any }, tunnels: { any 
 	for n, t in tunnels do
 		if t.kind ~= "ravine" then
 			local pts = Caves.samples(t.points)
-			local every = if t.kind == "hall" then rng:NextInteger(6, 8) else rng:NextInteger(5, 7) -- samples (3 studs each)
+			local every = if t.kind == "hall" then rng:NextInteger(9, 11) else rng:NextInteger(8, 10) -- samples (3 studs each)
 			local sinceOre = 0
 			for i = 1, #pts - 1, every do
 				local p, q = pts[i], pts[i + 1]
@@ -1462,10 +1557,10 @@ local function dressCaves(nodeFolder: Folder, chambers: { any }, tunnels: { any 
 			local fill = Instance.new("PointLight")
 			fill.Color = if c.tier == "upper" or c.tier == "lower" then Color3.fromRGB(255, 190, 130) else Color3.fromRGB(170, 160, 255)
 			fill.Range = math.clamp(r * 1.1, 20, 60)
-			fill.Brightness = 0.6
+			fill.Brightness = 0.35
 			fill.Shadows = false
 			fill.Parent = glowPart
-			local ringN = math.clamp(math.round(r / 4), 8, 14)
+			local ringN = math.clamp(math.round(r / 6), 5, 8)
 			for i = 1, ringN do
 				local a = i / ringN * math.pi * 2
 				local x, z = f.X + math.cos(a) * r * 0.75, f.Z + math.sin(a) * r * 0.75
@@ -1781,13 +1876,18 @@ local function makeCaveMouth(centre: Vector3, facing: Vector3, size: number?)
 end
 
 local function prompt(parent: BasePart, action: string, object: string, panel: string)
+	local npc = parent.Parent
+	if npc and npc:IsA("Model") and npc:GetAttribute("NpcName") then
+		require(script.Parent.NpcDialogue).bind(npc, panel, npc, object)
+		return
+	end
 	local p = Instance.new("ProximityPrompt")
 	p.ActionText = action
 	p.ObjectText = object
 	p.MaxActivationDistance = 10
 	p.RequiresLineOfSight = false
 	p.Parent = parent
-	p.Triggered:Connect(function(player)
+	require(script.Parent.Use).bind(p, function(player)
 		Remotes.OpenPanel:FireClient(player, panel)
 	end)
 end
@@ -1795,22 +1895,94 @@ end
 -- NPCs are ordinary Roblox avatars (R15, with the official idle animation), with a
 -- dark name bar and a level badge over their heads like a player's.
 local IDLE_ANIM = "rbxassetid://507766388" -- Roblox's own R15 idle
-local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shirt: Color3, pants: Color3, skin: Color3 }): Model?
-	local desc = Instance.new("HumanoidDescription")
-	desc.HeadColor, desc.LeftArmColor, desc.RightArmColor = outfit.skin, outfit.skin, outfit.skin
-	desc.TorsoColor, desc.LeftLegColor, desc.RightLegColor = outfit.shirt, outfit.pants, outfit.pants
-	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-	end)
-	if not ok or not model then
+-- Making a rig from a description waits on Roblox's asset servers (hair, face) every
+-- time, which held the world build up for seconds. Each hair and face pair is made
+-- once and copied after that, recoloured for its outfit.
+local npcRigs: { [string]: Model } = {}
+local function npcRig(outfit: { shirt: Color3, pants: Color3, skin: Color3, hair: number?, face: number? }): Model?
+	local key = tostring(outfit.hair or 0) .. ":" .. tostring(outfit.face or 0)
+	local rig = npcRigs[key]
+	if not rig then
+		local desc = Instance.new("HumanoidDescription")
+		if outfit.hair then
+			desc.HairAccessory = tostring(outfit.hair)
+		end
+		if outfit.face then
+			desc.Face = outfit.face
+		end
+		local ok, made = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+		desc:Destroy()
+		if not ok or not made then
+			-- An unavailable catalog hair/face must not remove a quest giver or shop.
+			local fallback = Instance.new("HumanoidDescription")
+			ok, made = pcall(function()
+				return Players:CreateHumanoidModelFromDescription(fallback, Enum.HumanoidRigType.R15)
+			end)
+			fallback:Destroy()
+		end
+		if not ok or not made then
+			warn("[NPC] Could not create Roblox avatar: " .. tostring(made))
+			return nil
+		end
+		rig = made
+		npcRigs[key] = made
+	end
+	local model = rig:Clone()
+	local colours = model:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
+	colours.HeadColor3, colours.LeftArmColor3, colours.RightArmColor3 = outfit.skin, outfit.skin, outfit.skin
+	colours.TorsoColor3, colours.LeftLegColor3, colours.RightLegColor3 = outfit.shirt, outfit.pants, outfit.pants
+	colours.Parent = model
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			local n = p.Name
+			if n == "Head" or string.find(n, "Arm") or string.find(n, "Hand") then
+				p.Color = outfit.skin
+			elseif string.find(n, "Torso") then
+				p.Color = outfit.shirt
+			elseif string.find(n, "Leg") or string.find(n, "Foot") then
+				p.Color = outfit.pants
+			end
+		end
+	end
+	return model
+end
+
+local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shirt: Color3, pants: Color3, skin: Color3, hair: number?, face: number? }): Model?
+	local model = npcRig(outfit)
+	if not model then
 		return nil
 	end
 	model.Name = name
+	require(script.Parent.NpcOutfits).apply(model, name)
+	for _, body in model:GetDescendants() do
+		if body:IsA("BasePart") then body.CanCollide, body.CanTouch = false, false end
+	end
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
-	model:PivotTo(cf * CFrame.new(0, 3, 0))
+	-- Stand on whatever is really underfoot: the spot we were given can sit a few
+	-- studs under settled sand or a raised floor, which left NPCs sunk to the knees.
+	-- Look from a little above (then lower, under a low ceiling) down to 6 below.
+	local feet = cf
+	do
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { model }
+		params.IgnoreWater = true
+		params.RespectCanCollide = true
+		for _, up in { 5, 2.5 } do
+			local from = cf.Position + Vector3.new(0, up, 0)
+			local hit = workspace:Raycast(from, Vector3.new(0, -(up + 6), 0), params)
+			if hit and hit.Position.Y < from.Y - 0.2 then
+				feet = cf + Vector3.new(0, hit.Position.Y - cf.Position.Y, 0)
+				break
+			end
+		end
+	end
+	model:PivotTo(feet * CFrame.new(0, 3, 0))
 	model.Parent = workspace
 	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
 	local anim = Instance.new("Animation")
@@ -1825,6 +1997,32 @@ local function npcAvatar(cf: CFrame, name: string, level: number, outfit: { shir
 	model:SetAttribute("NpcName", name)
 	game:GetService("CollectionService"):AddTag(model, "NPC")
 	return model
+end
+
+-- Admin outfit gallery uses the same rig, wearables and portrait as live NPCs.
+function WorldBuilder.previewNpcs(player: Player, clear: boolean?)
+	local folderName = "NpcPreview_" .. player.UserId
+	local old = workspace:FindFirstChild(folderName)
+	if old then old:Destroy() end
+	if clear then return end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local folder = Instance.new("Folder")
+	folder.Name, folder.Parent = folderName, workspace
+	-- Every named role, six to a row.
+	local roles = { "Quest Master", "Farmer", "Blacksmith", "Pearl Diver", "Curio Dealer", "Reaper",
+		"Supply Trader", "Dock Trader", "Hill Trader", "Pleb Trader", "Fisher", "Hunter",
+		"Ore Trader", "Star Merchant", "Rich Trader", "Drowned Hermit", "Vault Keeper", "Fish" }
+	for i, role in roles do
+		local profile = require(script.Parent.NpcOutfits).profiles[role]
+		local at = root.CFrame * CFrame.new(((i - 1) % 6 - 2.5) * 6, -3, -10 - math.floor((i - 1) / 6) * 8)
+		local npc = npcAvatar(CFrame.lookAt(at.Position, Vector3.new(root.Position.X, at.Position.Y, root.Position.Z)), role, 1, { shirt = profile.color, pants = Color3.fromRGB(65, 57, 48), skin = Color3.fromRGB(214, 170, 130) })
+		if npc then
+			npc.Parent = folder
+			require(script.Parent.NpcDialogue).bind(npc, nil, nil, role, "This is my outfit preview: a standard Roblox avatar wearing my role's custom accessories.")
+		end
+	end
+	game:GetService("Debris"):AddItem(folder, 180)
 end
 
 local function makeQuestBoard(cf: CFrame)
@@ -1846,6 +2044,31 @@ local function makeQuestBoard(cf: CFrame)
 	end
 end
 
+
+-- Traders who stay put (Wanderers.lua): sets the NPC up with its stock and a Trade
+-- prompt that opens the trader panel.
+-- (Skipped while baking in Studio: the bake only keeps terrain.)
+-- Held-back traders use the same portrait dialogue, without a trade option.
+local function crypticTalk(npc: Model, name: string, line: string)
+	require(script.Parent.NpcDialogue).bind(npc, nil, nil, name, line)
+end
+
+-- Name and level over their heads (their stock is in Wanderers.lua).
+local FIXED_TRADER = { supply = { "Supply Trader", 20 }, dock = { "Dock Trader", 35 }, hill = { "Hill Trader", 45 } }
+local function merchant(npc: Model?, kindId: string, place: string)
+	local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not npc or not root or not RunService:IsRunning() then
+		return
+	end
+	local Release = require(ReplicatedStorage.Shared.Release)
+	if not Release.trader(kindId) then
+		crypticTalk(npc, npc.Name, Release.CRYPTIC[kindId])
+		return
+	end
+	local name = require(script.Parent.Wanderers).addFixed(npc, kindId, place)
+	require(script.Parent.NpcDialogue).bind(npc, "wanderer", npc, name)
+end
+
 local function makeTrader(cf: CFrame)
 	local m = Instance.new("Model")
 	m.Name = "Trader"
@@ -1857,9 +2080,9 @@ local function makeTrader(cf: CFrame)
 	for _, x in { -3.4, 3.4 } do
 		part(m, { Size = Vector3.new(0.45, 7.3, 0.45), CFrame = cf * CFrame.new(x, 3.65, -1.2), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
 	end
-	prompt(head, "Trade", "Trader", "shop")
 	m.Parent = workspace
-	npcAvatar(cf * CFrame.new(0, 0, 1.6), "Trader", 100, { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) })
+	local look = FIXED_TRADER.supply
+	merchant(npcAvatar(cf * CFrame.new(0, 0, 1.6), look[1], look[2], { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) }), "supply", "the spawn")
 end
 
 -- Island Tribes' look comes mostly from Roblox's own lighting: warm low sun, thick
@@ -1885,7 +2108,7 @@ local function setLighting()
 	Lighting.ExposureCompensation = 0.1
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.25
-	Lighting.ClockTime = 15.5
+	Lighting.ClockTime = 9
 	Lighting.GeographicLatitude = 30
 	lightingEffect("Atmosphere", {
 		Density = 0.26,
@@ -1908,10 +2131,16 @@ local function setLighting()
 	lightingEffect("DepthOfFieldEffect", { FarIntensity = 0.05, FocusDistance = 160, InFocusRadius = 220, NearIntensity = 0 })
 end
 
--- Day and night: a full cycle every Config.DayLengthSeconds.
+-- Day and night: a full cycle every Config.DayLengthSeconds. A fresh server opens
+-- in the morning and holds there for Config.FreshDaySeconds before the clock runs.
 local function startDayNight()
 	local pending = 0
+	Lighting.ClockTime = 9
+	local holdUntil = os.clock() + Config.FreshDaySeconds
 	RunService.Heartbeat:Connect(function(dt)
+		if os.clock() < holdUntil then
+			return
+		end
 		pending += dt
 		if pending >= 0.5 then
 			Lighting.ClockTime = (Lighting.ClockTime + pending * 24 / Config.DayLengthSeconds) % 24
@@ -1932,6 +2161,12 @@ function WorldBuilder.spawnNodeOn(isl: Island, nodeType: string, zone: string?):
 	end
 	local spot = findSpot(isl, taken, 10, nil, nil, zone)
 	return if spot then spawnNode(nodes, nodeType, spot) else nil
+end
+
+-- For world events: put a node down at an exact spot (Events.lua picks it).
+function WorldBuilder.spawnNodeAt(nodeType: string, pos: Vector3): Model?
+	local nodes = workspace:FindFirstChild("Nodes") :: Folder?
+	return if nodes then spawnNode(nodes, nodeType, pos) else nil
 end
 
 -- Ground cover: grass tufts, ferns, flowers, pebbles, mushrooms and reeds, by island.
@@ -2039,6 +2274,8 @@ local function stage(name: string)
 	workspace:SetAttribute("BuildTimes", (workspace:GetAttribute("BuildTimes") or "") .. string.format("%s %.1f | ", stageName, now - stageStart))
 	stageName, stageStart = name, now
 	workspace:SetAttribute("LoadingStep", name)
+	-- A count too, so a player who joins halfway sees the bar halfway (Loading.client.lua).
+	workspace:SetAttribute("LoadingIndex", (workspace:GetAttribute("LoadingIndex") or 0) + 1)
 end
 
 function WorldBuilder.build(bakeOnly: boolean?)
@@ -2085,6 +2322,29 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	folder("Animals")
 	folder("LootSacks")
 
+	-- The edge of the world: invisible walls just inside where the sea ends, so nobody
+	-- can swim off the edge and drop under the sea bed.
+	do
+		local extent = 0
+		for _, isl in ISLANDS do
+			extent = math.max(extent, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
+		end
+		local half = extent + 600 - 30
+		local edge = folder("WorldEdge")
+		for _, side in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local w = Instance.new("Part")
+			w.Name = "Edge"
+			w.Anchored = true
+			w.Transparency = 1
+			w.CanQuery = false
+			w.CanTouch = false
+			w.CastShadow = false
+			w.Size = if side[1] ~= 0 then Vector3.new(8, 900, half * 2 + 16) else Vector3.new(half * 2 + 16, 900, 8)
+			w.CFrame = CFrame.new(side[1] * half, 0, side[2] * half)
+			w.Parent = edge
+		end
+	end
+
 	-- Quest board and trader just inland from the spawn, facing it.
 	-- The board and trader stay close to the spawn (not scaled out with the island).
 	local boardHit = groundAt(sx + CloverIsland.Board.X, sz + (CloverIsland.Board.Y - CloverIsland.Spawn.Y))
@@ -2116,14 +2376,13 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		end
 		populate(nodes, isl, local_)
 		decorate(isl)
+		if isl == ISLANDS[1] and not bakeOnly then
+			-- Clover Island (the spawn) is grown: let players in now (see Main). The
+			-- other islands, caves, camps, the map and the animals keep building
+			-- round them, far off, instead of everyone waiting on a loading screen.
+			workspace:SetAttribute("SpawnReady", true)
+		end
 		task.wait()
-	end
-
-	-- The islands, their trees and rocks and the spawn are all in place: let players
-	-- in now (see Main). Caves, camps, the map and the animals keep building around
-	-- them for the next half a minute or so.
-	if not bakeOnly then
-		workspace:SetAttribute("SpawnReady", true)
 	end
 
 	-- Stone Shelf's cave mouth faces north.
@@ -2236,7 +2495,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			prompt.MaxActivationDistance = 12
 			prompt.RequiresLineOfSight = false
 			prompt.Parent = core
-			prompt.Triggered:Connect(function(player)
+			require(script.Parent.Use).bind(prompt, function(player)
 				local char = player.Character
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if char and hum and hum.Health > 0 then
@@ -2352,7 +2611,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		for _, isl in ISLANDS do
 			extent = math.max(extent, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
 		end
-		Grottos.build(ISLANDS, avoid, nodes, { spawnNode = spawnNode, crystal = crystal, makeSeal = makeSeal, npcAvatar = npcAvatar }, extent)
+		Grottos.build(ISLANDS, avoid, nodes, { spawnNode = spawnNode, crystal = crystal, makeSeal = makeSeal, npcAvatar = npcAvatar, merchant = merchant }, extent)
 	end
 	stage("Lighting the lava")
 	-- Glowing lava veins in the deep caves (painted by Caves.paint).
@@ -2562,11 +2821,8 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	end
 	local hooks = {
 		trader = function(cf: CFrame, name: string, outfit)
-			local npc = npcAvatar(cf, name, 100, outfit)
-			local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				prompt(root, "Trade", name, "shop")
-			end
+			local kindId = if name == "Dock Trader" then "dock" else "hill"
+			merchant(npcAvatar(cf, name, FIXED_TRADER[kindId][2], outfit), kindId, "the " .. (if kindId == "dock" then "dock" else "hill fort"))
 		end,
 	}
 	local CAMP_AT = {
@@ -2646,88 +2902,91 @@ function WorldBuilder.build(bakeOnly: boolean?)
 					task.wait()
 				end
 			end
-			-- Then walk every path once more and open any stretch something filled
-			-- back in (the same check Caves.verify reports on), so a way the minimap
-			-- shows as open is open.
-			local opened = 0
-			for n, path in network.paths or {} do
-				for _, pt in Caves.samples(path) do
-					local region = Region3.new(pt - Vector3.one * 2, pt + Vector3.one * 2):ExpandToGrid(4)
-					local mats, occ = workspace.Terrain:ReadVoxels(region, 4)
-					local m = mats[1][1][1]
-					if m ~= Enum.Material.Air and m ~= Enum.Material.Water and occ[1][1][1] > 0.5 then
-						WorldBake.terrain:FillBall(pt, Caves.HALL_R * 0.7, if pt.Y < -2 and m == Enum.Material.Sand then Enum.Material.Water else Enum.Material.Air)
-						opened += 1
-					end
-				end
-				if n % 4 == 0 then
-					task.wait()
-				end
-			end
-			print("[World] reopened " .. opened .. " blocked bits of cave path")
+			print("[World] reopened " .. reopenCavePaths(network) .. " blocked bits of cave path")
 		end
 	end
-	-- Everything made of terrain is done by here.
+	-- Everything made of terrain is done by here. Last of all, before the bake is
+	-- saved: fill narrow cracks and clear every ladder shaft once more.
+	if not WorldBake.baked then
+		-- Fill any narrow crack left in the ground (sea floor included) first, keeping
+		-- every cave mouth, exit and shaft open; the shafts are cleared again below.
+		local okFill, errFill = pcall(function()
+			local keep = {}
+			for _, e in network.entrances or {} do
+				table.insert(keep, e.pos)
+			end
+			for _, e in network.exits or {} do
+				table.insert(keep, e.pos)
+			end
+			for _, sh in network.shafts or {} do
+				table.insert(keep, sh.top)
+			end
+			-- Sea-floor ravines are cave exits too: keep their whole length open.
+			for _, rv in network.ravines or {} do
+				local len = (rv.b - rv.a).Magnitude
+				for k = 0, math.max(1, math.ceil(len / 24)) do
+					table.insert(keep, rv.a:Lerp(rv.b, math.min(1, k * 24 / math.max(len, 1))))
+				end
+				if rv.shaft then
+					table.insert(keep, rv.shaft)
+				end
+			end
+			local far = 0
+			for _, isl in ISLANDS do
+				far = math.max(far, math.abs(isl.x) + isl.r, math.abs(isl.z) + isl.r)
+			end
+			stage("Smoothing the sea floor")
+			local WorldSettle = require(script.Parent.WorldSettle)
+			WorldSettle.fillCracks(far + 560, keep)
+			-- Thin gaps hidden under overhangs on the sea floor (the height field above
+			-- can't see them), keeping every cave path and grotto open.
+			local samples = {}
+			for _, path in network.paths or {} do
+				for _, pt in Caves.samples(path) do
+					table.insert(samples, pt)
+				end
+			end
+			-- Every tunnel (branches, crawls, squeezes) every few studs, and every room.
+			for _, t in network.tunnels or {} do
+				for k = 1, #t.points - 1 do
+					local a, b = t.points[k], t.points[k + 1]
+					local steps = math.max(1, math.ceil((b - a).Magnitude / 6))
+					for q = 0, steps do
+						table.insert(samples, a:Lerp(b, q / steps))
+					end
+				end
+			end
+			for _, list in { network.chambers, network.pockets, network.secretRooms, network.bossRooms, network.lobes } do
+				for _, room in list or {} do
+					table.insert(samples, room.pos)
+				end
+			end
+			for _, p in network.crystalCaves or {} do
+				table.insert(samples, p)
+			end
+			WorldSettle.fillSlivers(far + 560, keep, samples, Grottos.sites)
+		end)
+		if not okFill then
+			warn("[World] crack fill failed: " .. tostring(errFill))
+		end
+		-- The crack fill can seal narrow cave passages near the surface: open them again.
+		print("[World] reopened " .. reopenCavePaths(network) .. " cave path bits after the crack fill")
+		for _, sh in network.shafts do
+			local x, z = sh.bottom.X, sh.bottom.Z
+			local h = sh.top.Y + 12 - sh.bottom.Y
+			workspace.Terrain:FillCylinder(CFrame.new(x, sh.bottom.Y + h / 2, z), h, sh.r, Enum.Material.Air)
+			workspace.Terrain:FillCylinder(CFrame.new(x, sh.top.Y + 4, z), 8, sh.r + 2.5, Enum.Material.Air)
+		end
+	end
 	if bakeOnly then
 		WorldBake.save(network)
 		return
 	end
 	stage("Setting out the scenes")
-	-- The wandering merchant (Traders.lua): a covered cart-stall and its keeper,
-	-- moved between these islands as the day goes by.
+	-- Wandering traders (Wanderers.lua): they roam these islands' open spots as the
+	-- day goes by, a few at a time, each kind with its own look and stall colour.
 	do
-		local merchant = Instance.new("Model")
-		merchant.Name = "WanderingMerchant"
-		local o = CFrame.new()
-		local cloth = Color3.fromRGB(96, 52, 140)
-		local base = part(merchant, { Name = "Base", Size = Vector3.new(8, 0.4, 5), CFrame = o * CFrame.new(0, 0.2, -2.5), Color = COLORS.trunkDark, Material = Enum.Material.WoodPlanks })
-		merchant.PrimaryPart = base
-		part(merchant, { Name = "Counter", Size = Vector3.new(7, 2.8, 1.4), CFrame = o * CFrame.new(0, 1.8, -4.3), Color = COLORS.trunk, Material = Enum.Material.WoodPlanks })
-		for _, x in { -3.6, 3.6 } do
-			for _, z in { -0.2, -4.8 } do
-				part(merchant, { Size = Vector3.new(0.45, 7.6, 0.45), CFrame = o * CFrame.new(x, 4, z), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
-			end
-			part(merchant, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 2.6, 2.6), CFrame = o * CFrame.new(x * 1.12, 1.3, -2.5) * CFrame.Angles(0, math.rad(90), 0), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
-		end
-		for i = 0, 3 do
-			part(merchant, { Size = Vector3.new(8.4, 0.3, 1.5), CFrame = o * CFrame.new(0, 7.9 + (if i == 1 or i == 2 then 0.5 else 0), -0.4 - i * 1.4), Color = if i % 2 == 0 then cloth else Color3.fromRGB(230, 196, 90), Material = Enum.Material.Fabric })
-		end
-		part(merchant, { Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 1.4), CFrame = o * CFrame.new(-2.2, 3.9, -4.3), Color = Color3.fromRGB(120, 255, 220), Material = Enum.Material.Neon })
-		local glow = Instance.new("PointLight")
-		glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(150, 230, 255), 16, 1.4
-		glow.Parent = merchant:FindFirstChildWhichIsA("Part", true)
-		-- A tall gold light pillar over the stall so you can spot the merchant from
-		-- across the sea; it moves with the stall.
-		do
-			local base = merchant.PrimaryPart :: BasePart
-			local a0 = Instance.new("Attachment")
-			a0.Name = "BeaconBottom"
-			a0.Position = Vector3.new(0, 8, -2.5)
-			a0.Parent = base
-			local a1 = Instance.new("Attachment")
-			a1.Name = "BeaconTop"
-			a1.Position = Vector3.new(0, 140, -2.5)
-			a1.Parent = base
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = a0, a1
-			beam.Color = ColorSequence.new(Color3.fromRGB(255, 214, 90))
-			beam.LightEmission = 1
-			beam.LightInfluence = 0
-			beam.FaceCamera = true
-			beam.Width0, beam.Width1 = 2.5, 1.2
-			beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
-			beam.Segments = 2
-			beam.Parent = base
-		end
-		merchant.Parent = workspace
-		local npc = npcAvatar(o * CFrame.new(0, 0, -2.6), "Wandering Merchant", 100, { shirt = cloth, pants = Color3.fromRGB(60, 44, 36), skin = Color3.fromRGB(196, 150, 110) })
-		if npc then
-			npc.Parent = merchant
-			local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then
-				prompt(root, "Trade", "Wandering Merchant", "merchant")
-			end
-		end
+		local Wanderers = require(script.Parent.Wanderers)
 		local stops = {}
 		for _, name in { "Pine Hills", "Stone Shelf", "Frost Isle", "Slime Marsh", "Gold Mesa", "Silver Crags", "Old Ruins", "Banana Isle", "Tide Isle", "Coral Atoll" } do
 			for _, isl in ISLANDS do
@@ -2740,7 +2999,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 							end
 						end
 						for _, d in workspace.Decor:GetChildren() do
-							if (d.Position - spot).Magnitude < 12 then
+							if d:IsA("BasePart") and (d.Position - spot).Magnitude < 12 then
 								d:Destroy()
 							end
 						end
@@ -2751,70 +3010,121 @@ function WorldBuilder.build(bakeOnly: boolean?)
 				end
 			end
 		end
-		print("[World] merchant stops: " .. #stops)
-		require(script.Parent.Traders).start(merchant, stops)
-	end
-	-- The traders who stay put (Traders.lua): the Blacksmith and the Fish either side of
-	-- the spawn's trader, and the Reaper in the secret room nearest the spawn.
-	do
-		local Traders = require(script.Parent.Traders)
-		local function clearAround(pos: Vector3, r: number)
-			for _, nd in nodes:GetChildren() do
-				if (nd:GetPivot().Position - pos).Magnitude < r then
-					nd:Destroy()
-				end
-			end
-			for _, d in workspace.Decor:GetChildren() do
-				if d:IsA("BasePart") and (d.Position - pos).Magnitude < r then
-					d:Destroy()
+		print("[World] wandering trader stops: " .. #stops)
+		-- Spawn points round the map for players past the first Tribe Path steps (see
+		-- Main.server.lua): a flat, clear spot on each of these islands.
+		for _, name in { "Pine Hills", "Stone Shelf", "Banana Isle", "Tide Isle", "Coral Atoll", "Slime Marsh", "Driftwood Cay" } do
+			for _, isl in ISLANDS do
+				if isl.name == name then
+					local spot = flatSpot(isl, 5, 3)
+					if spot then
+						table.insert(WorldBuilder.SpawnSpots, { at = spot + Vector3.new(0, 3, 0), place = name })
+					end
 				end
 			end
 		end
-		-- Plain placeholder avatars for now (the real looks come later).
-		local PLAIN = { shirt = Color3.fromRGB(70, 110, 130), pants = Color3.fromRGB(96, 72, 50), skin = Color3.fromRGB(200, 156, 118) }
-		local function station(kind: string, title: string, cf: CFrame)
+		print("[World] spawn points round the map: " .. #WorldBuilder.SpawnSpots)
+		local folderW = Instance.new("Folder")
+		folderW.Name = "Wanderers"
+		folderW.Parent = workspace
+		Wanderers.start(stops, function(stop, kind)
+			local m = Instance.new("Model")
+			m.Name = kind.name
+			local o = stop.cf
+			-- A rug, a crate or two and a pole with a pennant in the trader's colour.
+			local rug = part(m, { Name = "Base", Size = Vector3.new(7, 0.2, 5), CFrame = o * CFrame.new(0, 0.1, -2.5), Color = kind.cloth, Material = Enum.Material.Fabric })
+			m.PrimaryPart = rug
+			part(m, { Size = Vector3.new(2, 1.6, 1.6), CFrame = o * CFrame.new(-2.4, 0.8, -4), Color = COLORS.trunk, Material = Enum.Material.WoodPlanks })
+			part(m, { Size = Vector3.new(1.6, 1.2, 1.4), CFrame = o * CFrame.new(2.4, 0.6, -4.1) * CFrame.Angles(0, 0.3, 0), Color = COLORS.trunkDark, Material = Enum.Material.WoodPlanks })
+			part(m, { Size = Vector3.new(0.3, 6, 0.3), CFrame = o * CFrame.new(3.2, 3, -1), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
+			part(m, { Size = Vector3.new(0.1, 1.2, 2), CFrame = o * CFrame.new(3.2, 5.3, -0.0), Color = kind.cloth, Material = Enum.Material.Fabric })
+			-- Rare and legendary traders get a light pillar so you can find them.
+			if kind.rarity == "Rare" or kind.rarity == "Legendary" then
+				local a0 = Instance.new("Attachment")
+				a0.Position = Vector3.new(0, 6, 0)
+				a0.Parent = rug
+				local a1 = Instance.new("Attachment")
+				a1.Position = Vector3.new(0, 140, 0)
+				a1.Parent = rug
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = a0, a1
+				beam.Color = ColorSequence.new(Wanderers.RARITY_COLOUR[kind.rarity])
+				beam.LightEmission, beam.LightInfluence, beam.FaceCamera = 1, 0, true
+				beam.Width0, beam.Width1 = 2.5, 1.2
+				beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+				beam.Parent = rug
+			end
+			m.Parent = folderW
+			local npc = npcAvatar(o * CFrame.new(0, 0, -2.6), kind.name, kind.level, kind.outfit)
+			if npc then
+				npc.Parent = m
+				local root = npc:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root then
+					require(script.Parent.NpcDialogue).bind(npc, "wanderer", m, kind.name, kind.line)
+				end
+			end
+			return m
+		end)
+	end
+	-- The special traders never move: each stands in a secret room (nearest the spawn
+	-- first), so once you've found one you always know where they are.
+	--   the Reaper (souls), the Blacksmith (forged gear), the Fish (Aqua gear), and the
+	--   Curio Dealer (crates and the rare crate-only materials).
+	do
+		local Traders = require(script.Parent.Traders)
+		local function station(kind: string, title: string, cf: CFrame, outfit)
 			local m = Instance.new("Model")
 			m.Name = title
 			m.Parent = workspace
-			local npc = npcAvatar(cf * CFrame.new(0, 0, -1.8), title, 100, PLAIN)
+			local npc = npcAvatar(cf * CFrame.new(0, 0, -1.8), title, 100, outfit)
 			if npc then
 				npc.Parent = m
 			end
 			local root = npc and npc:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				prompt(root, "Trade", title, kind)
+				local Release = require(ReplicatedStorage.Shared.Release)
+				if Release.trader(kind) then
+					prompt(root, "Trade", title, kind)
+				else
+					crypticTalk(npc :: Model, title, Release.CRYPTIC[kind])
+				end
 				Traders.addStation(kind, root)
 			end
 		end
-		if traderHit then
-			local tcf = CFrame.lookAt(traderHit.Position, Vector3.new(spawnPos.X, traderHit.Position.Y, spawnPos.Z))
-			for _, side in { { "blacksmith", "Blacksmith", 18 }, { "fish", "Fish", -16 } } do
-				local want = (tcf * CFrame.new(side[3], 0, 0)).Position
-				local hit = groundAt(want.X, want.Z)
-				if hit then
-					clearAround(hit.Position, 6)
-					station(side[1], side[2], CFrame.lookAt(hit.Position, Vector3.new(spawnPos.X, hit.Position.Y, spawnPos.Z)))
-				end
-			end
-		end
-		-- The Reaper: the secret room nearest the spawn.
-		local best, bestD = nil, math.huge
+		local SPECIAL = {
+			{ "reaper", "Reaper", { shirt = Color3.fromRGB(30, 28, 34), pants = Color3.fromRGB(20, 18, 24), skin = Color3.fromRGB(200, 196, 190), face = 86487700 } },
+			{ "blacksmith", "Blacksmith", { shirt = Color3.fromRGB(90, 60, 40), pants = Color3.fromRGB(50, 44, 40), skin = Color3.fromRGB(170, 120, 90), hair = 451220849, face = 7074786 } },
+			{ "fish", "Fish", { shirt = Color3.fromRGB(60, 150, 170), pants = Color3.fromRGB(40, 90, 120), skin = Color3.fromRGB(120, 190, 190), face = 144075659 } },
+			{ "merchant", "Curio Dealer", { shirt = Color3.fromRGB(96, 52, 140), pants = Color3.fromRGB(60, 44, 36), skin = Color3.fromRGB(196, 150, 110), hair = 376548738, face = 86487700 } },
+		}
+		local rooms = {}
 		for _, room in (workspace:FindFirstChild("SecretRooms") or Instance.new("Folder")):GetChildren() do
 			local marker = room:FindFirstChild("Marker") :: BasePart?
 			if marker then
-				local d = (marker.Position - spawnPos).Magnitude
-				if d < bestD then
-					best, bestD = marker, d
-				end
+				table.insert(rooms, { marker = marker, d = (marker.Position - spawnPos).Magnitude })
 			end
 		end
-		if best then
-			best:SetAttribute("Reserved", "reaper")
-			local floor = best.Position - Vector3.new(0, best.Size.Y / 2, 0)
-			-- Stands at the back of the room, facing the door.
-			local spot = floor + best.CFrame.LookVector * (best.Size.Z / 2 - 6)
-			station("reaper", "Reaper", CFrame.lookAt(spot, spot - best.CFrame.LookVector))
-			print(string.format("[World] the Reaper is in the secret room %d studs from the spawn", bestD))
+		table.sort(rooms, function(x, y)
+			return x.d < y.d
+		end)
+		for i, sp in SPECIAL do
+			local room = rooms[i]
+			if room then
+				local best = room.marker
+				best:SetAttribute("Reserved", sp[1])
+				local floor = best.Position - Vector3.new(0, best.Size.Y / 2, 0)
+				local spot = floor + best.CFrame.LookVector * (best.Size.Z / 2 - 6)
+				station(sp[1], sp[2], CFrame.lookAt(spot, spot - best.CFrame.LookVector), sp[3])
+				print(string.format("[World] %s is in the secret room %d studs from the spawn", sp[2], room.d))
+			elseif traderHit then
+				-- Not enough secret rooms: fall back to standing by the spawn's trader.
+				local tcf = CFrame.lookAt(traderHit.Position, Vector3.new(spawnPos.X, traderHit.Position.Y, spawnPos.Z))
+				local want = (tcf * CFrame.new(-16 + i * 8, 0, 0)).Position
+				local hit = groundAt(want.X, want.Z)
+				if hit then
+					station(sp[1], sp[2], CFrame.lookAt(hit.Position, Vector3.new(spawnPos.X, hit.Position.Y, spawnPos.Z)), sp[3])
+				end
+			end
 		end
 	end
 	-- Small lived-in scenes between the camps: one to three per island.
@@ -2918,6 +3228,56 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		end
 		print("[World] cleared " .. cleared .. " nodes out of cave mouths")
 	end
+	-- Landmarks, camps and scenes reshape the ground after the shafts were opened and
+	-- could close a ladder's hole again: clear every shaft once more, last of all, so
+	-- nothing generated later ever sits in the way of a ladder out.
+	if not WorldBake.baked then
+		for _, sh in network.shafts do
+			local terrain = WorldBake.terrain
+			local x, z = sh.bottom.X, sh.bottom.Z
+			local h = sh.top.Y + 12 - sh.bottom.Y
+			terrain:FillCylinder(CFrame.new(x, sh.bottom.Y + h / 2, z), h, sh.r, Enum.Material.Air)
+			-- A clean mouth: a shallow round dip a little wider than the shaft.
+			terrain:FillCylinder(CFrame.new(x, sh.top.Y + 4, z), 8, sh.r + 2.5, Enum.Material.Air)
+		end
+	end
+	-- Anything else standing in a shaft (a prop, a rock, a tree) goes.
+	do
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Include
+		local folders = {}
+		for _, name in { "Nodes", "Decor", "Scenes", "Camps", "Landmarks", "Outposts" } do
+			local f = workspace:FindFirstChild(name)
+			if f then
+				table.insert(folders, f)
+			end
+		end
+		overlap.FilterDescendantsInstances = folders
+		local cleared = 0
+		for _, sh in network.shafts do
+			local h = sh.top.Y + 10 - sh.bottom.Y
+			local cf = CFrame.new(sh.bottom.X, sh.bottom.Y + h / 2, sh.bottom.Z)
+			for _, p in workspace:GetPartBoundsInBox(cf, Vector3.new(sh.r * 2 - 1, h, sh.r * 2 - 1), overlap) do
+				local top: Instance = p
+				while top.Parent and not table.find(folders, top.Parent) do
+					top = top.Parent
+				end
+				-- Trees, rocks and decoration go whole; from a landmark or camp only the
+				-- single part in the way goes, so the rest of it still stands.
+				local folder = top.Parent
+				local kind = tostring(top:GetAttribute("NodeType") or "")
+				if folder and not string.find(kind, "Seal") and not top:GetAttribute("Boss") then
+					if folder.Name == "Nodes" or folder.Name == "Decor" then
+						top:Destroy()
+					else
+						p:Destroy()
+					end
+					cleared += 1
+				end
+			end
+		end
+		print("[World] cleared " .. cleared .. " things out of ladder shafts")
+	end
 	stage("Drawing the map")
 	Minimap.publish(ISLANDS, network, groundAt)
 	if game:GetService("RunService"):IsStudio() and workspace:GetAttribute("VerifyCaves") ~= false then
@@ -2993,9 +3353,18 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	-- Bosses wait behind their gates: they spawn when a gate is opened (see above).
 	Animals.start()
 
+	stage("Setting everything on the ground")
+	pcall(function()
+		local settle = require(script.Parent.WorldSettle)
+		print("[World] rocks and ores grown into each other, removed: " .. settle.nodeOverlaps(true))
+		settle.run(true)
+	end)
 	stage("Almost there")
 	startDayNight()
 	stage("Ready")
+	if not bakeOnly then
+		workspace:SetAttribute("WorldReady", true) -- loading screens and held spawns wait on this (Main)
+	end
 	if not WorldBake.baked then
 		warn("[World] this place has no baked map, so it was built from scratch (slow). See WorldBake.lua for the one-line bake, then save the place.")
 	end

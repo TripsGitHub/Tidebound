@@ -8,7 +8,12 @@
       }
     },
     "Workspace": {
-      "$properties": {},
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingTargetRadius": 2048,
+        "StreamingMinRadius": 128,
+        "StreamingIntegrityMode": "MinimumRadiusPause"
+      },
       "Terrain": {
         "$properties": {
           "Decoration": true
