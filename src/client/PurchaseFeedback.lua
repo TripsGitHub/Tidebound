@@ -29,48 +29,65 @@ local function tween(object, duration, properties, style)
 	return animation
 end
 
+local ACCENTS = {
+	double_shells = Color3.fromRGB(102, 206, 177), double_xp = Color3.fromRGB(190, 150, 238),
+	double_bag = Color3.fromRGB(113, 169, 235), starter_pack = Color3.fromRGB(137, 204, 105),
+	island_selector = Color3.fromRGB(104, 208, 195), event_eruption = Color3.fromRGB(244, 147, 83),
+	event_meteors = Color3.fromRGB(130, 201, 240), event_double_xp = C.gold,
+}
+
 local function reveal(info)
 	local entry = Catalog.find(info.id)
 	if not entry then return end
-	local root = UIKit.new("Frame", { Parent = gui, Name = "PurchaseReward", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.32), Size = UDim2.fromOffset(420, 186), BackgroundTransparency = 1 })
+	local accent = ACCENTS[info.id] or C.gold
+	local root = UIKit.new("CanvasGroup", { Parent = gui, Name = "PurchaseReward", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(480, 230), BackgroundTransparency = 1, GroupTransparency = 1 })
 	local fit = UIKit.new("UIScale", { Parent = root })
 	local function resize()
-		fit.Scale = math.min(1, gui.AbsoluteSize.X / 460, gui.AbsoluteSize.Y / 300)
+		fit.Scale = math.min(1, (gui.AbsoluteSize.X - 24) / 480, (gui.AbsoluteSize.Y - 24) / 230)
 	end
 	resize()
 	local connection = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-	local card = UIKit.panel({ Parent = root, Name = "RewardCard", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.04 })
-	local pop = UIKit.new("UIScale", { Parent = card, Scale = 0.8 })
-	tween(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-	UIKit.new("UIStroke", { Parent = card, Color = C.gold, Thickness = 2 })
-	local art = UIKit.block({ Parent = card, Name = "RewardIcon", Position = UDim2.fromOffset(16, 38), Size = UDim2.fromOffset(88, 88), BackgroundColor3 = C.cardDark })
+	UIKit.new("Frame", { Parent = root, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 1, -6), BackgroundColor3 = C.wood, BackgroundTransparency = 0.5, BorderSizePixel = 0 }, { UIKit.corner(8) })
+	local card = UIKit.panel({ Parent = root, Name = "RewardCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -8, 1, -12), BackgroundTransparency = 0.02, ZIndex = 2 })
+	local pop = UIKit.new("UIScale", { Parent = card, Scale = 0.92 })
+	tween(root, 0.2, { GroupTransparency = 0 })
+	tween(pop, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+	UIKit.new("Frame", { Parent = card, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 3), BackgroundColor3 = accent, BorderSizePixel = 0, ZIndex = 3 })
+	local art = UIKit.block({ Parent = card, Name = "RewardIcon", Position = UDim2.fromOffset(20, 45), Size = UDim2.fromOffset(112, 112), BackgroundColor3 = C.cardDark, ZIndex = 3 })
+	local fallback = Icons.make(entry.icon or entry.item, art, UDim2.fromScale(0.84, 0.84), UDim2.fromScale(0.08, 0.08))
+	fallback.ZIndex = 4
 	if ShopIcons[info.id] then
-		UIKit.new("ImageLabel", { Parent = art, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = ShopIcons[info.id], ScaleType = Enum.ScaleType.Fit }, { UIKit.corner(6) })
-	else
-		Icons.make(entry.icon or entry.item, art, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
+		local picture = UIKit.new("ImageLabel", { Parent = art, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = ShopIcons[info.id], ScaleType = Enum.ScaleType.Fit, ZIndex = 5, Visible = false }, { UIKit.corner(6) })
+		local function loaded()
+			picture.Visible = picture.IsLoaded
+			fallback.Visible = not picture.IsLoaded
+		end
+		picture:GetPropertyChangedSignal("IsLoaded"):Connect(loaded)
+		loaded()
 	end
 	local function label(value, y, height, size, color)
-		return UIKit.label({ Parent = card, Position = UDim2.fromOffset(118, y), Size = UDim2.fromOffset(284, height), Text = value, TextSize = size, TextScaled = false, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color or C.text })
+		return UIKit.label({ Parent = card, Position = UDim2.fromOffset(150, y), Size = UDim2.fromOffset(296, height), Text = value, TextSize = size, TextScaled = false, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color or C.text, ZIndex = 4 })
 	end
 	local testing = Players.LocalPlayer:GetAttribute("StudioShopTest")
-	label(if testing then "TEST PURCHASE COMPLETE" else "PURCHASE COMPLETE", 12, 20, 11, C.gold)
-	label(entry.name, 36, 48, 22)
-	label(BENEFITS[info.id] or "Added to your bag. Open it from your inventory.", 86, 48, 14)
-	label(if entry.pass ~= nil then "UNLOCKED" elseif entry.item then "DELIVERED" else "EVENT ACTIVE", 141, 22, 13, C.good)
+	label(if testing then "TEST PURCHASE COMPLETE" else "PURCHASE COMPLETE", 25, 20, 12, C.rim)
+	label(entry.name, 49, 52, 25)
+	label(BENEFITS[info.id] or "Added to your bag. Open it from your inventory.", 104, 58, 16)
+	local status = UIKit.block({ Parent = card, Position = UDim2.fromOffset(20, 174), Size = UDim2.fromOffset(262, 28), BackgroundColor3 = C.cardDark, ZIndex = 3 })
+	UIKit.label({ Parent = status, Size = UDim2.fromScale(1, 1), Text = if entry.pass ~= nil then "PERK UNLOCKED" elseif entry.item then "ADDED TO YOUR BAG" else "SERVER EVENT STARTED", TextSize = 12, TextScaled = false, TextColor3 = accent, ZIndex = 4 })
 	-- A short, bounded burst; all particles belong to this card and are cleaned up.
 	for i = 1, 12 do
 		local angle = i / 12 * math.pi * 2
-		local spark = UIKit.new("Frame", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(60, 82), Size = UDim2.fromOffset(6, 6), Rotation = 45, BackgroundColor3 = if i % 2 == 0 then C.gold else C.rim, BorderSizePixel = 0, ZIndex = 10 })
-		tween(spark, 0.65, { Position = UDim2.fromOffset(60 + math.cos(angle) * 100, 82 + math.sin(angle) * 100), BackgroundTransparency = 1, Size = UDim2.fromOffset(2, 2) })
+		local spark = UIKit.new("Frame", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(76, 101), Size = UDim2.fromOffset(6, 6), Rotation = 45, BackgroundColor3 = if i % 2 == 0 then accent else C.rim, BorderSizePixel = 0, ZIndex = 10 })
+		tween(spark, 0.65, { Position = UDim2.fromOffset(76 + math.cos(angle) * 64, 101 + math.sin(angle) * 64), BackgroundTransparency = 1, Size = UDim2.fromOffset(2, 2) })
 	end
 	Audio.play("RewardClaim")
-	local progress = UIKit.new("Frame", { Parent = card, Position = UDim2.new(0, 8, 1, -7), Size = UDim2.new(1, -16, 0, 3), BackgroundColor3 = C.gold, BorderSizePixel = 0 })
-	tween(progress, 3.5, { Size = UDim2.fromOffset(0, 3) })
+	local progress = UIKit.new("Frame", { Parent = card, Position = UDim2.new(0, 8, 1, -7), Size = UDim2.new(1, -16, 0, 3), BackgroundColor3 = accent, BorderSizePixel = 0, ZIndex = 4 })
+	tween(progress, 4.5, { Size = UDim2.fromOffset(0, 3) })
 	local dismissed = false
-	UIKit.button({ Parent = card, Text = "X", Position = UDim2.fromOffset(12, 142), Size = UDim2.fromOffset(32, 28), BackgroundColor3 = C.bad }, function() dismissed = true end)
-	local untilTime = os.clock() + 3.5
+	UIKit.button({ Parent = card, Text = "Continue", Position = UDim2.fromOffset(300, 171), Size = UDim2.fromOffset(146, 34), BackgroundColor3 = C.good, TextSize = 16, TextScaled = false, ZIndex = 4 }, function() dismissed = true end)
+	local untilTime = os.clock() + 4.5
 	repeat task.wait(0.1) until dismissed or os.clock() >= untilTime
-	tween(root, 0.18, { Position = UDim2.fromScale(0.5, -0.3) }).Completed:Wait()
+	tween(root, 0.2, { GroupTransparency = 1, Position = UDim2.fromScale(0.5, 0.47) }).Completed:Wait()
 	connection:Disconnect()
 	root:Destroy()
 end
@@ -88,7 +105,10 @@ function Feedback.start()
 		task.spawn(function()
 			while #queue > 0 do
 				local ok, err = pcall(reveal, table.remove(queue, 1))
-				if not ok then warn("[PurchaseFeedback] " .. tostring(err)) end
+				if not ok then
+					for _, child in gui:GetChildren() do child:Destroy() end
+					warn("[PurchaseFeedback] " .. tostring(err))
+				end
 			end
 			running = false
 		end)
