@@ -3,8 +3,8 @@
 --                  Spires are thrown out of the crater and land on its slopes. A spire
 --                  left alone cracks and sheds flakes, so it gives more the longer it
 --                  stands (up to about three times), but it crumbles after 6 minutes.
---   Meteor shower  some nights a few meteors streak down, each onto a random point of
---                  interest (a landmark or outpost), shown on the minimap with a pulsing
+--   Meteor shower  some nights a few meteors streak down onto main named islands,
+--                  away from the spawn island, shown on the minimap with a pulsing
 --                  meteor icon. Each leaves a giant Moonstone Cluster until mined.
 -- Event nodes are tagged Temporary, so Harvest destroys them instead of regrowing them.
 -- Tune the amounts and timings in Config.Events. To try one in Studio, run in the
@@ -360,89 +360,21 @@ function Events.erupt()
 		task.wait(4)
 		announce("Ember Isle erupted! " .. #spires .. " Obsidian Spires were thrown onto its slopes. Leave one standing and it sheds more obsidian, before it crumbles", "eruption")
 	end
-	erupting = false
+	erupting -= 1
 end
 
 -- Meteor shower ----------------------------------------------------------------------
 
--- Where meteors come down: the landmarks and outposts (not tribe camps, and nothing on
--- the spawn island). { name, pos } each.
-local function pointsOfInterest(): { { name: string, pos: Vector3 } }
-	local list = {}
-	local home = WorldBuilder.Islands[1]
-	local function add(m: Instance, name: string)
-		if not m:IsA("Model") then
-			return
-		end
-		local p = (m :: Model):GetPivot().Position
-		if home and Vector2.new(p.X - home.x, p.Z - home.z).Magnitude < home.r + 30 then
-			return
-		end
-		if p.Y < 0 then
-			return -- underground (the Maw's inner workings and the like)
-		end
-		table.insert(list, { name = name, pos = p })
-	end
-	local landmarks = workspace:FindFirstChild("Landmarks")
-	if landmarks then
-		for _, m in landmarks:GetChildren() do
-			add(m, m:GetAttribute("Landmark") or m.Name)
+-- Main named islands only: protect Clover and exclude unnamed outpost islets,
+-- small offshore rocks (ring=false), and the Maw entrance hub.
+local function meteorIslands()
+	local eligible = {}
+	for i, isl in WorldBuilder.Islands do
+		if i > 1 and not isl.nameless and not isl.hub and isl.ring ~= false then
+			table.insert(eligible, isl)
 		end
 	end
-	local camps = workspace:FindFirstChild("Camps")
-	if camps then
-		for _, m in camps:GetChildren() do
-			if m:GetAttribute("Outpost") then
-				add(m, m.Name)
-			end
-		end
-	end
-	return list
-end
-
--- An open patch of ground near a point of interest: dry, fairly flat, not inside a
--- building or on top of another node, and not down the landmark's cave hole.
-local function landingNear(poi: Vector3): Vector3?
-	local exclude = {}
-	for _, name in { "Nodes", "Drops", "Decor", "Animals", "EventDebris" } do
-		local f = workspace:FindFirstChild(name)
-		if f then
-			table.insert(exclude, f)
-		end
-	end
-	for _, plr in Players:GetPlayers() do
-		if plr.Character then
-			table.insert(exclude, plr.Character)
-		end
-	end
-	local ray = RaycastParams.new()
-	ray.FilterType = Enum.RaycastFilterType.Exclude
-	ray.FilterDescendantsInstances = exclude
-	local overlap = OverlapParams.new()
-	overlap.FilterType = Enum.RaycastFilterType.Exclude
-	overlap.FilterDescendantsInstances = table.move(exclude, 1, #exclude, 2, { workspace.Terrain })
-	local nodes = workspace:FindFirstChild("Nodes")
-	for attempt = 1, 40 do
-		local a = rng:NextNumber(0, math.pi * 2)
-		local d = rng:NextNumber(16, 30 + attempt)
-		local x, z = poi.X + math.cos(a) * d, poi.Z + math.sin(a) * d
-		local hit = workspace:Raycast(Vector3.new(x, poi.Y + 150, z), Vector3.new(0, -300, 0), ray)
-		if hit and hit.Instance == workspace.Terrain and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.8 and hit.Position.Y > 1 and math.abs(hit.Position.Y - poi.Y) < 30 then
-			local clear = #workspace:GetPartBoundsInRadius(hit.Position + Vector3.new(0, 4, 0), 7, overlap) == 0
-			if clear and nodes then
-				for _, m in nodes:GetChildren() do
-					if (m:GetPivot().Position - hit.Position).Magnitude < 10 then
-						clear = false
-						break
-					end
-				end
-			end
-			if clear then
-				return hit.Position
-			end
-		end
-	end
-	return nil
+	return eligible
 end
 
 -- A meteor: the client draws the fireball streaking in (it's big, slow and loud);
@@ -490,38 +422,26 @@ end
 
 function Events.meteorShower()
 	local cfg = Config.Events
-	local fallback = {}
-	for i, isl in WorldBuilder.Islands do
-		if i > 1 then -- not on the spawn island
-			table.insert(fallback, isl)
-		end
-	end
-	local pois = pointsOfInterest()
+	local eligible = meteorIslands()
+	if #eligible == 0 then return end
 	announce("A meteor shower lights up the night sky! Watch your map for where they land", "meteor")
 	Remotes.WorldFx:FireAllClients("sky", Color3.fromRGB(170, 150, 255), 150, "meteor")
 	local count = rng:NextInteger(cfg.Meteors[1], cfg.Meteors[2])
 	for _ = 1, count do
 		task.wait(rng:NextNumber(3, 10))
-		-- A random point of interest (each one at most once a shower), and an open
-		-- spot beside it.
+		-- Try eligible islands in random order; a crowded island must never
+		-- send the fallback to a landmark or an unnamed island.
+		local candidates = table.clone(eligible)
 		local model: Model? = nil
 		local where = ""
-		while not model and #pois > 0 do
-			local poi = table.remove(pois, rng:NextInteger(1, #pois)) :: any
-			local spot = landingNear(poi.pos)
-			if spot then
-				model = tag(WorldBuilder.spawnNodeAt("MoonstoneCluster", spot))
-				where = poi.name
-			end
-		end
-		if not model then
-			local isl = fallback[rng:NextInteger(1, #fallback)]
+		while not model and #candidates > 0 do
+			local isl = table.remove(candidates, rng:NextInteger(1, #candidates))
 			model = tag(WorldBuilder.spawnNodeOn(isl, "MoonstoneCluster"))
-			where = if isl.nameless then "an outer island" else isl.name
+			where = isl.name
 		end
 		if model then
 			local m = model :: Model
-			announce("A meteor is falling near " .. where .. "!", "meteor")
+			announce("A meteor is falling on " .. where .. "!", "meteor")
 			local mark = addMark("meteor", m:GetPivot().Position, where)
 			m.Destroying:Connect(function()
 				mark:Destroy()
