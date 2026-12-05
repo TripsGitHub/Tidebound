@@ -3,6 +3,7 @@
 Files: `src/server/Inventory.lua` (bag, held item, worn armour; server-side so it can't be faked), `src/client/InventoryScreen.lua` (press C), `src/client/UI.lua` (hotbar and HUD), `src/client/Favourites.lua` (hotbar layout), `src/client/Hover.lua` (what you point at), `src/client/Main.client.lua` (input, tryPickup), `src/server/Drops.lua` (items on the ground).
 
 ## Bag and gear
+- Advanced gear may be equipped one material tier early; inventory shows `Level N` while locked. Server checks both holding and wearing, saved equipment, and level resets. Over-level gear remains in the bag but is unequipped (including bags; excess contents are retained). Progression loads before inventory so eligible saved gear is restored correctly. See [[Items and tiers]].
 - Bag space: 60 with no bag, more with each bag (see [[Items and tiers]]). Ten Arrows take one space.
 - Holding: any tool, food or placeable you have; not resources or armour. Combat rules on holding and dropping: [[Combat and PvP]].
 

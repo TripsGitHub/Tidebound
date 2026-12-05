@@ -81,6 +81,7 @@ Config.DrownDamagePerSecond = 4 -- once air runs out: a full 100 health lasts 25
 -- Levels run to 100. Early levels come every minute or two, and the gaps grow
 -- gently (level 50 to 51 is about four times level 10 to 11, not dozens of times).
 Config.MaxLevel = 100
+Config.GearTierAllowance = 1 -- found gear may be equipped one material tier early
 function Config.XpForLevel(level: number): number
 	-- XP needed to go from `level` to `level + 1`.
 	return math.floor(10 + level * 4 + level * level * 0.06)

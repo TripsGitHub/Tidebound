@@ -165,8 +165,8 @@ function Save.load(player: Player): boolean
 		return false
 	end
 	if type(data) == "table" and data.v then
-		Inventory.load(player, data)
 		Progression.load(player, data)
+		Inventory.load(player, data)
 		Quests.load(player, data.quests)
 		Rewards.load(player, data.rewards)
 		require(script.Parent.Store).load(player, data.commerce)

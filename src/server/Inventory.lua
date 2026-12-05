@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Items = require(Shared.Items)
+local GearAccess = require(Shared.GearAccess)
 local Remotes = require(Shared.Remotes)
 local Appearance = require(script.Parent.Appearance)
 
@@ -19,6 +20,9 @@ local data: { [Player]: PlayerData } = {}
 
 function Inventory.init(player: Player)
 	data[player] = { items = {}, equipped = nil, armour = {} }
+	player:GetAttributeChangedSignal("Level"):Connect(function()
+		Inventory.validateGear(player)
+	end)
 	-- When a fight ends without dying, what you brought out is safe again.
 	player:GetAttributeChangedSignal("InCombat"):Connect(function()
 		local d = data[player]
@@ -250,6 +254,10 @@ function Inventory.setEquipped(player: Player, itemId: string?)
 		if itemId and itemId ~= "rock" and Items[itemId].kind == "tool" then
 			d.combatOut[itemId] = true
 		end
+		if not GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
+			Remotes.Notify:FireClient(player, item.name .. " requires level " .. GearAccess.requiredLevel(itemId) .. " to equip.", "warn")
+			return
+		end
 	else
 		d.combatOut = nil
 	end
@@ -293,6 +301,14 @@ end
 function Inventory.defense(player: Player, vs: string?): number
 	local d = data[player]
 	if not d then
+		if not GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
+			Remotes.Notify:FireClient(player, item.name .. " requires level " .. GearAccess.requiredLevel(itemId) .. " to equip.", "warn")
+			return
+		end
+		if item.slot == "bag" and Inventory.used(player) > (item.bagSize or Config.BaseBagSize) * (if player:GetAttribute("Pass_double_bag") then 2 else 1) then
+			Remotes.Notify:FireClient(player, "Empty some space before switching to a smaller bag.", "warn")
+			return
+		end
 		return 0
 	end
 	local total = 0
@@ -335,14 +351,14 @@ function Inventory.load(player: Player, saved: { [string]: any })
 	if type(saved.armour) == "table" then
 		for slot, itemId in saved.armour do
 			local item = type(itemId) == "string" and Items[itemId]
-			if item and item.kind == "armour" and item.slot == slot and items[itemId] then
+			if item and item.kind == "armour" and item.slot == slot and items[itemId] and GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
 				armour[slot] = itemId
 			end
 		end
 	end
 	d.items = items
 	d.armour = armour
-	d.equipped = if type(saved.equipped) == "string" and items[saved.equipped] then saved.equipped else nil
+	d.equipped = if type(saved.equipped) == "string" and items[saved.equipped] and GearAccess.canEquip(saved.equipped, player:GetAttribute("Level") or 1) then saved.equipped else nil
 	Inventory.sync(player)
 end
 
@@ -355,3 +371,22 @@ function Inventory.reapplyAppearance(player: Player)
 end
 
 return Inventory
+-- Level resets and old saves may leave over-level gear equipped. Keep the items.
+function Inventory.validateGear(player: Player)
+	local d = data[player]
+	if not d then return end
+	local level = player:GetAttribute("Level") or 1
+	local changed = false
+	if d.equipped and not GearAccess.canEquip(d.equipped, level) then
+		d.equipped = nil
+		changed = true
+	end
+	for slot, id in d.armour do
+		if not GearAccess.canEquip(id, level) then d.armour[slot] = nil; changed = true end
+	end
+	if changed then
+		Inventory.reapplyAppearance(player)
+		Inventory.sync(player)
+	end
+end
+

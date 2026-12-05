@@ -1,5 +1,7 @@
 # Items and tiers
 
+- Gear equip limits (2026-12-05): `GearAccess.lua` permits one material tier ahead of the player's crafting progression (`Config.GearTierAllowance = 1`). Equip levels: Wood/Stone 1, Silver 6, Gold 16, Sunsteel 28, Diamond 43, Amethyst 48, Obsidian 65, Lunar 71, Aqua 84. Applies to tools, weapons, armour, shields and bags; crafting requirements stay unchanged. Non-material specialist/relic gear uses its recipe's material band. Lucky Starter gear remains usable at level 1.
+
 Files: `src/shared/Items.lua` (every item), `src/shared/Tiers.lua` (tier list and colours), `src/shared/Ores.lua`, `src/shared/Recipes.lua`, `src/shared/ItemModels.lua` (3D models), `src/shared/ArmourModels.lua`.
 
 ## Tiers (rank order)

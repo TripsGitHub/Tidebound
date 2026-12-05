@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-05: Added server-enforced gear requirements allowing one material tier early, inventory level labels, save/level-reset checks, and level-1 Lucky Starter exception. Verified all item boundaries and equip/save enforcement.
+
 - 2026-12-05: Meteor showers now target main named islands instead of landmarks/outposts. Clover, unnamed islets, offshore rocks and the Maw hub are excluded; crowded-island retries stay within the eligible island list.
 
 - 2026-12-05: Fixed daytime meteor purchases immediately deleting their Moonstone ore. Clusters and minimap markers now survive dawn and remain until mined; pins track the landed position. Synced Studio v181.

@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared.Items)
+local GearAccess = require(Shared.GearAccess)
 local Recipes = require(Shared.Recipes)
 local UIKit = require(script.Parent.UIKit)
 local Icons = require(script.Parent.Icons)
@@ -346,7 +347,10 @@ function rebuildBag()
 		local count = state.items[id]
 		entry.name.Text = if count > 1 then item.name .. " (x" .. count .. ")" else item.name
 		if entry.primary then
-			entry.primary.Text = if worn or held then "Unequip" else "Equip"
+			local locked = not GearAccess.canEquip(id, player:GetAttribute("Level") or 1)
+			entry.primary.Text = if worn or held then "Unequip" elseif locked then "Level " .. GearAccess.requiredLevel(id) else "Equip"
+			entry.primary.TextColor3 = if locked and not worn and not held then C.bad else C.text
+			entry.primary.TextSize = if locked then 16 else 21
 		end
 	end
 	for id, entry in bagCards do
