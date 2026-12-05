@@ -109,7 +109,7 @@ function StoreView.render(panel, player)
 	local short = panel.Size.Y.Offset < 420
 	s.header.Visible = not short
 	s.header.BackgroundTransparency = 1
-	local tabY = if short then 0 else 46
+	local tabY = if short then 0 else 68
 	s.tabs.Position = UDim2.fromOffset(0, tabY)
 	s.hint.Position = UDim2.fromOffset(2, tabY + 48)
 	local listY = tabY + 88
@@ -118,6 +118,11 @@ function StoreView.render(panel, player)
 	local shells = player:GetAttribute("Shells") or 0
 	Icons.make("icon_shells", s.header, UDim2.fromOffset(32, 32), UDim2.fromOffset(2, 4))
 	text(s.header, number(shells) .. " Shells", 42, 4, nil, 32, 18)
+	local perks = {}
+	for _, perk in { { "double_shells", "2x Shells" }, { "double_xp", "2x XP" }, { "double_bag", "2x Bag" }, { "island_selector", "Island choice" } } do
+		if player:GetAttribute("Pass_" .. perk[1]) then table.insert(perks, perk[2]) end
+	end
+	text(s.header, if #perks > 0 then "Active: " .. table.concat(perks, " / ") else "Your unlocked perks will appear here", 2, 40, nil, 22, if compact then 10 else 12)
 	for i, name in { "Crates", "Game Passes", "World Events" } do
 		local selected = s.tab == name
 		local b = action(s.tabs, name, name, UDim2.new(1 / 3, -6, 1, -8), UDim2.new((i - 1) / 3, 3, 0, 4), true, function()
@@ -155,7 +160,7 @@ function StoreView.render(panel, player)
 			Icons.make(e.icon or e.item, well, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
 		end
 		local x = iconSize + 28
-		local badge = if owned then "OWNED" elseif crate then string.upper(def and def.rarity or "CRATE") elseif pass then "PERMANENT PERK" else "SERVER EVENT"
+		local badge = if owned then (if e.id == "starter_pack" then "CLAIMED" else "ACTIVE") elseif crate then string.upper(def and def.rarity or "CRATE") elseif pass then "PERMANENT PERK" else "SERVER EVENT"
 		text(card, badge, x, 12, nil, 18, 10, tint)
 		text(card, e.name, x, 32, nil, if compact then 42 else 28, if compact then 17 else 21)
 		local description = if confirming then "Spend " .. number(e.price) .. " Shells on this crate?" elseif crate then ("%d-%d random stacks. Delivered to your bag."):format(def.rolls[1], def.rolls[2]) else e.text

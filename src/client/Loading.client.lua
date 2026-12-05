@@ -142,7 +142,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local hidden: { [ScreenGui]: boolean } = {}
 local hideConn = RunService.Heartbeat:Connect(function()
 	for _, g in player.PlayerGui:GetChildren() do
-		if g:IsA("ScreenGui") and g ~= gui and g.Enabled and not hidden[g] then
+		if g:IsA("ScreenGui") and g ~= gui and not g:GetAttribute("ShowOnTitle") and g.Enabled and not hidden[g] then
 			hidden[g] = true
 			g.Enabled = false
 		end

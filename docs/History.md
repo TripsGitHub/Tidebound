@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-05: Added server-confirmed purchase reward cards, icon bursts and reward sounds for all shop purchases, plus active-perk indicators in the shop.
+
 - 2026-12-05: Fixed shop lifecycle initialization and commerce persistence; added isolated free Studio purchase testing and the missing Island Selector respawn picker. Live purchase checks remain in place.
 
 - 2026-12-05: Rebuilt every tier's shield with smooth curved surfaces instead of stepped block rows, plus a flatter accent boss and rounded rivets. Preserved attachment orientation; see [[Models]].
