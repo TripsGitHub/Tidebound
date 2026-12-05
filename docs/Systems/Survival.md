@@ -1,5 +1,7 @@
 # Survival
 
+- 2026-12-05: Island Selector owners receive a shore picker on death (usual spawn, Clover and available WorldBuilder safe spawn spots). Server validates choices against its own list and ownership. After the normal respawn delay it waits up to 20 more seconds for a choice, then uses usual spawning. Selected shores override bed/tribe for that respawn only.
+
 Files: `src/server/Survival.lua` (hunger, eating, heal pool), `src/server/Oxygen.lua` (air), `src/server/Death.lua`, `src/client/Respawn.lua`, `src/shared/Config.lua`.
 
 ## Hunger

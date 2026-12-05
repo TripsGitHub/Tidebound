@@ -2474,7 +2474,7 @@ function UI.init(cb)
 	end
 	makePanel("store", "Shop")
 	panelLists.store.Visible = false
-	for _, attr in { "CommerceReady", "ShopRandomAllowed", "Pass_starter_pack", "Pass_double_shells", "Pass_double_xp", "Pass_double_bag", "Pass_island_selector" } do
+	for _, attr in { "CommerceReady", "CommerceUnavailable", "StudioShopTest", "ShopRandomAllowed", "Pass_starter_pack", "Pass_double_shells", "Pass_double_xp", "Pass_double_bag", "Pass_island_selector" } do
 		player:GetAttributeChangedSignal(attr):Connect(function()
 			if openPanel == "store" then
 				rebuildStore()

@@ -95,6 +95,7 @@ local function snapshot(player: Player): { [string]: any }?
 		shells = prog.shells,
 		quests = Quests.export(player),
 		rewards = Rewards.export(player),
+		commerce = require(script.Parent.Store).export(player),
 		base = Building.export(player),
 		hotbar = player:GetAttribute("HotbarLayout"),
 		mapNotes = player:GetAttribute("MapNotes"),
@@ -108,6 +109,10 @@ end
 -- Loads the player's save into Inventory and Progression (call after their init).
 -- Yields. Returns true if the player is now saving normally.
 function Save.load(player: Player): boolean
+	if RunService:IsStudio() and player:GetAttribute("StudioShopTest") then
+		player:SetAttribute("DataLoaded", true)
+		return true -- isolated test session: never load or lock a live save
+	end
 	task.delay(20, function()
 		if player.Parent and not player:GetAttribute("DataLoaded") then
 			player:SetAttribute("DataLoaded", true) -- saving is off; stop waiting
@@ -164,6 +169,7 @@ function Save.load(player: Player): boolean
 		Progression.load(player, data)
 		Quests.load(player, data.quests)
 		Rewards.load(player, data.rewards)
+		require(script.Parent.Store).load(player, data.commerce)
 		if type(data.mapNotes) == "string" and #data.mapNotes < 4000 then
 			player:SetAttribute("MapNotes", data.mapNotes)
 		end
@@ -201,6 +207,7 @@ end
 -- Writes the player's current state. `release` also gives up the session lock (when
 -- they leave). Yields; safe to call while another save for them is running.
 function Save.save(player: Player, release: boolean?, state: { [string]: any }?): boolean
+	if RunService:IsStudio() and player:GetAttribute("StudioShopTest") then return true end
 	if not store or not loaded[player] then
 		return false
 	end

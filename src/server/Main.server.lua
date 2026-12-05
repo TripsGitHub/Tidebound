@@ -22,6 +22,7 @@ local Death = require(Systems.Death)
 local Shop = require(Systems.Shop)
 local Drops = require(Systems.Drops)
 local Save = require(Systems.Save)
+local Store = require(Systems.Store)
 local Events = require(Systems.Events)
 local Oxygen = require(Systems.Oxygen)
 local Avatar = require(Systems.Avatar)
@@ -69,6 +70,14 @@ Drops.setPickupCallback(function(player, itemId, amount)
 	end
 end)
 
+local respawnChoices, chosenSpawns = {}, {}
+Remotes.RespawnIsland.OnServerEvent:Connect(function(player, name)
+	local pending = respawnChoices[player]
+	if not pending or not player:GetAttribute("Pass_island_selector") or type(name) ~= "string" then return end
+	if name == "Usual spawn" then pending.done = true; return end
+	if pending.spots[name] then chosenSpawns[player] = pending.spots[name]; pending.done = true end
+end)
+
 local function onCharacterAdded(player: Player, character: Model)
 	task.spawn(Avatar.dress, player, character)
 	Survival.reset(player)
@@ -79,7 +88,17 @@ local function onCharacterAdded(player: Player, character: Model)
 	character:WaitForChild("UpperTorso", 2)
 	Inventory.reapplyAppearance(player)
 	-- Wake up at your bed, if you've slept in one and it's still standing.
-	local bedAt = player:GetAttribute("BedAt")
+	local selected = chosenSpawns[player]
+	chosenSpawns[player] = nil
+	if selected then
+		task.defer(function()
+			if character.Parent then
+				pcall(player.RequestStreamAroundAsync, player, selected, 5)
+				character:PivotTo(CFrame.new(selected))
+			end
+		end)
+	end
+	local bedAt = if selected then nil else player:GetAttribute("BedAt")
 	if typeof(bedAt) == "Vector3" then
 		local bed = nil
 		for _, s in workspace.Structures:GetChildren() do
@@ -104,7 +123,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	-- island (Tribes.spawnFor). Otherwise, past the first five Tribe Path steps (the
 	-- guided start on Clover Island), you wash up somewhere new each time: a random
 	-- spot on one of the other islands.
-	if player:GetAttribute("BedAt") == nil then
+	if not selected and player:GetAttribute("BedAt") == nil then
 		local pastStart = Quests.pathIndex(player) > 5
 		local at, place = Tribes.spawnFor(player, WorldBuilder.SpawnSpots, pastStart)
 		if not at and pastStart and #WorldBuilder.SpawnSpots > 0 then
@@ -127,7 +146,22 @@ local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
 		Death.onDied(player, character)
+		if player:GetAttribute("Pass_island_selector") then
+			local pending = { spots = {}, done = false }
+			local names = { "Usual spawn" }
+			local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+			if spawn then pending.spots["Clover Island"] = spawn.Position + Vector3.new(0, 4, 0); table.insert(names, "Clover Island") end
+			for _, spot in WorldBuilder.SpawnSpots do
+				if not pending.spots[spot.place] then table.insert(names, spot.place) end
+				pending.spots[spot.place] = spot.at
+			end
+			respawnChoices[player] = pending
+			Remotes.RespawnIsland:FireClient(player, names)
+		end
 		task.delay(Config.RespawnDelay, function()
+			local deadline = os.clock() + 20
+			while player.Parent and respawnChoices[player] and not respawnChoices[player].done and os.clock() < deadline do task.wait(0.2) end
+			respawnChoices[player] = nil
 			if player.Parent and player.Character == character then
 				Avatar.load(player)
 			end
@@ -170,7 +204,9 @@ local function onPlayerAdded(player: Player)
 	Quests.init(player)
 	Rewards.init(player)
 	-- Load their save before the character is set up, so they spawn with their gear.
-	Save.load(player)
+	Store.init(player)
+	local canSave = Save.load(player)
+	task.spawn(Store.ready, player, canSave)
 	Rewards.start(player)
 	if not player.Parent then
 		return
@@ -208,6 +244,8 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	waitingToPlay[player] = nil
 	Save.leave(player) -- snapshots first, so this must come before removePlayer
+	Store.removePlayer(player)
+	respawnChoices[player], chosenSpawns[player] = nil, nil
 	Crafting.removePlayer(player)
 	Inventory.removePlayer(player)
 	Quests.removePlayer(player)
@@ -237,7 +275,6 @@ Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
 	end
 end)
 do
-	local Store = require(script.Parent.Store)
 	Remotes.StoreBuy.OnServerEvent:Connect(Store.onBuy)
 	Remotes.StoreWear.OnServerEvent:Connect(Store.onWear)
 	Store.start()

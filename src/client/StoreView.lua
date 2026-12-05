@@ -129,7 +129,8 @@ function StoreView.render(panel, player)
 		b.BackgroundColor3 = if selected then C.panelDark else P.inset
 		b.TextColor3 = if selected then P.gold else P.cream
 	end
-	s.hint.Text = if s.tab == "Crates" then "Buy with Shells. Open from your bag. View contents for drop chances." elseif s.tab == "Game Passes" then "Permanent perks. Preview what's coming to the islands." else "Start an event for everyone in this server. Each purchase triggers an event."
+	s.hint.Text = if s.tab == "Crates" then "Buy with Shells. Open from your bag. View contents for drop chances." elseif s.tab == "Game Passes" then "Permanent perks for your adventures." else "Start an event for everyone in this server. Each purchase triggers an event."
+	if player:GetAttribute("StudioShopTest") then s.hint.Text = "Studio test: free purchases. Rewards reset when you stop Play." end
 	local entries = if s.tab == "Crates" then Catalog.CRATES elseif s.tab == "Game Passes" then Catalog.PASSES else Catalog.EVENTS
 	for i, e in entries do
 		local crate = s.tab == "Crates"
@@ -164,6 +165,7 @@ function StoreView.render(panel, player)
 		local reason
 		if owned then reason = "Owned"
 		elseif not ready then reason = "Coming soon"
+		elseif player:GetAttribute("CommerceUnavailable") then reason = "Save unavailable"
 		elseif not player:GetAttribute("CommerceReady") then reason = "Shop loading"
 		elseif crate and player:GetAttribute("ShopRandomAllowed") ~= true then reason = "Unavailable"
 		elseif crate and shells < e.price then reason = "Need " .. number(e.price - shells) .. " more"
@@ -180,7 +182,7 @@ function StoreView.render(panel, player)
 		else
 			text(card, if owned then "Unlocked" else price, 14, y, UDim2.new(1, -buttonWidth - 40, 0, 40), 40, 15, P.gold)
 		end
-		local caption = reason or (if confirming then "Confirm purchase" else price)
+		local caption = reason or (if not crate and player:GetAttribute("StudioShopTest") then "Test purchase" elseif confirming then "Confirm purchase" else price)
 		action(card, "Purchase", caption, UDim2.fromOffset(buttonWidth, 40), UDim2.new(1, -buttonWidth - 14, 0, y), reason == nil, function()
 			if not confirming and crate then
 				s.confirm = e.id

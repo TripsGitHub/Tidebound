@@ -1,5 +1,7 @@
 # Saving
 
+- 2026-12-05: Commerce state (Shell unlocks, starter grant flag, receipt IDs) now participates in save snapshots and loading. Studio shop tests skip live player load/lock/save entirely, including autosaves and leaving; test inventory and progress are discarded when Play stops.
+
 Files: `src/server/Save.lua`, `src/server/Building.lua` (Building.export / load / rebuildOn), `src/server/Chests.lua`, `src/server/Farming.lua`, `src/client/Settings.lua`.
 
 - DataStore `TideboundPlayers_v1` (save format VERSION 1). Saves the bag, worn armour, held item, level, XP, Shells, quest progress and claimed rewards, settings, and the base.
