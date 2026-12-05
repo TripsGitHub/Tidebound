@@ -17,9 +17,9 @@ Store.COSMETICS = {}
 -- Permanent perks: Shell purchases unlock the same benefit in this game's save.
 -- pass/product = 0 keeps Robux checkout disabled until the real asset exists.
 Store.PASSES = {
-	{ id = "starter_pack", name = "Lucky Starter Pack", text = "2,500 Shells + a guaranteed Lucky Crate: 10 Golden Slime and a full permanent Lucky Silver set. Once per player.", icon = "starter_crate", price = 25000, robux = 259, pass = 2108922997, tag = "START STRONG" },
+	{ id = "starter_pack", name = "Lucky Starter Pack", text = "2,500 Shells + a guaranteed Lucky Crate: 10 Golden Slime and a full permanent Lucky Silver set. Once per player.", icon = "starter_crate", price = 25000, robux = 199, pass = 2108922997, tag = "START STRONG" },
 	{ id = "double_shells", name = "2x Shells", text = "Double earned Shells from quests, rewards, levels and trading. Purchase grants stay fixed.", icon = "icon_shells", price = 60000, robux = 299, pass = 2110645836, tag = "PERMANENT" },
-	{ id = "double_xp", name = "2x XP", text = "Double all earned XP. Stacks with server Double XP for 4x XP.", icon = "star_shard", price = 45000, robux = 299, pass = 0, tag = "LEVEL FASTER" },
+	{ id = "double_xp", name = "2x XP", text = "Double all earned XP. Stacks with server Double XP for 4x XP.", icon = "star_shard", price = 45000, robux = 299, pass = 2111175748, tag = "LEVEL FASTER" },
 	{ id = "double_bag", name = "2x Bag Space", text = "Double your carrying capacity, including every bag you equip.", icon = "silver_bag", price = 40000, robux = 299, pass = 2110979798, tag = "CARRY MORE" },
 	{ id = "island_selector", name = "Island Selector", text = "Choose any main island when you respawn, or keep your usual bed / tribe spawn.", icon = "icon_tribe", price = 35000, robux = 599, pass = 2109468693, tag = "CHOOSE YOUR SHORE" },
 }

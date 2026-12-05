@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-05: Added personal 2x XP pass ID 2111175748 and changed Starter Pack to the confirmed 199 Robux. All five passes and three world events now have purchase IDs.
+
 - 2026-12-05: Configured four gamepass IDs and three world-event product IDs from Miles's Dashboard screenshots. Personal 2x XP ID remains pending; Starter Pack Dashboard price is 199 versus catalog 259, awaiting confirmation.
 
 - 2026-12-05: Matched the Shop to shared UIKit tan panels, text, buttons and close placement; reduced header space on short screens. Added themed shop icons, documented five gamepasses and updated world-event catalog prices. Robux IDs still need configuration.

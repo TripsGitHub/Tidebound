@@ -45,7 +45,7 @@ Held back for now (see above): only the Curio Dealer trades, and only crates. Co
 
 ## Shop menu (B)
 - Updated 2026-12-05: `src/client/StoreView.lua` uses shared UIKit tan panels, card colors, Merriweather text, standard corners and the common close button. Compact Shell balance header hides in short windows to leave room for products. Categories, expandable crate odds and themed uploaded icons remain; icon IDs are in `src/shared/ShopIcons.lua`, source PNGs in `assets/shop-icons/`.
-- Gamepass catalog (Robux): Lucky Starter Pack 259 (2,500 Shells and guaranteed Lucky Crate, once per player); 2x Shells 299; 2x XP 299; 2x Bag Space 299; Island Selector 599. Personal XP stacks with server XP for 4x. Configured pass IDs: Starter Pack 2108922997; 2x Shells 2110645836; 2x Bag Space 2110979798; Island Selector 2109468693. Personal 2x XP is still 0 (ID pending). Dashboard screenshot lists Starter Pack at 199; catalog remains 259 pending owner confirmation.
+- Gamepass catalog (Robux): Lucky Starter Pack 199 (2,500 Shells and guaranteed Lucky Crate, once per player); 2x Shells 299; 2x XP 299; 2x Bag Space 299; Island Selector 599. Personal XP stacks with server XP for 4x. Configured pass IDs: Starter Pack 2108922997; 2x Shells 2110645836; 2x Bag Space 2110979798; Island Selector 2109468693. Personal 2x XP 2111175748. All five pass IDs are configured. Starter Pack price confirmed at 199 Robux by Miles; purchase flow still needs a live test.
 - Crates for Shells: supply 150, rare 700, epic 2400, mythic 7500. Crates open on the crate screen (CrateOpen.lua).
 - Cosmetics: none (removed for now; Store.COSMETICS is empty but the save fields stay).
 - Robux world events: see [[World events]].
