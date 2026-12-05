@@ -3,6 +3,7 @@
 Files: `src/client/Minimap.lua` (the map on screen, big map, pings, notes), `src/server/Minimap.lua` (publishes ReplicatedStorage.MapData once the world is built), `src/server/MapMarks.lua` (pings and notes on the server), `src/client/Mobile.lua` (moves the corner map top right on phones).
 
 ## Corner map
+- Meteor pins remain while their Moonstone Cluster exists, including across dawn. Server updates each pin to the landed ore position and removes it only on depletion/destruction (or a failed landing). Fixed 2026-12-05 alongside daytime meteor ore cleanup.
 - 210 px square, bottom left (top right on phones). Above ground: islands from MapData.Land, names, landmarks, an arrow for you, wandering trader pins (rarity colour, rim arrow when off the map). Underground it dives into the cave map, which only shows what your light has reached (90 studs).
 - Zoom: scroll over it or the + and - buttons (0.5x to 3.25x). Hide it with the x button or M; the "Map [M]" tab brings it back.
 

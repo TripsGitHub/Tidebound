@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-05: Fixed daytime meteor purchases immediately deleting their Moonstone ore. Clusters and minimap markers now survive dawn and remain until mined; pins track the landed position. Synced Studio v181.
+
 - 2026-12-05: Polished purchase cards with themed accents, larger reward text/icons, safe image fallback, centered animation, fading dismissal and a Continue button; synced to Studio save v180.
 
 - 2026-12-05: Added server-confirmed purchase reward cards, icon bursts and reward sounds for all shop purchases, plus active-perk indicators in the shop.

@@ -5,7 +5,7 @@
 --                  stands (up to about three times), but it crumbles after 6 minutes.
 --   Meteor shower  some nights a few meteors streak down, each onto a random point of
 --                  interest (a landmark or outpost), shown on the minimap with a pulsing
---                  meteor icon. Each leaves a giant Moonstone Cluster that fades at dawn.
+--                  meteor icon. Each leaves a giant Moonstone Cluster until mined.
 -- Event nodes are tagged Temporary, so Harvest destroys them instead of regrowing them.
 -- Tune the amounts and timings in Config.Events. To try one in Studio, run in the
 -- server command bar:
@@ -533,13 +533,12 @@ function Events.meteorShower()
 			end)
 			task.spawn(function()
 				meteor(m)
-				-- Fades at dawn if nobody mines it.
-				while m.Parent and isNight() do
-					task.wait(5)
-				end
-				mark:Destroy()
-				if m.Parent and not m:GetAttribute("Depleted") then
-					Remotes.WorldFx:FireAllClients("flake", m:GetPivot().Position + Vector3.new(0, 3, 0), "moon", 30)
+				-- Purchased showers can land in daylight. Ore and its map marker
+				-- persist across dawn; the node lifecycle above removes the marker.
+				if m.Parent then
+					mark.Value = m:GetPivot().Position
+				else
+					mark:Destroy() -- landing failed; do not leave a phantom marker
 					m:Destroy()
 				end
 			end)
