@@ -3,6 +3,8 @@
 Files: `assets/models/` (OBJ sets and the Blender scripts in `blender/`, see its README), `src/shared/Meshes.lua` (builds a Model from the MeshParts in ReplicatedStorage.Models), `src/shared/MeshColors.lua` (generated part colours), `src/shared/ItemModels.lua` (held and dropped items), `src/shared/ArmourModels.lua`, `src/shared/RelicFx.lua` (relic lights, particles, trails).
 
 ## Sets
+
+- 2026-12-05 shield update (`ItemModels.lua`): replaced 20 stacked rectangular strips with continuous shallow oval sphere meshes for the rim and inset wooden face. Smaller flattened accent boss and rounded rivets; all tier colors and the forearm pivot remain. Applies to held shields, dropped models and inventory previews without a mesh upload. Syntax checked; owner visual playtest pending.
 NPCs keep ordinary Roblox R15 avatars. `src/server/NpcOutfits.lua` adds original welded role wearables for all 18 named roles: hats/hoods, satchels/packs, aprons, goggles, headlamps, tools, shoulder guards and clasps. They sit in a plain `RoleOutfit` Model welded to the body (an `Accessory` gets taken over by the Humanoid and never showed). These are code-built wearables, not imported UGC or replacement bodies. Existing hair/face selections remain; avatar creation retries with a default description if catalog assets fail. NPC bodies and wearables do not obstruct players. Preview six actual outfits and portraits with `/npcpreview`; `/npcpreview clear` removes them (also expire after 180 seconds). Generated outfit sheets are concepts, not Studio captures.
 
 - `tidebound_models.obj`: sets 1 to 4 (trees, rocks, animals, bosses, coral, camps, armour and tier tools, bags, the first items).

@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-05: Rebuilt every tier's shield with smooth curved surfaces instead of stepped block rows, plus a flatter accent boss and rounded rivets. Preserved attachment orientation; see [[Models]].
+
 - 2026-12-05: Added personal 2x XP pass ID 2111175748 and changed Starter Pack to the confirmed 199 Robux. All five passes and three world events now have purchase IDs.
 
 - 2026-12-05: Configured four gamepass IDs and three world-event product IDs from Miles's Dashboard screenshots. Personal 2x XP ID remains pending; Starter Pack Dashboard price is 199 versus catalog 259, awaiting confirmation.

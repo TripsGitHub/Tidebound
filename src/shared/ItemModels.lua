@@ -1180,49 +1180,37 @@ for _, t in Items.CARTS do
 	end
 end
 
+-- Continuous curved shield surfaces: no stacked rows or stair-stepped outlines.
+-- Sphere meshes keep the shallow oval profile smooth at every viewing angle.
+local function shieldSurface(m, name, size, position, colour, material)
+	local surface = part(m, size, CFrame.new(position), colour, material)
+	surface.Name = name
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = surface
+	return surface
+end
+
 for _, tier in Tiers.list do
-	-- A big rounded shield, worn large on the forearm: a wide round top tapering to a
-	-- blunt point at the bottom, a thick rim in the tier's material (crystal tiers
-	-- get glassy, glowing rims), a planked wooden face that bulges a little, and a
-	-- round boss with the tier's accent glowing in it.
 	builders[tier.id .. "_shield"] = function(m)
-		local wood, woodDark = Color3.fromRGB(150, 98, 52), Color3.fromRGB(104, 66, 36)
+		local wood = Color3.fromRGB(125, 78, 42)
+		local woodDark = Color3.fromRGB(76, 47, 28)
 		local rimMat = if tier.id == "wood" then Enum.Material.Wood else tierMaterial(tier.id)
 		local rimColour = if tier.id == "wood" then woodDark else tier.plate
-		local core = part(m, Vector3.new(0.7, 0.34, 0.24), CFrame.new(0, 0, 0.16), woodDark, Enum.Material.Wood) -- the handle at the back
-		local ROWS, H, W = 20, 1.3, 1.05 -- half height, half width
-		local step = H * 2 / ROWS
-		for i = 0, ROWS - 1 do
-			local y = -H + (i + 0.5) * step
-			local t = y / H
-			local half = if t >= 0 then W * math.sqrt(math.max(0, 1 - t * t)) ^ 0.8 else W * (1 - math.abs(t) ^ 1.6) ^ 0.7
-			half = math.max(half, 0.12)
-			local bulge = 0.08 * (1 - t * t)
-			-- The rim, then the wooden face inside it.
-			part(m, Vector3.new(half * 2 + 0.3, step + 0.02, 0.22), CFrame.new(0, y, 0), rimColour, rimMat)
-			if half > 0.2 then
-				part(m, Vector3.new(half * 2 - 0.05, step + 0.02, 0.22 + bulge), CFrame.new(0, y, -0.03 - bulge / 2), if i % 3 == 0 then wood:Lerp(woodDark, 0.2) else wood, Enum.Material.Wood)
-			end
-		end
-		-- Plank lines down the face, and a band across it.
-		for _, x in { -0.42, 0, 0.42 } do
-			part(m, Vector3.new(0.035, H * 1.5, 0.02), CFrame.new(x, -0.05, -0.2), woodDark, Enum.Material.Wood)
-		end
-		-- The boss: an iron ring with the tier's accent glowing in the middle.
-		part(m, Vector3.new(0.14, 0.8, 0.8), CFrame.new(0, -0.05, -0.2) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(70, 62, 52), Enum.Material.Metal, Enum.PartType.Cylinder)
-		local accent = if tier.id == "wood" then Color3.fromRGB(250, 214, 90) else tier.accent
-		part(m, Vector3.new(0.46, 0.46, 0.46), CFrame.new(0, -0.05, -0.27), accent, Enum.Material.Neon, Enum.PartType.Ball)
-		-- Rivets round the rim.
+		local core = part(m, Vector3.new(0.7, 0.24, 0.24), CFrame.new(0, 0, 0.16), woodDark, Enum.Material.Wood)
+		-- Nested shallow domes form a continuous rim and gently bowed wooden face.
+		shieldSurface(m, "Plate", Vector3.new(2.36, 2.82, 0.32), Vector3.zero, rimColour, rimMat)
+		shieldSurface(m, "WoodFace", Vector3.new(2.06, 2.51, 0.28), Vector3.new(0, 0, -0.10), wood, Enum.Material.Wood)
+		-- A low-profile metal boss and inset accent, rather than a protruding orb.
+		shieldSurface(m, "Trim", Vector3.new(0.69, 0.69, 0.16), Vector3.new(0, -0.04, -0.23), tier.trim, Enum.Material.Metal)
+		local accent = if tier.id == "wood" then Color3.fromRGB(214, 172, 86) else tier.accent
+		shieldSurface(m, "Accent", Vector3.new(0.39, 0.39, 0.08), Vector3.new(0, -0.04, -0.31), accent, if tier.id == "wood" then Enum.Material.Metal else Enum.Material.Neon)
+		-- Rounded fasteners sit inside the face, clear of the outer silhouette.
 		for k = 0, 7 do
-			local a = k / 8 * math.pi * 2
-			local rx, ry = math.cos(a) * (W - 0.05), math.sin(a) * (H - 0.08)
-			if ry < 0 then
-				rx *= 0.7
-			end
-			part(m, Vector3.new(0.12, 0.12, 0.06), CFrame.new(rx, ry, -0.13), Color3.fromRGB(80, 72, 60), Enum.Material.Metal)
+			local angle = k / 8 * math.pi * 2 + math.pi / 8
+			shieldSurface(m, "Rivet", Vector3.new(0.075, 0.075, 0.045), Vector3.new(math.cos(angle) * 0.84, math.sin(angle) * 1.04, -0.19), tier.trim, Enum.Material.Metal)
 		end
-		-- Same pivot as the old round shield (turned a quarter about Y, at the middle),
-		-- so it still straps onto the forearm facing out.
+		-- Preserve the existing forearm attachment and grip orientation.
 		core.PivotOffset = CFrame.new(0, 0, -0.12) * CFrame.Angles(0, math.rad(90), 0)
 		return core
 	end
