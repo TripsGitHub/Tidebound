@@ -243,6 +243,10 @@ function Inventory.setEquipped(player: Player, itemId: string?)
 		if not item or (d.items[itemId] or 0) <= 0 or item.kind == "resource" or item.kind == "armour" then
 			return
 		end
+		if not GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
+			Remotes.Notify:FireClient(player, item.name .. " requires level " .. GearAccess.requiredLevel(itemId) .. " to equip.", "warn")
+			return
+		end
 	end
 	-- In combat you may switch freely, but every weapon and tool you bring out is
 	-- at stake: die before the fight ends and you drop all of them (Death.lua).
@@ -253,10 +257,6 @@ function Inventory.setEquipped(player: Player, itemId: string?)
 		end
 		if itemId and itemId ~= "rock" and Items[itemId].kind == "tool" then
 			d.combatOut[itemId] = true
-		end
-		if not GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
-			Remotes.Notify:FireClient(player, item.name .. " requires level " .. GearAccess.requiredLevel(itemId) .. " to equip.", "warn")
-			return
 		end
 	else
 		d.combatOut = nil
@@ -289,6 +289,10 @@ function Inventory.toggleWear(player: Player, itemId: string)
 		end
 		d.armour[item.slot] = nil
 	else
+		if not GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
+			Remotes.Notify:FireClient(player, item.name .. " requires level " .. GearAccess.requiredLevel(itemId) .. " to equip.", "warn")
+			return
+		end
 		d.armour[item.slot] = itemId
 	end
 	Appearance.setArmour(player, d.armour)
@@ -301,14 +305,6 @@ end
 function Inventory.defense(player: Player, vs: string?): number
 	local d = data[player]
 	if not d then
-		if not GearAccess.canEquip(itemId, player:GetAttribute("Level") or 1) then
-			Remotes.Notify:FireClient(player, item.name .. " requires level " .. GearAccess.requiredLevel(itemId) .. " to equip.", "warn")
-			return
-		end
-		if item.slot == "bag" and Inventory.used(player) > (item.bagSize or Config.BaseBagSize) * (if player:GetAttribute("Pass_double_bag") then 2 else 1) then
-			Remotes.Notify:FireClient(player, "Empty some space before switching to a smaller bag.", "warn")
-			return
-		end
 		return 0
 	end
 	local total = 0
@@ -362,15 +358,6 @@ function Inventory.load(player: Player, saved: { [string]: any })
 	Inventory.sync(player)
 end
 
-function Inventory.reapplyAppearance(player: Player)
-	local d = data[player]
-	if d then
-		Appearance.setArmour(player, d.armour)
-		Appearance.setTool(player, d.equipped)
-	end
-end
-
-return Inventory
 -- Level resets and old saves may leave over-level gear equipped. Keep the items.
 function Inventory.validateGear(player: Player)
 	local d = data[player]
@@ -390,3 +377,12 @@ function Inventory.validateGear(player: Player)
 	end
 end
 
+function Inventory.reapplyAppearance(player: Player)
+	local d = data[player]
+	if d then
+		Appearance.setArmour(player, d.armour)
+		Appearance.setTool(player, d.equipped)
+	end
+end
+
+return Inventory
