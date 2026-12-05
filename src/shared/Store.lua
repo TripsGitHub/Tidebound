@@ -17,11 +17,11 @@ Store.COSMETICS = {}
 -- Permanent perks: Shell purchases unlock the same benefit in this game's save.
 -- pass/product = 0 keeps Robux checkout disabled until the real asset exists.
 Store.PASSES = {
-	{ id = "starter_pack", name = "Lucky Starter Pack", text = "2,500 Shells + a guaranteed Lucky Crate: 10 Golden Slime and a full permanent Lucky Silver set. Once per player.", icon = "starter_crate", price = 25000, robux = 259, pass = 0, tag = "START STRONG" },
-	{ id = "double_shells", name = "2x Shells", text = "Double earned Shells from quests, rewards, levels and trading. Purchase grants stay fixed.", icon = "icon_shells", price = 60000, robux = 299, pass = 0, tag = "PERMANENT" },
+	{ id = "starter_pack", name = "Lucky Starter Pack", text = "2,500 Shells + a guaranteed Lucky Crate: 10 Golden Slime and a full permanent Lucky Silver set. Once per player.", icon = "starter_crate", price = 25000, robux = 259, pass = 2108922997, tag = "START STRONG" },
+	{ id = "double_shells", name = "2x Shells", text = "Double earned Shells from quests, rewards, levels and trading. Purchase grants stay fixed.", icon = "icon_shells", price = 60000, robux = 299, pass = 2110645836, tag = "PERMANENT" },
 	{ id = "double_xp", name = "2x XP", text = "Double all earned XP. Stacks with server Double XP for 4x XP.", icon = "star_shard", price = 45000, robux = 299, pass = 0, tag = "LEVEL FASTER" },
-	{ id = "double_bag", name = "2x Bag Space", text = "Double your carrying capacity, including every bag you equip.", icon = "silver_bag", price = 40000, robux = 299, pass = 0, tag = "CARRY MORE" },
-	{ id = "island_selector", name = "Island Selector", text = "Choose any main island when you respawn, or keep your usual bed / tribe spawn.", icon = "icon_tribe", price = 35000, robux = 599, pass = 0, tag = "CHOOSE YOUR SHORE" },
+	{ id = "double_bag", name = "2x Bag Space", text = "Double your carrying capacity, including every bag you equip.", icon = "silver_bag", price = 40000, robux = 299, pass = 2110979798, tag = "CARRY MORE" },
+	{ id = "island_selector", name = "Island Selector", text = "Choose any main island when you respawn, or keep your usual bed / tribe spawn.", icon = "icon_tribe", price = 35000, robux = 599, pass = 2109468693, tag = "CHOOSE YOUR SHORE" },
 }
 Store.LuckyCooldown = 30
 Store.StarterShells = 2500
@@ -35,9 +35,9 @@ end
 
 -- World events for Robux: one purchase sets the event off for the whole server.
 Store.EVENTS = {
-	{ id = "event_meteors", name = "Meteor Shower", text = "Rain Moonstone meteors across the server. Every purchase adds another shower!", icon = "moonstone", price = 6000, robux = 299, product = 0, tag = "SERVER CHAOS" },
-	{ id = "event_eruption", name = "Eruption", text = "Make Ember Isle erupt with Obsidian Spires. Eruptions can overlap!", icon = "obsidian", price = 6000, robux = 199, product = 0, tag = "SERVER CHAOS" },
-	{ id = "event_double_xp", name = "Server 2x XP", text = "Add 15 minutes of double XP for everyone. Stacks in duration; personal 2x XP becomes 4x.", icon = "star_shard", price = 12000, robux = 99, product = 0, tag = "15 MORE MINUTES" },
+	{ id = "event_meteors", name = "Meteor Shower", text = "Rain Moonstone meteors across the server. Every purchase adds another shower!", icon = "moonstone", price = 6000, robux = 299, product = 3739977625, tag = "SERVER CHAOS" },
+	{ id = "event_eruption", name = "Eruption", text = "Make Ember Isle erupt with Obsidian Spires. Eruptions can overlap!", icon = "obsidian", price = 6000, robux = 199, product = 3739977512, tag = "SERVER CHAOS" },
+	{ id = "event_double_xp", name = "Server 2x XP", text = "Add 15 minutes of double XP for everyone. Stacks in duration; personal 2x XP becomes 4x.", icon = "star_shard", price = 12000, robux = 99, product = 3739977750, tag = "15 MORE MINUTES" },
 }
 
 function Store.find(id: string)
