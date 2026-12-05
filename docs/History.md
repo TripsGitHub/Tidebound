@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-05: Matched the Shop to shared UIKit tan panels, text, buttons and close placement; reduced header space on short screens. Added themed shop icons, documented five gamepasses and updated world-event catalog prices. Robux IDs still need configuration.
+
 Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` on `feature/volcano` (277+ commits since 2026-11-25).
 
 ## Published versions

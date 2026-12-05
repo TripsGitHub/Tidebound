@@ -1,0 +1,45 @@
+{
+  "tool": "built-in image_gen",
+  "style": "Create one square Tidebound shop icon using attached original T logo and revised XP icon as exact STYLE references. Match the SECOND image's SIMPLICITY, smooth broad gradients and minimal shapes. Clean flat digital emblem, thin pale gold inset, single rounded thin gold outline, thick near-black silhouette/drop shadow. One small white edge glint only. Full dark smooth radial vignette background, centered emblem, 12% safe margins. No crystal/gem effects, triangular facets, polygon shading, textured surfaces, glitter, grain, decorative patterns, multiple highlights, noisy reflections, busy details, jewelry rendering or 3D realism. Smooth flat interiors. Few shapes, restrained shading, readable at 64px. Subject: ",
+  "xpPrompt": "Make one square Tidebound 2x XP gamepass icon. Treat the attached T logo as an EXACT STYLE reference. The key is its simplicity: mostly smooth plain interior surfaces, broad softly blended color bands, extremely minimal detail. This is a clean flat digital logo illustration with a thin pale-gold inset line, one rounded gold perimeter edge and one thick near-black silhouette/drop shadow. A large simple upright five-point star, smooth untextured blue-violet fill fading from lavender at top to muted purple at bottom, NO triangular facets within it. Center the letters XP in plain bold serif lettering with smooth gold fill. Small readable 2x at lower right in the same simple lettering. Dark purple background with a subtle soft radial halo, like the reference. ONE tiny white four-point highlight on upper right gold edge. Leave generous dark margin. Match the reference's restrained thin gold rim, do not inflate it into chunky jewelry. No crystals, gems, shards, polygon facets, metallic texture, grain, noisy reflections, glitter, decorative patterns, detailed light rays, extra outlines or repeated sparkles. Simple clean icon, NOT a 3D render and NOT a faceted jewel. Favor fewer shapes and smooth broad gradients.",
+  "subjects": [
+    [
+      "starter_pack",
+      "A simple CLOSED green treasure chest, one curved lid, two smooth gold bands and a single flat four-leaf clover clasp. Emerald-to-forest-green fills. No contents visible, no gems. No text."
+    ],
+    [
+      "double_shells",
+      "One large scallop seashell, smooth seafoam-to-teal fill, only five simple curved ridge lines, slim gold edge. Large plain gold serif '2x' at lower right. Dark teal background."
+    ],
+    [
+      "double_bag",
+      "One simple upright royal-blue backpack, one rounded flap and one rectangular gold buckle, two plain shoulder straps peeking behind. Smooth blue-to-navy gradient. Plain gold serif '2x' at lower right. No pockets, stitching, grain or textures. Dark navy background."
+    ],
+    [
+      "island_selector",
+      "A simple small tropical island silhouette with a single palm tree, a flat gold sand oval and one turquoise water crescent. One simple compass arrow behind the island. Smooth turquoise, leaf green and warm sand fills. No text. Dark teal background."
+    ],
+    [
+      "event_eruption",
+      "A simple charcoal volcano silhouette with one red-orange lava stripe down its face and a single stylized orange plume above the crater, two plain round lava droplets. Smooth red-to-orange fills and thin gold silhouette edging. No cracks, textures, smoke detail or particles. No text. Dark burgundy background."
+    ],
+    [
+      "event_meteors",
+      "Two simple round blue meteor silhouettes sweeping diagonally down left, each with a clean curved tapering cyan tail. Smooth blue-to-cyan gradient, thin gold edging. NOT crystals: round plain rocks without facets, cracks or surface marks. No particles, no extra sparks. No text. Dark midnight-blue background."
+    ],
+    [
+      "event_double_xp",
+      "One large smooth amber-gold five-point star with purple serif 'XP' centered and '2x' lower right. Three small plain purple human bust silhouettes in a row beneath the star indicate all players. Gold-to-amber gradient, thin pale gold edging. No facets. Dark warm aubergine background."
+    ]
+  ],
+  "assetIds": {
+    "double_xp": "80741505473408",
+    "starter_pack": "138084278248433",
+    "double_shells": "97844687288358",
+    "double_bag": "94225729031171",
+    "island_selector": "98351374119260",
+    "event_eruption": "108161641061218",
+    "event_meteors": "113645022731865",
+    "event_double_xp": "82767357434209"
+  }
+}

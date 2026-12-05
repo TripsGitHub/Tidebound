@@ -17,6 +17,7 @@ local Recipes = require(Shared.Recipes)
 local Release = require(Shared.Release)
 local ShopList = require(Shared.Shop)
 local StoreList = require(Shared.Store)
+local StoreView = require(script.Parent.StoreView)
 local Remotes = require(Shared.Remotes)
 local UIKit = require(script.Parent.UIKit)
 local Icons = require(script.Parent.Icons)
@@ -1551,83 +1552,9 @@ local function rebuildSettings()
 	end
 end
 
--- The Shop: three tabs. Crates and cosmetics cost Shells; world events cost Robux.
-local storeTab = "Crates"
+-- The Shop uses its own responsive layout and fixed category navigation.
 local function rebuildStore()
-	local list = panelLists.store
-	clear(list)
-	local shells = player:GetAttribute("Shells") or 0
-	local tabs = new("Frame", { Parent = list, LayoutOrder = 0, Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1 }, {
-		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	for i, name in { "Crates", "Game Passes", "World Events" } do
-		button({ Parent = tabs, LayoutOrder = i, Size = UDim2.fromOffset(if name == "Crates" then 100 else 136, 30), BackgroundColor3 = if storeTab == name then C.good else C.cardDark, Text = name, TextScaled = false, TextSize = 17 }, function()
-			storeTab = name
-			rebuildStore()
-		end)
-	end
-	local function row(order: number, icon: string?, title: string, sub: string, buttonText: string, buttonColor: Color3, onClick: () -> (), height: number?)
-		local r = UIKit.block({ Parent = list, LayoutOrder = order, Size = UDim2.new(1, -8, 0, height or 66) })
-		local box = UIKit.block({ Parent = r, Position = UDim2.fromOffset(6, 7), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.cardDark })
-		if icon then
-			Icons.make(icon, box, UDim2.fromScale(0.9, 0.9), UDim2.fromScale(0.05, 0.05))
-		else
-			-- Not out yet: a drawn padlock where the picture will go.
-			local lockBox = Glyphs.holder({ Parent = box, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 32), ZIndex = box.ZIndex + 1 })
-			Glyphs.lock(lockBox, true, Color3.fromRGB(170, 160, 140))
-		end
-		local x = 66
-		label({ Parent = r, Position = UDim2.fromOffset(x, 6), Size = UDim2.new(1, -x - 110, 0, 22), Text = title, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = false, TextSize = 19 })
-		label({ Parent = r, Position = UDim2.fromOffset(x, 30), Size = UDim2.new(1, -x - 110, 0, 32), Text = sub, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.textLight, TextScaled = false, TextSize = 13 })
-		button({ Parent = r, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 18), Size = UDim2.fromOffset(96, 30), BackgroundColor3 = buttonColor, Text = buttonText, TextScaled = false, TextSize = 17 }, onClick)
-		return r
-	end
-	local function comingSoon(order: number, sub: string)
-		row(order, nil, "???", sub, "Soon", C.cardDark, function() end)
-	end
-	if storeTab == "Crates" then
-		for i, e in StoreList.CRATES do
-			local def = Items.CRATES[e.item]
-			local loot = if def then def.loot else {}
-			local perRow = 6
-			local lines = math.ceil(#loot / perRow)
-			local r = row(i, e.item, Items[e.item].name, if def then ("%s crate, %d-%d items. What's inside:"):format(def.rarity, def.rolls[1], def.rolls[2]) else "", e.price .. " Shells", if shells >= e.price then C.good else C.cardDark, function()
-				Remotes.StoreBuy:FireServer(e.id)
-			end, 76 + lines * 66)
-			-- The loot table: every item it can hold, how many, and the chance of each pick.
-			local total = 0
-			for _, l in loot do
-				total += l[4]
-			end
-			local grid = new("Frame", { Parent = r, Position = UDim2.fromOffset(8, 66), Size = UDim2.new(1, -16, 0, lines * 66), BackgroundTransparency = 1 }, {
-				new("UIGridLayout", { CellSize = UDim2.fromOffset(58, 62), CellPadding = UDim2.fromOffset(4, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
-			})
-			for j, l in loot do
-				local cell = UIKit.block({ Parent = grid, LayoutOrder = j, BackgroundColor3 = C.cardDark })
-				Icons.make(l[1], cell, UDim2.fromOffset(34, 34), UDim2.new(0.5, -17, 0, 2))
-				local amount = if l[2] == l[3] then tostring(l[2]) else l[2] .. "-" .. l[3]
-				label({ Parent = cell, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 13), Text = "x" .. amount, TextScaled = false, TextSize = 12 })
-				local pct = l[4] / math.max(total, 0.001) * 100
-				label({ Parent = cell, Position = UDim2.fromOffset(0, 47), Size = UDim2.new(1, 0, 0, 13), Text = (if pct < 1 then ("%.1f%%"):format(pct) else ("%d%%"):format(math.floor(pct + 0.5))), TextScaled = false, TextSize = 12, TextColor3 = if pct < 5 then C.gold else C.textLight })
-			end
-		end
-		comingSoon(#StoreList.CRATES + 1, "A new crate is coming soon.")
-	elseif storeTab == "Game Passes" then
-		label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 30), Text = "Game passes are coming soon.", TextWrapped = true, TextScaled = false, TextSize = 15 })
-		for i = 1, 4 do
-			comingSoon(1 + i, "Coming soon.")
-		end
-	else
-		label({ Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -8, 0, 34), Text = "Set off an event for the whole server.", TextWrapped = true, TextScaled = false, TextSize = 15 })
-		local EVENT_ICON = { event_meteors = "moonstone", event_eruption = "obsidian", event_double_xp = "star_shard" }
-		for i, e in StoreList.EVENTS do
-			local ready = e.product and e.product > 0
-			row(i + 1, EVENT_ICON[e.id], e.name, e.text, if ready then "R$ " .. e.robux else "Soon", if ready then C.good else C.cardDark, function()
-				Remotes.StoreBuy:FireServer(e.id)
-			end)
-		end
-		comingSoon(#StoreList.EVENTS + 2, "More events are coming soon.")
-	end
+	StoreView.render(panels.store, player)
 end
 
 -- Tribes (T): one wide window with three pages, styled after the tribe screens of
@@ -2546,8 +2473,8 @@ function UI.init(cb)
 		end)
 	end
 	makePanel("store", "Shop")
-	panels.store.Size = UDim2.fromOffset(480, 480)
-	for _, attr in { "Cosmetics", "Trail", "Nameplate" } do
+	panelLists.store.Visible = false
+	for _, attr in { "CommerceReady", "ShopRandomAllowed", "Pass_starter_pack", "Pass_double_shells", "Pass_double_xp", "Pass_double_bag", "Pass_island_selector" } do
 		player:GetAttributeChangedSignal(attr):Connect(function()
 			if openPanel == "store" then
 				rebuildStore()
