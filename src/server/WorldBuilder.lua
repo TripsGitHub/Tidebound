@@ -714,6 +714,7 @@ for _, isl in ISLANDS do
 end
 WorldBuilder.Islands = ISLANDS
 WorldBuilder.SpawnSpots = {} :: { { at: Vector3, place: string } }
+WorldBuilder.TravelSpots = {} :: { [string]: Vector3 } -- one landing per island (Places.ISLANDS), see Travel.lua
 -- The named islands only: these get caves, landmarks and names on the map.
 local NAMED: { Island } = {}
 for _, isl in ISLANDS do
@@ -2072,9 +2073,8 @@ end
 local function makeTrader(cf: CFrame)
 	local m = Instance.new("Model")
 	m.Name = "Trader"
-	part(m, { Size = Vector3.new(2, 2, 1), CFrame = cf * CFrame.new(0, 1, 1.5), Color = Color3.fromRGB(96, 72, 50) })
-	part(m, { Size = Vector3.new(2.2, 2.2, 1.1), CFrame = cf * CFrame.new(0, 3.1, 1.5), Color = Color3.fromRGB(70, 110, 130) })
-	local head = part(m, { Name = "Head", Size = Vector3.new(1.3, 1.3, 1.3), CFrame = cf * CFrame.new(0, 4.85, 1.5), Color = Color3.fromRGB(200, 156, 118), Transparency = 1, CanCollide = false })
+	-- (The old block stand-in body that stood behind the counter is gone: the real
+	-- NPC below stands there, and it was landing on top of the blocks.)
 	part(m, { Size = Vector3.new(7, 2.8, 1.6), CFrame = cf * CFrame.new(0, 1.4, -0.6), Color = COLORS.trunk, Material = Enum.Material.WoodPlanks })
 	part(m, { Size = Vector3.new(7.6, 0.3, 4.2), CFrame = cf * CFrame.new(0, 7.2, 0.4) * CFrame.Angles(math.rad(-12), 0, 0), Color = Color3.fromRGB(196, 92, 62), Material = Enum.Material.Fabric })
 	for _, x in { -3.4, 3.4 } do
@@ -3024,6 +3024,62 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			end
 		end
 		print("[World] spawn points round the map: " .. #WorldBuilder.SpawnSpots)
+		-- Travel spots (Travel.lua): one flat, clear landing on every island in
+		-- Places.ISLANDS, for the map picker (Island Selector pass, island guides).
+		-- Clover Island lands at the spawn.
+		local Places = require(ReplicatedStorage.Shared.Places)
+		for _, info in Places.ISLANDS do
+			for _, isl in ISLANDS do
+				if isl.name == info.name and info.name ~= "Clover Island" then
+					local spot = flatSpot(isl, 5, 3) or flatSpot(isl, 4, 5)
+					if spot then
+						WorldBuilder.TravelSpots[info.name] = spot + Vector3.new(0, 3, 0)
+					end
+				end
+			end
+		end
+		-- Island guides: a boatman by a little jetty on each guide's island. Talk to
+		-- them to pick one of their islands on the map (Travel.lua).
+		local folderG = Instance.new("Folder")
+		folderG.Name = "Guides"
+		folderG.Parent = workspace
+		for _, guide in Places.GUIDES do
+			for _, isl in ISLANDS do
+				if isl.name == guide.at then
+					local spot = flatSpot(isl, 6, 3)
+					if spot then
+						for _, nd in nodes:GetChildren() do
+							if (nd:GetPivot().Position - spot).Magnitude < 10 then nd:Destroy() end
+						end
+						for _, d in workspace.Decor:GetChildren() do
+							if d:IsA("BasePart") and (d.Position - spot).Magnitude < 10 then d:Destroy() end
+						end
+						local look = Vector3.new(isl.x - spot.X, 0, isl.z - spot.Z)
+						local face = if look.Magnitude > 1 then look.Unit else Vector3.zAxis
+						local o = CFrame.lookAt(spot, spot + face)
+						local m = Instance.new("Model")
+						m.Name = guide.name
+						-- Planks, two mooring posts and a pennant in the guide's colour.
+						local deck = part(m, { Name = "Base", Size = Vector3.new(6, 0.3, 4.5), CFrame = o * CFrame.new(0, 0.15, -1.5), Color = COLORS.trunk, Material = Enum.Material.WoodPlanks })
+						m.PrimaryPart = deck
+						for _, x in { -2.7, 2.7 } do
+							part(m, { Size = Vector3.new(0.45, 2.4, 0.45), CFrame = o * CFrame.new(x, 1.2, -3.5), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
+						end
+						part(m, { Size = Vector3.new(5.4, 0.18, 0.18), CFrame = o * CFrame.new(0, 2.1, -3.5), Color = Props.CLOTH[4], Material = Enum.Material.Fabric })
+						part(m, { Size = Vector3.new(0.25, 6, 0.25), CFrame = o * CFrame.new(-2.7, 3, -0.2), Color = COLORS.trunkDark, Material = Enum.Material.Wood })
+						part(m, { Size = Vector3.new(0.1, 1.1, 1.9), CFrame = o * CFrame.new(-2.7, 5.3, 0.8), Color = guide.colour, Material = Enum.Material.Fabric })
+						m.Parent = folderG
+						local npc = npcAvatar(o * CFrame.new(0, 0, -1.4), guide.name, 100, { shirt = guide.colour, pants = Color3.fromRGB(70, 58, 46), skin = Color3.fromRGB(196, 150, 110) })
+						if npc then
+							npc.Parent = m
+							npc:SetAttribute("GuideTheme", guide.theme)
+							require(script.Parent.NpcDialogue).bind(npc, "travel", npc, guide.name, guide.line)
+						end
+					end
+				end
+			end
+		end
+		print("[World] island guides: " .. #folderG:GetChildren())
 		local folderW = Instance.new("Folder")
 		folderW.Name = "Wanderers"
 		folderW.Parent = workspace

@@ -119,7 +119,7 @@ function StoreView.render(panel, player)
 	Icons.make("icon_shells", s.header, UDim2.fromOffset(32, 32), UDim2.fromOffset(2, 4))
 	text(s.header, number(shells) .. " Shells", 42, 4, nil, 32, 18)
 	local perks = {}
-	for _, perk in { { "double_shells", "2x Shells" }, { "double_xp", "2x XP" }, { "double_bag", "2x Bag" }, { "island_selector", "Island choice" } } do
+	for _, perk in { { "double_shells", "2x Shells" }, { "double_xp", "2x XP" }, { "double_bag", "2x Bag" }, { "island_selector", "Island travel" } } do
 		if player:GetAttribute("Pass_" .. perk[1]) then table.insert(perks, perk[2]) end
 	end
 	text(s.header, if #perks > 0 then "Active: " .. table.concat(perks, " / ") else "Your unlocked perks will appear here", 2, 40, nil, 22, if compact then 10 else 12)

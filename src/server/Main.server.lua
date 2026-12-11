@@ -29,6 +29,7 @@ local Avatar = require(Systems.Avatar)
 local Admin = require(Systems.Admin)
 local Combat = require(Systems.Combat)
 local Tribes = require(Systems.Tribes)
+local Travel = require(Systems.Travel)
 
 -- Characters are spawned by hand (see onPlayerAdded), once the world exists and the
 -- player's save has loaded; otherwise they drop in at the map's centre before the
@@ -58,6 +59,7 @@ Events.start()
 Oxygen.start()
 Admin.start()
 Combat.start()
+Travel.start()
 
 -- Ore is counted when it's mined (Harvest.lua), everything else when picked up.
 local ORE_ITEMS = {}
@@ -70,13 +72,6 @@ Drops.setPickupCallback(function(player, itemId, amount)
 	end
 end)
 
-local respawnChoices, chosenSpawns = {}, {}
-Remotes.RespawnIsland.OnServerEvent:Connect(function(player, name)
-	local pending = respawnChoices[player]
-	if not pending or not player:GetAttribute("Pass_island_selector") or type(name) ~= "string" then return end
-	if name == "Usual spawn" then pending.done = true; return end
-	if pending.spots[name] then chosenSpawns[player] = pending.spots[name]; pending.done = true end
-end)
 
 local function onCharacterAdded(player: Player, character: Model)
 	task.spawn(Avatar.dress, player, character)
@@ -88,8 +83,8 @@ local function onCharacterAdded(player: Player, character: Model)
 	character:WaitForChild("UpperTorso", 2)
 	Inventory.reapplyAppearance(player)
 	-- Wake up at your bed, if you've slept in one and it's still standing.
-	local selected = chosenSpawns[player]
-	chosenSpawns[player] = nil
+	-- An island picked on the map while dead (Travel.lua: Island Selector pass).
+	local selected = Travel.takeSpawn(player)
 	if selected then
 		task.defer(function()
 			if character.Parent then
@@ -146,22 +141,12 @@ local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
 		Death.onDied(player, character)
-		if player:GetAttribute("Pass_island_selector") then
-			local pending = { spots = {}, done = false }
-			local names = { "Usual spawn" }
-			local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-			if spawn then pending.spots["Clover Island"] = spawn.Position + Vector3.new(0, 4, 0); table.insert(names, "Clover Island") end
-			for _, spot in WorldBuilder.SpawnSpots do
-				if not pending.spots[spot.place] then table.insert(names, spot.place) end
-				pending.spots[spot.place] = spot.at
-			end
-			respawnChoices[player] = pending
-			Remotes.RespawnIsland:FireClient(player, names)
-		end
+		-- Pick where to wake up on the map: your homes, or any island with the pass.
+		Travel.onDied(player)
 		task.delay(Config.RespawnDelay, function()
 			local deadline = os.clock() + 20
-			while player.Parent and respawnChoices[player] and not respawnChoices[player].done and os.clock() < deadline do task.wait(0.2) end
-			respawnChoices[player] = nil
+			while player.Parent and Travel.choosing(player) and os.clock() < deadline do task.wait(0.2) end
+			Travel.close(player)
 			if player.Parent and player.Character == character then
 				Avatar.load(player)
 			end

@@ -34,6 +34,7 @@ Files: `src/server/Building.lua` (place, check, build, base break/retrieve/reset
 - Surfaces: `220 * (1 + (rank-1)*0.5)` per 2x2.
 - Chests: Storage Chest 400 items, 260 HP; ore chests `260 + rank*220` HP and `400 + (rank-2)*150` items. Only the owner (and tribe, unless locked) opens it; contents are saved with the base; breaking spills them.
 - Others: Campfire 120 HP, Plant Box 220, Torch 40, Lamp 90, Bed 150, Spike Trap 160, Ladder 120 (22 tall), Tribe Totem 2500.
+- Beds are homes: build as many as you like, anywhere you can build. Placing one makes it home. Its "Homes" prompt opens the map to pick which of your beds is home (Travel.useBed); you wake there after dying.
 
 ## Breaking builds
 - Only weapons and bows break builds: `Items` sets `class` on every tool ("weapon" for slash swings: swords, clubs, Fang Blade, Soul swords, Reaper's Scythe, Ember Cleaver; "ranged" for bows and crossbows; "harvest" for the rock and harvesters) and `breaksBuilds`. Cave seals use the same rule.

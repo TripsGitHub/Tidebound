@@ -30,6 +30,12 @@ local PROFILES = {
 	["Blacksmith"] = { color = rgb(87, 59, 43), apron = true, hammer = true, goggles = true },
 	["Fish"] = { color = rgb(47, 143, 161), goggles = true, bag = "tank", gem = true },
 	["Curio Dealer"] = { color = rgb(109, 65, 142), hat = "tall", bag = "satchel", gem = true },
+	-- Island guides (Travel.lua): boatmen, each in their islands' colours, with an oar.
+	["Shore Guide"] = { color = rgb(58, 132, 168), hat = "straw", bag = "satchel", rope = true, oar = true },
+	["Hill Guide"] = { color = rgb(86, 126, 62), hat = "cap", bag = "pack", oar = true },
+	["Frost Guide"] = { color = rgb(150, 186, 214), hat = "hood", shoulders = true, rope = true, oar = true },
+	["Ember Guide"] = { color = rgb(170, 64, 36), hat = "tall", goggles = true, gem = true, oar = true },
+	["Marsh Guide"] = { color = rgb(96, 112, 58), hat = "hood", bag = "satchel", rope = true, oar = true },
 }
 Outfits.profiles = PROFILES
 -- R15 reference part sizes the meshes were modelled for.
@@ -59,6 +65,11 @@ local GEAR: { [string]: { { any } } } = {
 	["Blacksmith"] = { { "gear_goggles", { Lens = rgb(60, 40, 30) } }, { "gear_apron_leather" }, { "gear_hammer" } },
 	["Fish"] = { { "gear_goggles", { Lens = rgb(70, 190, 190) } }, { "gear_tank", { Main = rgb(70, 150, 160) } } },
 	["Curio Dealer"] = { { "gear_widehat", { Main = plum } }, { "gear_cape", { Main = plum, Gem = rgb(80, 210, 200) } }, { "gear_satchel" } },
+	["Shore Guide"] = { { "gear_strawhat" }, { "gear_scarf", { Main = rgb(58, 150, 176) } }, { "gear_satchel" }, { "gear_rope" } },
+	["Hill Guide"] = { { "gear_cap", { Main = rgb(86, 126, 62) } }, { "gear_scarf", { Main = rgb(150, 112, 64) } }, { "gear_pack" }, { "gear_belt" } },
+	["Frost Guide"] = { { "gear_hood", { Main = rgb(196, 214, 230) } }, { "gear_mantle", { Main = rgb(150, 186, 214), Gem = rgb(170, 230, 255) } }, { "gear_rope" } },
+	["Ember Guide"] = { { "gear_goggles", { Lens = rgb(240, 150, 50) } }, { "gear_cape", { Main = rgb(150, 50, 30), Gem = rgb(255, 140, 50) } }, { "gear_belt" } },
+	["Marsh Guide"] = { { "gear_hood", { Main = rgb(96, 112, 58) } }, { "gear_apron_leather" }, { "gear_satchel" }, { "gear_rope" } },
 }
 Outfits.gear = GEAR
 
@@ -94,8 +105,38 @@ local function meshApply(model: Model, role: string): boolean
 	return true
 end
 
+-- A guide's oar, slung across the back: a long shaft and a flat blade, welded on.
+local function addOar(model: Model)
+	local torso = model:FindFirstChild("UpperTorso") :: BasePart?
+	if not torso then return end
+	local oar = Instance.new("Model")
+	oar.Name = "GuideOar"
+	local back = torso.Size.Z / 2 + 0.22
+	local tilt = CFrame.new(0, 0.1, back) * CFrame.Angles(0, 0, math.rad(32))
+	for _, spec in {
+		{ "Shaft", Vector3.new(0.18, 5.2, 0.18), CFrame.new(0, 0, 0), rgb(122, 86, 52), Enum.PartType.Cylinder },
+		{ "Blade", Vector3.new(0.62, 1.5, 0.12), CFrame.new(0, -2.75, 0), rgb(150, 108, 64) },
+		{ "Grip", Vector3.new(0.3, 0.42, 0.3), CFrame.new(0, 2.6, 0), rgb(84, 58, 36) },
+		{ "Band", Vector3.new(0.26, 0.18, 0.26), CFrame.new(0, -1.9, 0), brass },
+	} do
+		local p = Instance.new("Part")
+		p.Name = spec[1]
+		p.Size = if spec[5] then Vector3.new(spec[2].Y, spec[2].X, spec[2].Z) else spec[2]
+		p.Shape = spec[5] or Enum.PartType.Block
+		p.CFrame = torso.CFrame * tilt * spec[3] * (if spec[5] then CFrame.Angles(0, 0, math.pi / 2) else CFrame.new())
+		p.Color = spec[4]
+		p.Material = if spec[1] == "Band" then Enum.Material.Metal else Enum.Material.Wood
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, false, true
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1, weld.Parent = torso, p, p
+		p.Parent = oar
+	end
+	oar.Parent = model
+end
+
 function Outfits.apply(model: Model, role: string)
 	if model:FindFirstChild("RoleOutfit") then return end
+	if PROFILES[role] and PROFILES[role].oar then addOar(model) end
 	if meshApply(model, role) then return end
 	local profile = PROFILES[role]
 	local torso, head = model:FindFirstChild("UpperTorso"), model:FindFirstChild("Head")

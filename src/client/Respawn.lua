@@ -8,8 +8,6 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local UIKit = require(script.Parent.UIKit)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local selector: Frame?
 
 local Respawn = {}
 
@@ -98,7 +96,6 @@ local function close()
 end
 
 local function open()
-	if selector then selector:Destroy(); selector = nil end
 	if not closed then
 		return
 	end
@@ -142,21 +139,6 @@ end
 
 function Respawn.start()
 	build()
-	Remotes.RespawnIsland.OnClientEvent:Connect(function(names)
-		if selector then selector:Destroy() end
-		gui.Enabled = true
-		local panel = UIKit.panel({ Parent = gui, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(math.min(360, workspace.CurrentCamera.ViewportSize.X - 24), math.min(330, workspace.CurrentCamera.ViewportSize.Y - 40)), ZIndex = 5 })
-		selector = panel
-		UIKit.label({ Parent = panel, Text = "Choose your shore", Size = UDim2.new(1, 0, 0, 36), TextSize = 20, ZIndex = 6 })
-		local list = UIKit.new("ScrollingFrame", { Parent = panel, Position = UDim2.fromOffset(12, 42), Size = UDim2.new(1, -24, 1, -54), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 6 }, { UIKit.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
-		for i, name in names do
-			UIKit.button({ Parent = list, Text = name, LayoutOrder = i, Size = UDim2.new(1, -8, 0, 34), BackgroundColor3 = UIKit.Colors.cardDark, TextSize = 16, ZIndex = 7 }, function()
-				Remotes.RespawnIsland:FireServer(name)
-				panel:Destroy()
-				selector = nil
-			end)
-		end
-	end)
 	if player.Character then
 		task.spawn(watch, player.Character)
 	end

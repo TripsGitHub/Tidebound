@@ -1,6 +1,7 @@
 # Survival
 
-- 2026-12-05: Island Selector owners receive a shore picker on death (usual spawn, Clover and available WorldBuilder safe spawn spots). Server validates choices against its own list and ownership. After the normal respawn delay it waits up to 20 more seconds for a choice, then uses usual spawning. Selected shores override bed/tribe for that respawn only.
+- Waking up after dying is picked on the map (Travel.lua + client PlacePicker.lua, places in shared Places.lua). Every bed you own is a home. The map shows when there is a choice: two or more homes, or the Island Selector pass (adds all 13 islands in Places.ISLANDS). "Usual spawn" skips it. The server waits up to Places.DeathChoiceSeconds after the respawn delay. An island pick overrides bed and tribe spawn for that respawn; a home pick becomes your home.
+- Travel (2026-12-11): Island Selector owners press G or the Travel button over the minimap to pick any island or home on the map, every Places.HopCooldown (300 s), never while combat tagged; they hold still for Places.HopChannel (3 s) and moving or taking damage cancels. Island guides (Places.GUIDES: Shore, Hill, Frost, Ember, Marsh) stand on islands in workspace.Guides; "Where to?" opens the map with the islands of their theme, free, one trip per Places.GuideCooldown (60 s). Landings are WorldBuilder.TravelSpots (one flat spot per island; Clover lands at the spawn).
 
 Files: `src/server/Survival.lua` (hunger, eating, heal pool), `src/server/Oxygen.lua` (air), `src/server/Death.lua`, `src/client/Respawn.lua`, `src/shared/Config.lua`.
 

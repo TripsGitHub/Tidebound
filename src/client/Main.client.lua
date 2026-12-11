@@ -155,6 +155,7 @@ require(script.Parent.HudToggle).init(UI.root :: ScreenGui)
 require(script.Parent.CameraTurn).start()
 require(script.Parent.Culling).start()
 require(script.Parent.Respawn).start()
+require(script.Parent.PlacePicker).start()
 require(script.Parent.Guide).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 

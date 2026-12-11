@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-11: Travel on the map. New shared map picker (client PlacePicker.lua, server Travel.lua, shared Places.lua) for every place choice. Island Selector pass now covers 13 islands (adds Frost, Ember, Silver Crags, Gold Mesa, Old Ruins), opens a map with island cards (danger, blurb), and lets owners travel from anywhere every 5 minutes out of combat (G or the Travel button over the minimap, 3 s hold-still). Every bed you own is a home; with two or more, the bed opens the map to pick home, and dying lets you pick which home to wake at. Five themed island guides (Shore, Hill, Frost, Ember, Marsh) give free trips to their theme's islands, with new set 9 gear tints and an oar. Removed the old block stand-in body that the Clover Supply Trader stood on.
+
 - 2026-12-05: Added server-enforced gear requirements allowing one material tier early, inventory level labels, save/level-reset checks, and level-1 Lucky Starter exception. Verified all item boundaries and equip/save enforcement.
 
 - 2026-12-05: Meteor showers now target main named islands instead of landmarks/outposts. Clover, unnamed islets, offshore rocks and the Maw hub are excluded; crowded-island retries stay within the eligible island list.
