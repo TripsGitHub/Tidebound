@@ -20,13 +20,15 @@ local RunService = game:GetService("RunService")
 local AdminList = {}
 
 -- Head admins by UserId (find one in a profile's URL: roblox.com/users/<UserId>/profile).
-local HEAD_ADMINS: { number } = {}
+local HEAD_ADMINS: { number } = {
+	4365579, -- icemaster3148
+}
 
 -- Head admins by username. Each name is looked up ONCE, the first time a live server
 -- starts after it's added, and its UserId is pinned in the DataStore; from then on the
 -- name is never looked up again, so a later rename (or someone else taking the name)
 -- can't move it. To be exact, put the UserId in HEAD_ADMINS instead.
-local SEED_NAMES: { string } = { "icemaster3148" }
+local SEED_NAMES: { string } = {}
 
 local STORE_NAME = "TideboundAdmins_v1"
 local KEY = "admins"
