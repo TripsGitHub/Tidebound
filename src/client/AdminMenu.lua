@@ -8,6 +8,8 @@
 --             go to, bring, spectate, kill or kick them
 --   Commands  heal, god mode, invisible, time of day, events, speed, mobs, caves...
 --   Items     search any item and give yourself some
+--   Admins    who's an admin; head admins can give admin by username or UserId
+--             and take it away (the server checks; see server/AdminList.lua)
 --   Camera    free cam (WASD, Q/E down/up, right mouse to look, Shift faster) and
 --             see-everyone outlines with names through walls
 local Players = game:GetService("Players")
@@ -216,6 +218,17 @@ local function buildPlayers(page: Frame)
 					run("respawn")
 				end)
 			end
+			if player:GetAttribute("HeadAdmin") and p.userId ~= player.UserId then
+				if not p.admin then
+					act("Admin", function()
+						run("admin " .. p.userId)
+					end, C.plank)
+				elseif p.given then
+					act("Unadmin", function()
+						run("unadmin " .. p.userId)
+					end, C.bad)
+				end
+			end
 		end
 	end
 end
@@ -295,6 +308,53 @@ local function buildItems(page: Frame)
 	end
 	search:GetPropertyChangedSignal("Text"):Connect(fill)
 	refreshers.Items = fill
+end
+
+-- Admins ---------------------------------------------------------------------------
+
+local function buildAdmins(page: Frame)
+	local top = new("Frame", { Parent = page, Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 })
+	local who = new("TextBox", { Parent = top, PlaceholderText = "Username or UserId...", Text = "", Size = UDim2.new(1, -132, 1, 0), BackgroundColor3 = C.cardDark, TextColor3 = C.text, PlaceholderColor3 = C.rim, FontFace = UIKit.FontFace, TextSize = 16, ClearTextOnFocus = false }, { corner(6) })
+	local give = button({ Parent = top, Text = "Make admin", Position = UDim2.new(1, -124, 0, 0), Size = UDim2.fromOffset(124, 30), BackgroundColor3 = C.plank, TextSize = 15, TextScaled = false }, function()
+		local text = who.Text:gsub("^%s+", ""):gsub("%s+$", "")
+		if text ~= "" then
+			run("admin " .. text)
+			who.Text = ""
+			task.delay(1.5, requestState)
+		end
+	end)
+	local holder = new("Frame", { Parent = page, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 1, -38), BackgroundTransparency = 1 })
+	local list = scroller(holder)
+	refreshers.Admins = function()
+		local head = player:GetAttribute("HeadAdmin") == true
+		top.Visible = head
+		holder.Position = UDim2.fromOffset(0, if head then 38 else 0)
+		holder.Size = UDim2.new(1, 0, 1, if head then -38 else 0)
+		give.Active = head
+		for _, c in list:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		if not state or not state.admins then
+			return
+		end
+		heading(list, if head then "Given admins (saved by UserId, so renames don't matter)" else "Admins (only head admins can change this list)", 0)
+		if #state.admins == 0 then
+			heading(list, "Nobody yet. The game's owner and Studio testers are always admins.", 1)
+		end
+		for i, a in state.admins do
+			local row = UIKit.block({ Parent = list, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.card })
+			local text = ("%s  (UserId %d)%s"):format(a.name, a.userId, if a.head then "  head admin" else "")
+			label({ Parent = row, Text = text, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -110, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+			if head and not a.head and a.userId ~= player.UserId then
+				button({ Parent = row, Text = "Remove", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(90, 24), BackgroundColor3 = C.bad, TextSize = 14, TextScaled = false }, function()
+					run("unadmin " .. a.userId)
+					task.delay(1.5, requestState)
+				end)
+			end
+		end
+	end
 end
 
 -- Camera ---------------------------------------------------------------------------
@@ -444,7 +504,7 @@ local function build(root: ScreenGui)
 	new("UIListLayout", { Parent = tabs, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
 	local body = UIKit.block({ Parent = panel, Position = UDim2.fromOffset(140, 30), Size = UDim2.new(1, -152, 1, -42), BackgroundColor3 = C.panelDark })
 	new("UIPadding", { Parent = body, PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
-	local builders = { { "Islands", buildIslands }, { "Places", buildPlaces }, { "Players", buildPlayers }, { "Commands", buildCommands }, { "Items", buildItems }, { "Camera", buildCamera } }
+	local builders = { { "Islands", buildIslands }, { "Places", buildPlaces }, { "Players", buildPlayers }, { "Commands", buildCommands }, { "Items", buildItems }, { "Admins", buildAdmins }, { "Camera", buildCamera } }
 	for i, b in builders do
 		local page = new("Frame", { Parent = body, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
 		pages[b[1]] = page
@@ -460,7 +520,7 @@ local function build(root: ScreenGui)
 end
 
 function AdminMenu.toggle()
-	if not panel then
+	if not panel or not player:GetAttribute("Admin") then
 		return
 	end
 	panel.Visible = not panel.Visible
@@ -471,12 +531,26 @@ end
 
 function AdminMenu.init(root: ScreenGui)
 	local function ready()
-		if player:GetAttribute("Admin") and not panel then
+		local isAdmin = player:GetAttribute("Admin") == true
+		if isAdmin and not panel then
 			build(root)
+		end
+		-- Admin taken away: hide the menu and its button (the server already refuses).
+		local adminButton = root:FindFirstChild("AdminButton")
+		if adminButton then
+			adminButton.Visible = isAdmin
+		end
+		if panel and not isAdmin then
+			panel.Visible = false
 		end
 	end
 	ready()
 	player:GetAttributeChangedSignal("Admin"):Connect(ready)
+	player:GetAttributeChangedSignal("HeadAdmin"):Connect(function()
+		if panel and panel.Visible and refreshers[current] then
+			refreshers[current]()
+		end
+	end)
 	Remotes.AdminState.OnClientEvent:Connect(function(s)
 		state = s
 		if panel and panel.Visible and refreshers[current] and current ~= "Items" then
