@@ -78,3 +78,4 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - Banana plants, ponds, decor settling, animal rigs, culling for frame rate.
 - 2026-12-02: scripts/publish.ps1 publishes the saved place through Open Cloud, no Studio UI needed ([[Workflow]]).
 - 2026-12-03: Surface music trimmed to calm island pieces (epic and kalimba tracks out). Intense music no longer plays for idle bosses, far-off eruptions or the eruption warning ([[Audio]]).
+- 2026-12-11: Sounds.Music.Candidates: new tracks to audition on the F7 board; never plays in game ([[Audio]]).

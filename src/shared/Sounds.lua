@@ -112,6 +112,22 @@ Sounds.Music = {
 		{ id = 1841460294, name = "Celestial Aurora", volume = 0.5 },
 		{ id = 9045934037, name = "The Night Sky (Underscore)", volume = 0.5 },
 	},
+	-- Not a mood: never plays by itself. Listed on the F7 sound board so new
+	-- tracks can be auditioned before moving them into a real list.
+	Candidates = {
+		{ id = 1837275525, name = "Pirate Island (surface)", volume = 0.45 },
+		{ id = 1842253275, name = "Smooth Sailing (surface)", volume = 0.45 },
+		{ id = 1842935236, name = "Pirate Ship (surface)", volume = 0.45 },
+		{ id = 137345906601673, name = "Dream Of A Lifetime (surface)", volume = 0.45 },
+		{ id = 9047876673, name = "Happy Adventure (surface)", volume = 0.45 },
+		{ id = 1837134419, name = "The Magical Forest (surface)", volume = 0.45 },
+		{ id = 1837134720, name = "The Magical Forest 2 (surface)", volume = 0.45 },
+		{ id = 1840482193, name = "Rain Forest (surface or marsh)", volume = 0.45 },
+		{ id = 113554213644551, name = "Fantastic Race (combat)", volume = 0.45 },
+		{ id = 1845205138, name = "Forest Chase (combat)", volume = 0.45 },
+		{ id = 1840002098, name = "Forest Darkness (night or marsh)", volume = 0.45 },
+		{ id = 1840002350, name = "Cave of Darkness (cave)", volume = 0.45 },
+	},
 } :: { [string]: { Track } }
 
 -- A mood with no tracks of its own borrows these.

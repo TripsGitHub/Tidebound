@@ -13,3 +13,4 @@ Files: `src/shared/Sounds.lua` (every sound id and volume), `src/client/Audio.lu
 - World events: eruption warning gong, meteor shower chime, boss/lair horn; event beds EventEruption (rumble, loud on Ember) and EventMeteor (shimmer).
 - Notices: Sounds.NoticeSounds picks bag full, level locked, not enough by words; else red / green / plain. Tribe join, leave and invite sounds (founding has its own sting).
 - Ore auras: Moonstone, Obsidian, Amethyst, Sunstone.
+- Music.Candidates is not a mood: tracks listed there only show on the F7 board for auditioning.
