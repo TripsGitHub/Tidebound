@@ -46,7 +46,10 @@ Sounds.Music = {
 		{ id = 1840637615, name = "Island Paradise", volume = 0.45 },
 		{ id = 1842303945, name = "Paradise Island (lush)", volume = 0.45 },
 		{ id = 9042295159, name = "Spirit Warmth", volume = 0.45 },
-		{ id = 9042293789, name = "Beginnings", volume = 0.45 },
+		{ id = 1837275525, name = "Pirate Island", volume = 0.45 },
+		{ id = 1842253275, name = "Smooth Sailing", volume = 0.45 },
+		{ id = 1837134419, name = "The Magical Forest", volume = 0.45 },
+		{ id = 137345906601673, name = "Dream Of A Lifetime", volume = 0.45 },
 	},
 	-- Night anywhere without its own night music.
 	Night = {
@@ -115,12 +118,8 @@ Sounds.Music = {
 	-- Not a mood: never plays by itself. Listed on the F7 sound board so new
 	-- tracks can be auditioned before moving them into a real list.
 	Candidates = {
-		{ id = 1837275525, name = "Pirate Island (surface)", volume = 0.45 },
-		{ id = 1842253275, name = "Smooth Sailing (surface)", volume = 0.45 },
 		{ id = 1842935236, name = "Pirate Ship (surface)", volume = 0.45 },
-		{ id = 137345906601673, name = "Dream Of A Lifetime (surface)", volume = 0.45 },
 		{ id = 9047876673, name = "Happy Adventure (surface)", volume = 0.45 },
-		{ id = 1837134419, name = "The Magical Forest (surface)", volume = 0.45 },
 		{ id = 1837134720, name = "The Magical Forest 2 (surface)", volume = 0.45 },
 		{ id = 1840482193, name = "Rain Forest (surface or marsh)", volume = 0.45 },
 		{ id = 113554213644551, name = "Fantastic Race (combat)", volume = 0.45 },
