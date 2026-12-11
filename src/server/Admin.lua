@@ -1,6 +1,6 @@
 -- Admin commands for testing. Type them in chat, starting with / (or ; on old chat).
 -- Who can use them: everyone in a Studio playtest, the game's owner (or a group owner)
--- in a live server, and anyone whose UserId is in ADMINS below.
+-- in a live server, head admins, and anyone given admin (see server/AdminList.lua).
 --
 --   /cmds                      list the commands
 --   /tp <island>               go to an island (first letters are enough: /tp ember)
@@ -20,12 +20,13 @@
 --   /kill <player>  /kick <player>  /respawn [player]
 --   /mob <kind> [n]            spawn a herd of animals next to you (/mob list)
 --   /cleardrops                remove every loose drop on the ground
+--   /admin <player|UserId>     give admin (head admins only; saved by UserId)
+--   /unadmin <player|UserId>   take it away again (head admins only)
 -- Admins also get the admin menu (the Admin button, or F4): every island, every
 -- command, free cam, spectating and a live list of players (client/AdminMenu.lua).
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -39,20 +40,18 @@ local Survival = require(Systems.Survival)
 local WorldBuilder = require(Systems.WorldBuilder)
 local AnimalDefs = require(Shared.Animals)
 
--- Extra admins for live servers, by UserId (find yours in your profile's URL).
-local ADMINS: { number } = {}
+local AdminList = require(Systems.AdminList)
 
 local Admin = {}
 
-local function isAdmin(player: Player): boolean
-	if RunService:IsStudio() or table.find(ADMINS, player.UserId) then
-		return true
-	end
-	if game.CreatorType == Enum.CreatorType.User then
-		return player.UserId == game.CreatorId
-	end
-	local ok, rank = pcall(player.GetRankInGroup, player, game.CreatorId)
-	return ok and rank >= 255
+-- Checked again on every command and every admin menu request.
+local isAdmin = AdminList.isAdmin
+
+-- The attributes the client reads to show the menu (and its Admins tab). Only a hint:
+-- the server never trusts them.
+local function syncAttributes(player: Player)
+	player:SetAttribute("Admin", isAdmin(player))
+	player:SetAttribute("HeadAdmin", AdminList.isHead(player))
 end
 
 local function tell(player: Player, text: string, kind: string?)
@@ -440,6 +439,52 @@ commands.cleardrops = function(player)
 	tell(player, ("Cleared %d drops"):format(n))
 end
 
+commands.admin = function(player, args)
+	local who = table.concat(args, " ")
+	if who == "" then
+		tell(player, "Usage: /admin <player or UserId>", "warn")
+		return
+	end
+	if not AdminList.isHead(player) then
+		tell(player, "Only head admins can give admin", "warn")
+		return
+	end
+	local id, name = AdminList.resolve(who)
+	if not id then
+		tell(player, "No Roblox account called '" .. who .. "'", "warn")
+		return
+	end
+	local ok, msg = AdminList.grant(player, id, name or who)
+	tell(player, msg, if ok then "good" else "warn")
+	local target = Players:GetPlayerByUserId(id)
+	if ok and target then
+		tell(target, "You're now an admin: press F4 or the Admin button")
+	end
+end
+
+commands.unadmin = function(player, args)
+	local who = table.concat(args, " ")
+	if who == "" then
+		tell(player, "Usage: /unadmin <player or UserId>", "warn")
+		return
+	end
+	if not AdminList.isHead(player) then
+		tell(player, "Only head admins can take admin away", "warn")
+		return
+	end
+	local id = tonumber(who)
+	if not id then
+		local online = findPlayer(who)
+		id = if online then online.UserId else AdminList.resolve(who)
+	end
+	if not id then
+		tell(player, "No Roblox account called '" .. who .. "'", "warn")
+		return
+	end
+	local ok, msg = AdminList.revoke(player, id)
+	tell(player, msg, if ok then "good" else "warn")
+end
+
 commands.tpxyz = function(player, args)
 	local x, y, z = tonumber(args[1]), tonumber(args[2]), tonumber(args[3])
 	if x and y and z then
@@ -504,6 +549,11 @@ local function adminState(): any
 		table.insert(mobs, name)
 	end
 	table.sort(mobs)
+	local admins = AdminList.list()
+	local given = {}
+	for _, a in admins do
+		given[a.userId] = not a.head
+	end
 	local players = {}
 	for _, p in Players:GetPlayers() do
 		local h = humanoid(p)
@@ -528,10 +578,13 @@ local function adminState(): any
 			where = if r then (if best <= 40 then near else "at sea near " .. tostring(near)) else "not spawned",
 			pos = if r then r.Position else nil,
 			god = p:GetAttribute("God") == true,
+			admin = isAdmin(p),
+			head = AdminList.isHead(p),
+			given = given[p.UserId] == true,
 		})
 	end
 	local okP, placeList = pcall(places)
-	return { places = if okP then placeList else {}, islands = islands, mobs = mobs, players = players, items = (function()
+	return { admins = admins, places = if okP then placeList else {}, islands = islands, mobs = mobs, players = players, items = (function()
 		local ids = {}
 		for id, item in Items do
 			if type(item) == "table" and type(item.name) == "string" then
@@ -567,6 +620,13 @@ local function run(player: Player, text: string)
 end
 
 function Admin.start()
+	AdminList.start()
+	-- Given or taken admin (here or on another server): update everyone online.
+	AdminList.Changed:Connect(function()
+		for _, p in Players:GetPlayers() do
+			syncAttributes(p)
+		end
+	end)
 	-- The admin menu: commands typed into it, and the state it shows.
 	Remotes.AdminRun.OnServerEvent:Connect(function(player, text)
 		if type(text) ~= "string" or #text > 200 or not isAdmin(player) then
@@ -609,7 +669,7 @@ function Admin.start()
 	end
 	-- Old chat, or typing ;tp instead of /tp.
 	local function hook(player: Player)
-		player:SetAttribute("Admin", isAdmin(player))
+		syncAttributes(player)
 		player.Chatted:Connect(function(text)
 			if text:sub(1, 1) == ";" or TextChatService.ChatVersion ~= Enum.ChatVersion.TextChatService then
 				if text:sub(1, 1) == ";" or text:sub(1, 1) == "/" then
