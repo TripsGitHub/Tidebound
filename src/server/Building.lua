@@ -284,6 +284,9 @@ function builders.SpikeTrap(model: Model, cf: CFrame, size: Vector3)
 		if who and who.UserId == model:GetAttribute("OwnerId") then
 			return
 		end
+		if who and require(script.Parent.SpawnProtection).isProtected(who) then
+			return
+		end
 		if (last[m :: Model] or 0) + 1 > os.clock() then
 			return
 		end

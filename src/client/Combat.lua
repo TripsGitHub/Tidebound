@@ -218,6 +218,28 @@ function Combat.init(root: ScreenGui)
 		end
 	end)
 
+	-- While other players can't hurt you (server SpawnProtection.lua): a calm green
+	-- line in the same spot, with the time left. Hidden if a combat warning shows.
+	local protLine = UIKit.label({ Parent = root, Name = "ProtectionLine", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(780, 22), Text = "", TextScaled = false, TextSize = 18, TextColor3 = Color3.fromRGB(170, 236, 150), Visible = false })
+	local P = Config.NewPlayerProtection
+	task.spawn(function()
+		while true do
+			local now = workspace:GetServerTimeNow()
+			local newbieUntil, shieldUntil = player:GetAttribute("ProtectedUntil"), player:GetAttribute("ShieldUntil")
+			local text = nil
+			if type(newbieUntil) == "number" and newbieUntil > now then
+				text = string.format("New-player protection: %d min left or until level %d. Attacking anyone ends it.", math.ceil((newbieUntil - now) / 60), P.untilLevel)
+			elseif type(shieldUntil) == "number" and shieldUntil > now then
+				text = string.format("Respawn shield: %ds. Attacking ends it.", math.ceil(shieldUntil - now))
+			end
+			protLine.Visible = text ~= nil and player:GetAttribute("Protected") == true and not warning.Visible
+			if text and protLine.Text ~= text then
+				protLine.Text = text
+			end
+			task.wait(0.5)
+		end
+	end)
+
 	-- Kill feed, left side, just right of the quest card (newest on top).
 	feed = new("Frame", { Parent = root, Name = "KillFeed", Position = UDim2.fromOffset(360, 164), Size = UDim2.fromOffset(360, 160), BackgroundTransparency = 1 }, {
 		new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),

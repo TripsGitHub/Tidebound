@@ -249,6 +249,10 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 	else
 		new("TextLabel", { Parent = combatBadge, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "X", TextScaled = true, TextColor3 = rgb(236, 50, 42), TextStrokeTransparency = 0, FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Heavy), ZIndex = 8 })
 	end
+	-- Protected (new player or just respawned, server SpawnProtection.lua): a pale
+	-- shield first in the row, so attackers can see why their hits don't land.
+	local protBadge = new("Frame", { Parent = badgeRow, LayoutOrder = -1, Size = UDim2.fromOffset(34, 36), BackgroundTransparency = 1, Visible = false })
+	shieldShape(protBadge, rgb(236, 244, 228), rgb(34, 92, 46))
 	local shield = new("Frame", { Parent = badgeRow, LayoutOrder = 1, Size = UDim2.fromOffset(34, 36), BackgroundTransparency = 1 })
 	local shieldParts = shieldShape(shield, rgb(38, 112, 226), rgb(12, 30, 72))
 	local vsPlayer = pctLabel(shield)
@@ -309,7 +313,9 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		shield.Visible, slime.Visible = m > 0 or p > 0, m > 0 or p > 0
 		local fighting = plr:GetAttribute("InCombat") == true
 		combatBadge.Visible = fighting
-		badgeRow.Visible = not npc and (m > 0 or p > 0 or anyBoost or fighting)
+		local protected = plr:GetAttribute("Protected") == true
+		protBadge.Visible = protected
+		badgeRow.Visible = not npc and (m > 0 or p > 0 or anyBoost or fighting or protected)
 		local function fmt(n: number)
 			return (if n == math.floor(n) then tostring(n) else string.format("%.1f", n)) .. "%"
 		end
@@ -326,6 +332,7 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		plr:GetAttributeChangedSignal("BoostRegen"):Connect(armour),
 		plr:GetAttributeChangedSignal("Heavy"):Connect(armour),
 		plr:GetAttributeChangedSignal("InCombat"):Connect(armour),
+		plr:GetAttributeChangedSignal("Protected"):Connect(armour),
 		plr:GetAttributeChangedSignal("Level"):Connect(refresh),
 		plr:GetAttributeChangedSignal("Nameplate"):Connect(restyle),
 		plr:GetAttributeChangedSignal("Title"):Connect(restyle),

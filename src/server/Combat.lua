@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 local Items = require(Shared.Items)
+local SpawnProtection = require(script.Parent.SpawnProtection)
 
 local Combat = {}
 
@@ -58,11 +59,15 @@ function Combat.canHurt(attacker: Player, victim: Player): (boolean, string?)
 	if tribe ~= nil and tribe == victim:GetAttribute("Tribe") then
 		return false, "You can't hurt your own tribe"
 	end
+	if SpawnProtection.isProtected(victim) then
+		return false, SpawnProtection.reason(victim)
+	end
 	return true
 end
 
 -- A player hit another player: tag both and remember who did it.
 function Combat.playerHit(attacker: Player, victim: Player, itemId: string?)
+	SpawnProtection.attacked(attacker)
 	setTag(attacker)
 	setTag(victim)
 	lastHit[victim] = { by = attacker, item = itemId, at = os.clock() }
@@ -74,6 +79,7 @@ function Combat.buildingHit(attacker: Player, ownerId: number?)
 	if ownerId == nil or ownerId == attacker.UserId then
 		return
 	end
+	SpawnProtection.attacked(attacker)
 	setTag(attacker)
 	local owner = Players:GetPlayerByUserId(ownerId)
 	if owner then
@@ -122,9 +128,11 @@ function Combat.removePlayer(player: Player)
 	tagUntil[player] = nil
 	lastHit[player] = nil
 	lastPos[player] = nil
+	SpawnProtection.removePlayer(player)
 end
 
 function Combat.start()
+	SpawnProtection.start()
 	task.spawn(function()
 		while true do
 			task.wait(0.25)

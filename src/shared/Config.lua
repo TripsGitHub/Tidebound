@@ -65,6 +65,12 @@ Config.CombatHealChunk = Config.HealChunk
 -- for CombatTagSeconds. Leaving the game while tagged drops your held tool and armour
 -- where you stood.
 Config.CombatTagSeconds = 15
+-- New-player protection (server SpawnProtection.lua): other players can't hurt you
+-- until you reach untilLevel or have played `minutes` with it on, whichever comes
+-- first. Attacking a player or a building ends it for good.
+Config.NewPlayerProtection = { untilLevel = 10, minutes = 30 }
+-- Every spawn and respawn: this many seconds nobody can hurt you (ends if you attack).
+Config.RespawnShieldSeconds = 10
 Config.RespawnDelay = 6 -- seconds from dying to washing ashore (the screen circles shut meanwhile)
 -- Flat icons drawn for the damage markers and the in-combat badge (assets/icons,
 -- uploaded to Roblox). 0 = not uploaded yet: a drawn stand-in is used instead.
