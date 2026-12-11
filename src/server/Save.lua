@@ -103,6 +103,7 @@ local function snapshot(player: Player): { [string]: any }?
 		cosmetics = player:GetAttribute("Cosmetics"),
 		trail = player:GetAttribute("Trail"),
 		nameplate = player:GetAttribute("Nameplate"),
+		protection = require(script.Parent.SpawnProtection).export(player),
 	}
 end
 
@@ -198,6 +199,7 @@ function Save.load(player: Player): boolean
 		if data.base then
 			Building.load(player, data.base)
 		end
+		require(script.Parent.SpawnProtection).load(player, data.protection)
 	end
 	loaded[player] = true
 	player:SetAttribute("DataLoaded", true)

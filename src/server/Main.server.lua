@@ -211,6 +211,8 @@ local function onPlayerAdded(player: Player)
 	if not player.Parent then
 		return
 	end
+	-- New-player protection (a no-op if their save already started it).
+	require(Systems.SpawnProtection).load(player, nil)
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
 	end)
