@@ -406,6 +406,26 @@ RunService.RenderStepped:Connect(function()
 		if at then
 			cf, onBuild = at, on
 		end
+	elseif item.structure == "Ladder" and hit.Normal.Y < 0.5 then
+		-- Aimed at a wall or a cliff: stand the ladder against it, facing out, feet on
+		-- the ground below. (Snapping it to the grid like everything else pushed it
+		-- half into the wall, and aiming high left it hanging; neither could be climbed.)
+		local n = Vector3.new(hit.Normal.X, 0, hit.Normal.Z)
+		n = if n.Magnitude > 0.05 then n.Unit else Vector3.zAxis
+		local rot = Structures.snapRotation(math.deg(math.atan2(-n.X, -n.Z)))
+		local facing = CFrame.Angles(0, math.rad(rot), 0)
+		local out = -facing.LookVector
+		if out:Dot(n) < 0 then
+			out = -out
+		end
+		local at = hit.Position + out * 1.05
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = exclude
+		local down = workspace:Raycast(at + Vector3.new(0, 1, 0), Vector3.new(0, -60, 0), params)
+		local y = if down then down.Position.Y else hit.Position.Y - size.Y / 2
+		cf = CFrame.new(at.X, y + size.Y / 2, at.Z) * facing
+		onBuild = down ~= nil and buildOf(down.Instance) ~= nil
 	end
 
 	ghost.CFrame = cf

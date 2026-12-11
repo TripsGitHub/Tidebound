@@ -33,3 +33,4 @@ Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/serv
 - Seagulls (client, Wildlife.lua): up to 10 in daytime (`MAX_GULLS`), spawned in flocks of 2 to 4 within 70 studs. Each circles (radius 22 to 50) at a height 16 to 28 studs above the highest thing under its circle and a ring 6 studs outside it (terrain, trees, rocks, buildings; invisible parts ignored; never below sea level 0). Two or three gulls' heights are re-checked every 2 seconds, so new walls lift them; they climb fast and sink slowly. Bodies and wings are smooth ovals (sphere SpecialMesh).
 
 Related: [[World events]], [[Animals and bosses]], [[Open issues]]
+- Plants (WorldSettle PLANT_SINK: Bush, CropPatch, wild crops) are set so their lowest point sits just under the ground at their middle and lean 70% with the slope. Wild crops (WorldBuilder makeWildCrop) are lumpy soil mounds with carrot frond fans, potato leaf clumps with flowers, or melon vines.

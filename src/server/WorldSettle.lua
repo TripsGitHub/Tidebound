@@ -61,7 +61,46 @@ local function gaps(cf: CFrame, size: Vector3): (number?, number?, number)
 	return lo, hi, n
 end
 
+-- Plants sit on the ground, not in it: the pivot is put so the model's lowest point
+-- is just under the ground at its middle, and it leans most of the way with the slope
+-- (on a hillside the uphill half used to be buried and the downhill half hanging).
+-- Bushes may sink a little more, like they have roots.
+local PLANT_SINK = { Bush = 0.3, CropPatch = 0.15, WildCarrots = 0.1, WildPotatoes = 0.1, WildMelons = 0.1 }
+local function settlePlant(m: Model, fix: boolean, floating: { Result }, buried: { Result })
+	local pivot = m:GetPivot()
+	local bbCf, size = m:GetBoundingBox()
+	local lift = pivot.Position.Y - (bbCf.Position.Y - size.Y / 2) -- pivot above the lowest point
+	local from = Vector3.new(pivot.X, bbCf.Position.Y + size.Y / 2 + 4, pivot.Z)
+	local hit = workspace:Raycast(from, Vector3.new(0, -(size.Y + 30), 0), params)
+	if not hit then
+		return
+	end
+	local normal = if hit.Normal.Y > 0.55 then hit.Normal else Vector3.yAxis
+	local up = Vector3.yAxis:Lerp(normal, 0.7).Unit
+	local look = pivot.LookVector
+	local right = look:Cross(up)
+	right = if right.Magnitude > 0.05 then right.Unit else Vector3.xAxis
+	local at = hit.Position + up * (lift - (PLANT_SINK[m.Name] or 0.1))
+	local target = CFrame.fromMatrix(at, right, up)
+	local gap = pivot.Position.Y - at.Y
+	if math.abs(gap) < 0.12 and pivot.UpVector:Dot(up) > 0.995 then
+		return
+	end
+	if gap > 0.6 then
+		table.insert(floating, { name = m:GetFullName(), gap = gap, at = pivot.Position })
+	elseif gap < -0.3 then
+		table.insert(buried, { name = m:GetFullName(), gap = gap, at = pivot.Position })
+	end
+	if fix then
+		m:PivotTo(target)
+	end
+end
+
 local function settleModel(m: PVInstance, kind: string, fix: boolean, floating: { Result }, buried: { Result })
+	if kind == "prop" and PLANT_SINK[m.Name] and m:IsA("Model") then
+		settlePlant(m, fix, floating, buried)
+		return
+	end
 	local cf, size
 	if m:IsA("Model") then
 		cf, size = m:GetBoundingBox()

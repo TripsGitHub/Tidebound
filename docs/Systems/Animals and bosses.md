@@ -24,6 +24,11 @@ Every attack is telegraphed by a dark red circle on the floor. Under half health
 | Magma Golem | 8500 | 48 | fireballs that leave lava, ground stamp | Golem Heart, epic crate 2, mythic crate 50%, key fragments 1-2, obsidian 2-4, amethyst 50% |
 - Boss parts go to the Blacksmith (see [[Traders and shop]]).
 
+## Movement and animation
+- The server moves animals (Animals.lua step, 15 Hz, only within 250 studs of a player) and turns them smoothly; bosses are also posed on the server.
+- Ordinary animals are drawn by each client (`src/client/AnimalAnim.lua`): each part carries its rest place and limb info as attributes (Rest, Limb, Joint, Side, Front, Sideways, Merged; model ClientAnim, Stride, Biting). The client glides the model after the invisible PivotRoot and swings legs by distance covered.
+- Limb names: the first capitalised word of the part name before any "_" (LegBL_Hoof is a leg, grouped with the other LegBL pieces). Wolf and Goat one-piece "Leg" meshes are replaced by four built legs at spawn (SPLIT_LEGS). One-piece legs down the middle (crab, turtle, beetle, crawler) scuttle.
+
 ## Lair gates
 - A heavy iron gate shuts each lair. One prompt on the lock: hold E with a Maw Key; the key is used up and the gate stays open 60s for everyone. From the lair side the same prompt opens it free. The lever is decoration (no prompt, not solid).
 - Maw Key: 3 Key Fragments + 4 Gold Bars (before the 0.85 multiplier), real level 24. Key Fragments drop from Cave Slimes, Cave Crawlers and bosses.

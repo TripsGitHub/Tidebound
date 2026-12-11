@@ -526,9 +526,51 @@ local function pickWanderTarget(s: State): Vector3?
 	return nil
 end
 
+-- Some animal meshes have all four legs in one piece ("Leg"), which can only move
+-- as a block, so they looked like they slid along with frozen legs. Four-legged
+-- ones get that piece swapped for four real legs (thigh, shin and paw each, in the
+-- mesh's colour) at its corners, which step one by one (client AnimalAnim.lua).
+local SPLIT_LEGS = { Wolf = { paw = Color3.fromRGB(70, 62, 58) }, Goat = { paw = Color3.fromRGB(64, 56, 48) } }
+local function splitLegs(model: Model, kind: string)
+	local spec = SPLIT_LEGS[kind]
+	local leg = model:FindFirstChild("Leg") :: BasePart?
+	if not spec or not leg then
+		return
+	end
+	local frame = model:GetPivot()
+	local cf = frame:ToObjectSpace(leg.CFrame)
+	local size = leg.Size
+	local centre = frame:PointToWorldSpace(cf.Position)
+	local w = math.clamp(size.X * 0.24, 0.35, 0.75)
+	local top = size.Y / 2
+	for _, corner in { { "FL", -1, -1 }, { "FR", 1, -1 }, { "BL", -1, 1 }, { "BR", 1, 1 } } do
+		local x = corner[2] * (size.X / 2 - w * 0.6)
+		local z = corner[3] * (size.Z / 2 - w * 0.75)
+		local function piece(name: string, sz: Vector3, y: number, colour: Color3)
+			local p = Instance.new("Part")
+			p.Name = "Leg" .. corner[1] .. "_" .. name
+			p.Size = sz
+			p.CFrame = CFrame.new(centre) * (frame - frame.Position) * CFrame.new(x, y, z)
+			p.Color = colour
+			p.Material = leg.Material
+			p.Anchored, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, true
+			p.CanQuery = true
+			p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+			p.Parent = model
+		end
+		local thigh = size.Y * 0.55
+		local shin = size.Y * 0.42
+		piece("Thigh", Vector3.new(w * 1.1, thigh, w * 1.35), top - thigh / 2, leg.Color)
+		piece("Shin", Vector3.new(w * 0.75, shin, w * 0.8), top - thigh - shin / 2 + 0.1, leg.Color:Lerp(spec.paw, 0.25))
+		piece("Paw", Vector3.new(w * 0.95, size.Y * 0.1, w * 1.2), -top + size.Y * 0.05, spec.paw)
+	end
+	leg:Destroy()
+end
+
 local function spawnAnimal(kind: string, home: Vector3): Model
 	local def = AnimalDefs[kind]
 	local model = (builders[def.model or kind] or builders[kind])()
+	splitLegs(model, def.model or kind)
 	if def.scale then
 		model:ScaleTo(model:GetScale() * def.scale)
 	end
@@ -600,11 +642,13 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			-- Mesh parts can carry a colour after the role ("EyeEyeDark"): the first word counts.
-			local n = if string.find(p.Name, "_") then p.Name else (string.match(p.Name, "^%u%l*") or p.Name)
+			-- Ordinary animals: "LegBL_Hoof" is part of leg BL (all its pieces bend together).
+			local base = string.match(p.Name, "^([^_]+)") or p.Name
+			local n = if string.find(p.Name, "_") and def.boss then p.Name else (string.match(base, "^%u%l*") or base)
 			local kind = if n == "Leg" then "leg" elseif n == "Arm" or n == "Fist" or n == "Claw" or n == "Mandible" or n == "Fang" then "arm" elseif n == "Head" or n == "Snout" or n == "Eye" or n == "Ear" or n == "Horn" or n == "Beard" then "head" elseif n == "Tail" then "tail" else nil
 			if kind then
 				local rest = pivot:ToObjectSpace(p.CFrame)
-				table.insert(limbs, { part = p, rest = rest, kind = kind, side = if rest.Position.X >= 0 then 1 else -1, front = rest.Position.Z < 0 })
+				table.insert(limbs, { part = p, rest = rest, kind = kind, side = if rest.Position.X >= 0 then 1 else -1, front = rest.Position.Z < 0, group = if base ~= n then base else nil })
 			elseif def.boss and p.Name ~= "HumanoidRootPart" and p.Name ~= "PivotRoot" then
 				-- A boss's trunk moves too: it leans, crouches and breathes (see bodyPose).
 				local rest = pivot:ToObjectSpace(p.CFrame)
@@ -648,12 +692,59 @@ local function spawnAnimal(kind: string, home: Vector3): Model
 				l.sideways = math.abs(dir.Y) < 0.6
 			end
 		end
+		-- A leg in pieces (thigh, shin, hoof) bends as one, at the hip of its top piece.
+		local tops = {}
+		for _, l in limbs do
+			if l.group and l.joint then
+				local cur = tops[l.group]
+				if not cur or l.rest.Position.Y > cur.rest.Position.Y then
+					tops[l.group] = l
+				end
+			end
+		end
+		for _, l in limbs do
+			local t = l.group and tops[l.group]
+			if t then
+				l.joint, l.sideways, l.side, l.front = t.joint, t.sideways, t.side, t.front
+			end
+		end
 	end
 	-- How far the pivot sits above the lowest point of the model, so it's always
 	-- stood on the ground rather than sunk into it, and how wide it is for walls.
 	local bbCf, bbSize = model:GetBoundingBox()
 	local foot = math.max(0, model:GetPivot().Position.Y - (bbCf.Position.Y - bbSize.Y / 2))
 	local radius = math.clamp(math.max(bbSize.X, bbSize.Z) * 0.35, 1, 6)
+	-- Ordinary animals are drawn by every client (client AnimalAnim.lua): the server
+	-- only moves the model, and each client glides it smoothly between those moves and
+	-- swings its legs, head and tail every frame. Each part carries where it sits on
+	-- the body (Rest) and, for limbs, what it is and where it bends.
+	if not def.boss then
+		local byPart = {}
+		for _, l in limbs do
+			byPart[l.part] = l
+		end
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p ~= model.PrimaryPart then
+				p:SetAttribute("Rest", pivot:ToObjectSpace(p.CFrame))
+				local l = byPart[p]
+				if l then
+					p:SetAttribute("Limb", l.kind)
+					p:SetAttribute("Side", l.side)
+					p:SetAttribute("Front", l.front)
+					if l.joint then
+						p:SetAttribute("Joint", l.joint)
+						p:SetAttribute("Sideways", l.sideways == true)
+					end
+					-- All the legs in one mesh, down the middle: it scuttles instead of swinging.
+					if l.kind == "leg" and not l.group and math.abs(l.rest.Position.X) < 0.3 then
+						p:SetAttribute("Merged", true)
+					end
+				end
+			end
+		end
+		model:SetAttribute("ClientAnim", true)
+		model:SetAttribute("Stride", math.max(1, bbSize.Y * 0.6))
+	end
 	model:PivotTo(CFrame.new(home + Vector3.new(0, foot, 0)))
 	states[model] = {
 		model = model,
@@ -1013,7 +1104,11 @@ local function step(s: State, dt: number)
 		end
 		-- Face the target even when standing still.
 		if not goal and flat.Magnitude > 0.1 then
-			model:PivotTo(CFrame.lookAt(pos, pos + flat.Unit))
+			local look = pivot.LookVector * Vector3.new(1, 0, 1)
+			local face = if look.Magnitude > 0.1 then look.Unit:Lerp(flat.Unit, math.min(1, dt * 8)) else flat.Unit
+			if face.Magnitude > 0.05 then
+				model:PivotTo(CFrame.lookAt(pos, pos + face.Unit))
+			end
 		end
 		local leash = if s.def.boss then (pos - s.home).Magnitude > 70 else flat.Magnitude > 80
 		if now > s.modeUntil or leash then
@@ -1061,8 +1156,15 @@ local function step(s: State, dt: number)
 					if ground and mat ~= Enum.Material.Water and rise < 2.6 and -rise < 6 and not steep and not strays then
 						s.phase += dt * speed
 						local bob = math.abs(math.sin(s.phase * 1.2)) * (if s.def.boss then 0.6 else 0.15)
-						local at = ground + Vector3.new(0, (s.foot or 0) + bob, 0)
-						model:PivotTo(CFrame.lookAt(at, at + dir))
+						local at = ground + Vector3.new(0, (s.foot or 0) + (if s.def.boss then bob else 0), 0)
+						-- Turn toward the way it's going a little at a time (no snapping round).
+						local look = pivot.LookVector * Vector3.new(1, 0, 1)
+						local face = if look.Magnitude > 0.1 then look.Unit else dir
+						local angle = math.acos(math.clamp(face:Dot(dir), -1, 1))
+						local k = if angle > 1e-3 then math.min(1, dt * 7 / angle) else 1
+						face = face:Lerp(dir, k)
+						face = if face.Magnitude > 0.05 then face.Unit else dir
+						model:PivotTo(CFrame.lookAt(at, at + face))
 						moved = true
 						break
 					end
@@ -1084,7 +1186,15 @@ local function step(s: State, dt: number)
 		end
 	end
 	local windup = if s.windupUntil then 1 - math.clamp((s.windupUntil - now) / 0.6, 0, 1) else 0
-	pose(s, goal ~= nil, windup)
+	if s.def.boss then
+		pose(s, goal ~= nil, windup)
+	else
+		-- Drawn by the clients (AnimalAnim.lua); they only need to know about a bite.
+		local biting = s.windupUntil ~= nil
+		if model:GetAttribute("Biting") ~= biting then
+			model:SetAttribute("Biting", biting)
+		end
+	end
 end
 
 function Animals.start()

@@ -33,7 +33,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Access.lua` (32 lines): Who may use a build (open a chest or gate, ride a cart, tend a plant box). Always its owner. Their tribe mates too, unless the owner has locked it: a locked build is the owner's alone, even to their o
 - `Admin.lua` (705 lines): Admin commands for testing. Type them in chat, starting with / (or ; on old chat). Who can use them: everyone in a Studio playtest, the game's owner (or a group owner)
 - `Ambient.lua` (159 lines): Little scenes dotted round the islands so the land between camps isn't empty: a trader's cart left by the road, a woodcutter's corner, a hanging birdcage, a ring
-- `Animals.lua` (1134 lines): Animals that wander the island. Hit one and it runs, then turns and fights back. Kill it for meat and leather.
+- `Animals.lua` (1244 lines): Animals that wander the island. Hit one and it runs, then turns and fights back. Kill it for meat and leather.
 - `Appearance.lua` (228 lines): Shows the held tool in the player's hand and worn armour on their body.
 - `Avatar.lua` (202 lines): Everyone spawns as the same kind of island tribesperson instead of their own Roblox avatar: a plain blocky R15 body at normal scale (so armour always fits, and nobody
 - `BananaPlant.lua` (146 lines): A banana plant, drawn the way they really grow: not a palm, but a thick green false stem of rolled leaf sheaths, a crown of huge paddle leaves that arch up and droop over, torn along their edges, and 
@@ -82,16 +82,17 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `Vehicles.lua` (170 lines): Driveable rafts and carts. The server rigs a vehicle (welds it to one root part, adds a seat and the movers) and hands physics to whoever sits in the seat; that
 - `Wanderers.lua` (621 lines): Every trader NPC who deals in Shells or goods: the wandering traders who move about, and the traders who stay put (the spawn Supply Trader, the Dock and Hill Traders at
 - `WorldBake.lua` (288 lines): WorldBake: the map is baked once and saved in the place, so a server never has to raise the islands or carve the caves again. Everything made of terrain (islands, sea
-- `WorldBuilder.lua` (3430 lines): Builds the world when the server starts: a ring of five outer islands (one biome each, Clover Island as the spawn) around a late-game middle island, in Smooth Terrain, plus trees, rocks,
-- `WorldSettle.lua` (581 lines): The last pass over the built world: everything is checked against the ground it ends up on. The terrain keeps changing while the world is built (caves, shafts, the sea floor and the grottos all carve 
+- `WorldBuilder.lua` (3477 lines): Builds the world when the server starts: a ring of five outer islands (one biome each, Clover Island as the spawn) around a late-game middle island, in Smooth Terrain, plus trees, rocks,
+- `WorldSettle.lua` (620 lines): The last pass over the built world: everything is checked against the ground it ends up on. The terrain keeps changing while the world is built (caves, shafts, the sea floor and the grottos all carve 
 
 ## src/client
 - `AdminMenu.lua` (549 lines): The admin menu: everything the chat commands do, as buttons, in the game's own tan and driftwood style. Only admins see it (the server sets the "Admin" attribute; see
 - `Ambience.lua` (414 lines): The look of the world through the day, on this client only.  The server only turns the clock (Lighting.ClockTime). Here the light, sky, haze, clouds and colour grading follow it through dawn, a contra
 - `Anim.lua` (780 lines): Code-driven character animation: no uploaded animation assets needed.  Every client animates every R15 character by setting each joint's Transform every frame, just before physics runs. That works for
+- `AnimalAnim.lua` (169 lines): Animals, drawn smoothly. The server moves each ordinary animal about 15 times a second (server Animals.lua) and that alone looks like snapping from spot to spot,
 - `Audio.lua` (1376 lines): Everything you hear, on this client: the music, the sound of the world round you and the sound effects. The ids, volumes and pitches all live in shared Sounds.lua;
 - `BossBar.lua` (107 lines): The boss bar: the same look as the target bar (what you're hitting), only wider and taller, with a colour gradient picked per boss. It shows while a living boss is within range, under the target bar.
-- `BuildMode.lua` (449 lines): While you hold a buildable: a see-through preview with a green (fits) or red (no) outline. R rotates, [ and ] change a surface's size or a base's height, click places.
+- `BuildMode.lua` (469 lines): While you hold a buildable: a see-through preview with a green (fits) or red (no) outline. R rotates, [ and ] change a surface's size or a base's height, click places.
 - `CameraTurn.lua` (42 lines): Holding right mouse while you walk: you turn to face where the camera looks, like a smoother shift lock, so you can steer with the mouse. Standing still, right mouse
 - `Combat.lua` (233 lines): The combat HUD, the Island Tribes way: * "You are in combat! If you log out you will lose your equipped items!" in red over the hotbar while you're tagged (the InCombat attribute, set by the server).
 - `CrateOpen.lua` (278 lines): The crate-opening screen. The crate slides in, shakes a little, pops open, and the loot pops out one card at a time with its name and amount. Click (or wait) to close it.
@@ -107,7 +108,7 @@ Read this first. One line per file, from each file's opening comment, so you can
 - `InventoryScreen.lua` (617 lines): The inventory screen (press C). Laid out the way survival-tribe games do it, so the world stays visible while you craft: * Craft panel docked on the left, Bag panel docked on the right, both tall.
 - `Loading.client.lua` (508 lines): The loading screen and the start screen.  Loading: a sand-coloured screen with a big rounded card of the Tidebound key art. A flat green bar at the bottom of the card counts the world build ("Loading.
 - `Locks.lua` (58 lines): Lock / Unlock: on each of your own lockable builds (chests, carts, gates, plant boxes) a prompt only you see. A locked build is yours alone, even to your tribe.
-- `Main.client.lua` (521 lines): Client entry point: input, and wiring the HUD, inventory screen, hover info, effects and build preview to the server.
+- `Main.client.lua` (522 lines): Client entry point: input, and wiring the HUD, inventory screen, hover info, effects and build preview to the server.
 - `Markers.lua` (303 lines): Damage markers, like Island Tribes: every time something takes a hit a marker pops up and floats away. One colour: red crossed swords when you hit something, a red heart
 - `Minimap.lua` (1588 lines): The minimap (bottom left).  Above ground it shows the islands drawn from ReplicatedStorage.MapData.Land, north up, with island and landmark names, and an arrow for you.
 - `Mobile.lua` (231 lines): Phones and tablets: a layout that keeps clear of the thumbstick and jump button, a big Pick up button (hold it to sweep up everything in reach), an Eat button for

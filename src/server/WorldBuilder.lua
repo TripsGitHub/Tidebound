@@ -217,38 +217,85 @@ local function makeCropPatch(cf: CFrame): Model
 	return m
 end
 
--- Wild crops: a low mound of soil with the plants growing out of it, the crop
--- itself just showing so you can tell carrots from potatoes from melons.
+-- Wild crops: a low, lumpy mound of tilled soil with the plants growing out of it,
+-- the crop itself just showing so you can tell carrots from potatoes from melons.
+--   carrots   feathery fans of fronds over orange shoulders poking out of the soil
+--   potatoes  bushy clumps of round leaves with little pale flowers on top
+--   melons    big flat leaves on a trailing vine, striped melons and a yellow flower
+-- Everything leans and varies a little so no two patches look stamped out.
 local function makeWildCrop(kind: string, cf: CFrame): Model
 	local m = Instance.new("Model")
-	local soil = part(m, { Name = "Soil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 5.5, 5.5), CFrame = cf * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(96, 70, 46), Material = Enum.Material.Ground })
-	local leaf = Color3.fromRGB(96, 170, 62)
-	local spots = if kind == "WildMelons" then 2 else 5
-	for i = 1, spots do
-		local a = i / spots * math.pi * 2 + rng:NextNumber(0, 0.6)
-		local r = if spots == 1 then 0 else rng:NextNumber(0.8, 1.8)
-		local at = cf * CFrame.new(math.cos(a) * r, 0.5, math.sin(a) * r) * CFrame.Angles(0, a, 0)
-		if kind == "WildMelons" then
-			for k = 0, 4 do
-				local b = k / 5 * math.pi * 2
-				part(m, { Name = "Leaf", Size = Vector3.new(1.6, 0.15, 1.6), CFrame = at * CFrame.new(math.cos(b) * 1.1, 0.05, math.sin(b) * 1.1) * CFrame.Angles(0, b, 0), Color = leaf, Material = Enum.Material.Grass, CanCollide = false })
+	local soilColour = Color3.fromRGB(92, 66, 44)
+	local soil = part(m, { Name = "Soil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 5.6, 5.6), CFrame = cf * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = soilColour, Material = Enum.Material.Ground })
+	-- Lumps and a few pebbles break up the flat disc.
+	for i = 1, 4 do
+		local a = i / 4 * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
+		local r = rng:NextNumber(1.4, 2.3)
+		local w = rng:NextNumber(1.3, 2)
+		part(m, { Name = "Soil", Shape = Enum.PartType.Ball, Size = Vector3.new(w, w * 0.45, w), CFrame = cf * CFrame.new(math.cos(a) * r, 0.25, math.sin(a) * r), Color = soilColour:Lerp(Color3.fromRGB(70, 50, 34), rng:NextNumber(0, 0.6)), Material = Enum.Material.Ground, CanCollide = false })
+	end
+	for _ = 1, 2 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		part(m, { Name = "Pebble", Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.28, 0.35), CFrame = cf * CFrame.new(math.cos(a) * 2.5, 0.4, math.sin(a) * 2.5), Color = Color3.fromRGB(140, 134, 124), Material = Enum.Material.Slate, CanCollide = false })
+	end
+	local function green(base: Color3): Color3
+		return base:Lerp(Color3.fromRGB(150, 200, 80), rng:NextNumber(0, 0.25))
+	end
+	if kind == "WildMelons" then
+		-- A trailing vine across the mound, leaves along it, two or three melons.
+		local leaf = Color3.fromRGB(74, 150, 56)
+		local a0 = rng:NextNumber(0, math.pi * 2)
+		local prev = cf * CFrame.new(math.cos(a0) * 2.2, 0.45, math.sin(a0) * 2.2)
+		for k = 1, 4 do
+			local a = a0 + k * 0.9
+			local r = 2.2 - k * 0.35
+			local nextAt = cf * CFrame.new(math.cos(a) * r, 0.45, math.sin(a) * r)
+			local mid = prev.Position:Lerp(nextAt.Position, 0.5)
+			local len = (nextAt.Position - prev.Position).Magnitude
+			part(m, { Name = "Vine", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 0.16, 0.16), CFrame = CFrame.lookAt(mid, nextAt.Position) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(86, 132, 50), Material = Enum.Material.Grass, CanCollide = false })
+			-- A big round leaf, cupped up a little.
+			local l = rng:NextNumber(1.3, 1.8)
+			part(m, { Name = "Leaf", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, l, l), CFrame = nextAt * CFrame.Angles(0, a, 0) * CFrame.new(0.5, 0.15, 0) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), 0, math.rad(90) + rng:NextNumber(-0.35, 0.35)), Color = green(leaf), Material = Enum.Material.Grass, CanCollide = false })
+			prev = nextAt
+		end
+		for k = 1, rng:NextInteger(2, 3) do
+			local a = a0 + k * 2.1
+			local at = cf * CFrame.new(math.cos(a) * 1.3, 0.35, math.sin(a) * 1.3) * CFrame.Angles(0, a, 0)
+			local sz = rng:NextNumber(1.6, 2.2)
+			local melon = part(m, { Name = "Melon", Shape = Enum.PartType.Ball, Size = Vector3.new(sz * 1.3, sz * 0.95, sz), CFrame = at * CFrame.new(0, sz * 0.4, 0), Color = Color3.fromRGB(58, 132, 54), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+			for st = -1, 1 do
+				part(m, { Name = "Stripe", Shape = Enum.PartType.Ball, Size = Vector3.new(sz * 1.32, sz * 0.97, sz * 0.14), CFrame = melon.CFrame * CFrame.new(0, 0, st * sz * 0.3), Color = Color3.fromRGB(32, 84, 34), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 			end
-			local s = rng:NextNumber(1.8, 2.3)
-			local melon = part(m, { Name = "Melon", Shape = Enum.PartType.Ball, Size = Vector3.new(s * 1.25, s, s), CFrame = at * CFrame.new(0, s / 2 - 0.1, 0), Color = Color3.fromRGB(56, 128, 52), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-			for k = -1, 1 do
-				part(m, { Name = "Stripe", Shape = Enum.PartType.Ball, Size = Vector3.new(s * 1.27, s * 1.02, s * 0.16), CFrame = melon.CFrame * CFrame.new(0, 0, k * s * 0.3), Color = Color3.fromRGB(34, 86, 34), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+		end
+		part(m, { Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.2, 0.45), CFrame = prev * CFrame.new(0, 0.55, 0), Color = Color3.fromRGB(250, 214, 70), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	elseif kind == "WildCarrots" then
+		-- Rows of carrots: each a fan of thin fronds over an orange shoulder.
+		local leaf = Color3.fromRGB(104, 182, 66)
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2 + rng:NextNumber(0, 0.6)
+			local r = rng:NextNumber(0.7, 1.9)
+			local at = cf * CFrame.new(math.cos(a) * r, 0.35, math.sin(a) * r) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+			part(m, { Name = "Carrot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 0.6, 0.6), CFrame = at * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(238, 128, 40), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+			local h = rng:NextNumber(1.3, 2)
+			for k = 0, 3 do
+				local b = k / 4 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+				local lean = math.rad(rng:NextNumber(14, 30))
+				part(m, { Name = "Leaf", Size = Vector3.new(0.08, h, 0.42), CFrame = at * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, b, 0) * CFrame.Angles(lean, 0, 0) * CFrame.new(0, h / 2, 0), Color = green(leaf), Material = Enum.Material.Grass, CanCollide = false })
 			end
-		else
-			local h = rng:NextNumber(1.4, 2.1)
-			for k = 0, 2 do
-				local b = k / 3 * math.pi * 2
-				part(m, { Name = "Leaf", Size = Vector3.new(0.2, h, 0.55), CFrame = at * CFrame.Angles(0, b, 0) * CFrame.Angles(math.rad(16), 0, 0) * CFrame.new(0, h / 2, 0), Color = if kind == "WildCarrots" then Color3.fromRGB(110, 186, 70) else Color3.fromRGB(70, 136, 52), Material = Enum.Material.Grass, CanCollide = false })
+		end
+	else
+		-- Potatoes: bushy clumps of round leaves, pale flowers, a potato or two showing.
+		local leaf = Color3.fromRGB(70, 136, 52)
+		for i = 1, 3 do
+			local a = i / 3 * math.pi * 2 + rng:NextNumber(0, 0.8)
+			local r = rng:NextNumber(0.8, 1.6)
+			local at = cf * CFrame.new(math.cos(a) * r, 0.3, math.sin(a) * r)
+			for k = 1, 4 do
+				local w = rng:NextNumber(0.9, 1.3)
+				part(m, { Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.new(w, w * 0.7, w), CFrame = at * CFrame.new(rng:NextNumber(-0.5, 0.5), 0.5 + k * 0.28, rng:NextNumber(-0.5, 0.5)), Color = green(leaf), Material = Enum.Material.Grass, CanCollide = false })
 			end
-			if kind == "WildCarrots" then
-				part(m, { Name = "Carrot", Size = Vector3.new(0.7, 0.5, 0.7), CFrame = at * CFrame.new(0, 0.05, 0), Color = Color3.fromRGB(238, 130, 40), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-			else
-				part(m, { Name = "Potato", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 0.7, 0.8), CFrame = at * CFrame.new(0.35, 0.05, 0), Color = Color3.fromRGB(178, 138, 88), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-			end
+			part(m, { Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), CFrame = at * CFrame.new(0.2, 1.85, 0.1), Color = if rng:NextNumber() < 0.5 then Color3.fromRGB(240, 236, 250) else Color3.fromRGB(196, 170, 226), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+			part(m, { Name = "Potato", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.6, 0.7), CFrame = at * CFrame.new(0.7, 0.05, 0.3) * CFrame.Angles(0, a, 0), Color = Color3.fromRGB(184, 144, 92), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 		end
 	end
 	m.PrimaryPart = soil
