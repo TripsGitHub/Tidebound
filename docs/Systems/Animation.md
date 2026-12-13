@@ -59,3 +59,5 @@ Loading.client runs Voyage before the title for new profiles. Replay uses the sa
 Voyage.steel restarts the logo recoil and polish sweep on every activation and reuses nine sparks at the contact point.
 
 Voyage uses eased island passes with a short covered cut. Two staged frames precede the camera and score clock. Keep streaming requests and bulk scene queries out of TitleCamera.
+
+The castaway watches the sky darken and braces. A forked bolt hits the bow at 3.04 s, the deck pitches and the castaway slips into the blackout. Compact mode reduces spray.

@@ -1298,13 +1298,40 @@ local function spawnNode(nodeFolder: Folder, nodeType: string, pos: Vector3)
 end
 
 -- A spot on this island that is dry, not too steep, and `spacing` away from everything taken.
+-- Keep the exact 3D spacing rule, but only compare nearby occupied cells.
+type GrowthGrid = { [number]: { Vector3 } }
+local function indexGrowth(grid: GrowthGrid, p: Vector3)
+	local key = math.floor(p.X / CLUMP_SPACING) * 100000 + math.floor(p.Z / CLUMP_SPACING)
+	local bucket = grid[key]
+	if not bucket then
+		bucket = {}
+		grid[key] = bucket
+	end
+	table.insert(bucket,p)
+end
+
+local function growthClear(grid: GrowthGrid, p: Vector3, spacing: number): boolean
+	for x=math.floor((p.X-spacing)/CLUMP_SPACING),math.floor((p.X+spacing)/CLUMP_SPACING) do
+		for z=math.floor((p.Z-spacing)/CLUMP_SPACING),math.floor((p.Z+spacing)/CLUMP_SPACING) do
+			local bucket = grid[x*100000+z]
+			if bucket then
+				for _,other in bucket do
+					if (other-p).Magnitude < spacing then return false end
+				end
+			end
+		end
+	end
+	return true
+end
+
 local function findSpot(
 	isl: Island,
 	taken: { Vector3 },
 	spacing: number,
 	near: Vector3?,
 	nearRadius: number?,
-	zone: string?
+	zone: string?,
+	grid: GrowthGrid?
 ): Vector3?
 	for _ = 1, 30 do
 		local px, pz
@@ -1325,6 +1352,10 @@ local function findSpot(
 		end
 		local hit = zoneOk and groundAt(px, pz)
 		if hit and not NO_GROW[hit.Material] and hit.Position.Y > 0.8 and hit.Normal.Y > 0.8 then
+			if grid then
+				if growthClear(grid,hit.Position,spacing) then return hit.Position end
+				continue
+			end
 			local ok = true
 			for _, other in taken do
 				if (other - hit.Position).Magnitude < spacing then
@@ -1341,6 +1372,8 @@ local function findSpot(
 end
 
 local function populate(nodeFolder: Folder, isl: Island, taken: { Vector3 })
+	local grid: GrowthGrid = {}
+	for _,p in taken do indexGrowth(grid,p) end
 	currentBiome = isl.biome
 	for _, entry in BIOME_NODES[isl.field or isl.biome] do
 		local nodeType, clump, zone = entry[1], entry[3], entry.zone
@@ -1373,7 +1406,7 @@ local function populate(nodeFolder: Folder, isl: Island, taken: { Vector3 })
 			end
 			if clump then
 				-- Trees grow alone or in small clumps, with open ground between clumps.
-				local centre = findSpot(isl, taken, if zone then CLUMP_SPACING * 0.75 else CLUMP_SPACING, nil, nil, zone)
+				local centre = findSpot(isl, taken, if zone then CLUMP_SPACING * 0.75 else CLUMP_SPACING, nil, nil, zone, grid)
 				if centre then
 					local size = rng:NextInteger(clump[1], clump[2])
 					local clumpTaken = {}
@@ -1392,13 +1425,15 @@ local function populate(nodeFolder: Folder, isl: Island, taken: { Vector3 })
 						end
 					end
 					for _, p in clumpTaken do
+						indexGrowth(grid,p)
 						table.insert(taken, p)
 					end
 				end
 			else
-				local spot = findSpot(isl, taken, if zone then NODE_SPACING * 0.75 else NODE_SPACING, nil, nil, zone)
+				local spot = findSpot(isl, taken, if zone then NODE_SPACING * 0.75 else NODE_SPACING, nil, nil, zone, grid)
 				if spot then
 					spawnNode(nodeFolder, nodeType, spot)
+					indexGrowth(grid,spot)
 					table.insert(taken, spot)
 					made += 1
 				end
@@ -2468,6 +2503,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 	local chambers, tunnels = shelfCave(shelf)
 
 	-- The cave network under the whole map, with an entrance on every island.
+	if not bakeOnly then workspace:SetAttribute("IslandGrowthReady",true) end
 	stage("Carving the caves")
 	-- A baked map already has its caves: load the network that was saved with it.
 	local network = if WorldBake.baked
@@ -3059,6 +3095,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 		WorldBake.save(network)
 		return
 	end
+	if not bakeOnly then workspace:SetAttribute("IslandTerrainReady",true) end
 	stage("Setting out the scenes")
 	-- Wandering traders (Wanderers.lua): they roam these islands' open spots as the
 	-- day goes by, a few at a time, each kind with its own look and stall colour.

@@ -186,6 +186,7 @@ local function part(m,sz,cf,color,material)
 	return p
 end
 
+local compact = false
 local function setPiece(parent)
 	local raft = Instance.new("Model")
 	raft.Name = "Castaway"
@@ -213,7 +214,46 @@ local function setPiece(parent)
 	mist.Lifetime,mist.Speed = NumberRange.new(0.6,1.1),NumberRange.new(4,8)
 	mist.Size,mist.Transparency = NumberSequence.new(1,4),NumberSequence.new(0.46,1)
 	mist.SpreadAngle,mist.Rate = Vector2.new(60,60),16
-	return raft,mist
+	mist.Rate = if compact then 5 else 11
+	-- Forked channel anchored to the bow. Build it once, before the score starts.
+	local arc = {}
+	local function branch(points,width)
+		local last
+		for i,point in points do
+			local a = Instance.new("Attachment",foam.Parent)
+			a.Position = foam.Position+point
+			if last then
+				local beam = Instance.new("Beam")
+				beam.Attachment0,beam.Attachment1 = last,a
+				beam.Width0,beam.Width1 = width,width*0.8
+				beam.Color = ColorSequence.new(rgb(255,255,255),rgb(146,217,255))
+				beam.LightEmission,beam.FaceCamera,beam.Enabled = 1,true,false
+				beam.Segments = 1
+				beam.Parent = a
+				table.insert(arc,beam)
+			end
+			last=a
+		end
+	end
+	branch({V(0,0,0),V(0.3,1.7,-0.6),V(-0.6,3,-1),V(-0.2,3.3,-0.2),
+		V(-1.5,5.5,-1.4),V(-1.1,6.2,-0.6),V(-2,9,-2),V(-5,15,-1),V(-8,36,-8)},0.18)
+	branch({V(-1.5,5.5,-1.4),V(-1.1,4.3,-3.1),V(-1.2,3.6,-2.8),V(-2,2.4,-4.7)},0.065)
+	local glow = Instance.new("PointLight",foam)
+	glow.Range,glow.Color,glow.Brightness = 15,rgb(168,212,255),0
+	local fired = false
+	return raft,function(t)
+		local hit = t-3.04
+		if hit<0 then return end
+		if not fired then
+			fired=true
+			for _,b in arc do b.Enabled=true end
+			mist:Emit(if compact then 10 else 24)
+		end
+		if hit>0.17 and arc[1].Enabled then
+			for _,b in arc do b.Enabled=false end
+		end
+		glow.Brightness=5*(1-smooth(hit/0.44))
+	end
 end
 
 -- Align the animated body's lowest point to the support plane in its local space.
@@ -258,9 +298,18 @@ local order = {1,2,4,3}
 local thresholds = {80,32,30,72}
 local provider = game:GetService("ContentProvider")
 function Voyage.requestIslands()
+	local input = game:GetService("UserInputService")
+	compact = (input.TouchEnabled and not input.KeyboardEnabled) or require(script.Parent.Settings).get("lowDetail")
+	if compact then order = {1,2,4} end
+	local complete = 0
 	for _,i in order do
-		task.spawn(pcall,player.RequestStreamAroundAsync,player,views[i][1],6)
+		task.spawn(function()
+			pcall(player.RequestStreamAroundAsync,player,views[i][1],3)
+			complete+=1
+		end)
 	end
+	local deadline=os.clock()+0.85
+	while complete<#order and os.clock()<deadline do run.Heartbeat:Wait() end
 end
 
 local function landReady(i)
@@ -281,10 +330,13 @@ local function inspect(cancelled)
 	for _,i in order do
 		if landReady(i) then areas[i]={trees={},assets={},models={}} end
 	end
+	local budget = if compact then 0.0018 else 0.0035
+	local slice = os.clock()
 	for n,node in nodes:GetChildren() do
-		if n%200==0 then
+		if n%32==0 and os.clock()-slice>=budget then
 			if cancelled() then return {} end
 			run.Heartbeat:Wait()
+			slice=os.clock()
 		end
 		local p = node:FindFirstChildWhichIsA("BasePart",true)
 		if not p then continue end
@@ -364,7 +416,11 @@ end
 
 function Voyage.prime(cancelled)
 	local areas = inspect(cancelled)
-	local deadline = os.clock()+2.5
+	if not areas[1] and not cancelled() then
+		task.wait(0.24)
+		areas = inspect(cancelled)
+	end
+	local deadline = os.clock()+1.75
 	while not cancelled() and os.clock()<deadline do
 		local waiting = false
 		for _,area in areas do
@@ -452,7 +508,7 @@ function Voyage.new(gui)
 	skip.Activated:Connect(function()
 		if playing then stop = true end
 	end)
-	local stage,traveller,survivor,raft,mist,grade
+	local stage,traveller,survivor,raft,strike,grade
 	local shore,shot = beach,nil
 	local montage = {2,4,3}
 	local shotTime = 1.55
@@ -465,37 +521,50 @@ function Voyage.new(gui)
 		end
 		if t < 4.4 then
 			local u = smooth(t/4.3)
-			local recoil = smooth((t-3.1)/0.75)
-			local boat = P(sea+V(0,0.62+sin(t*2)*0.14,0))*A(0.028*sin(t*1.8),0,0.048*sin(t*1.36))
+			local storm = smooth((t-0.65)/2.1)
+			local brace = smooth((t-2.32)/0.65)
+			local recoil = smooth((t-3.04)/0.29)
+			local fall = smooth((t-3.28)/0.81)
+			local flash = smooth((t-3.02)/0.055)*(1-smooth((t-3.08)/0.26))
+			local swell = sin(t*3.4)*(0.08+0.26*storm)
+			local boat = P(sea+V(0,0.74+swell+0.64*recoil-1.15*fall,0))
+				*A(0.045*sin(t*2.6)+0.09*storm*sin(t*4)+0.29*recoil-0.6*fall,0,0.07*sin(t*3.1)-0.47*fall)
 			raft:PivotTo(boat)
+			strike(t)
 			local focus = boat.Position+V(0,3.8,0)
 			if traveller then
-				local scan = 32*smooth((t-0.3)/0.9)-71*smooth((t-1.48)/1.12)+32*recoil
-				local shield = smooth((t-0.45)/0.85)*(1-smooth((t-2.2)/0.78))
-				traveller.pose("Neck",4+6*shield+16*recoil,scan,4*sin(t*2))
-				traveller.pose("Waist",3*sin(t*2)+10*recoil,scan*0.42,-6*recoil)
+				-- Scan the horizon, follow the gathering storm up, duck, then
+				-- counterbalance the deck as it drops beneath the survivor.
+				local scan = 24*smooth(t/0.92)-45*smooth((t-1)/1.1)+18*brace
+				local shield = smooth((t-0.46)/0.75)*(1-smooth((t-2.08)/0.57))
+				local crouch = brace*(1-recoil)
+				traveller.pose("Neck",4+26*storm-42*brace+19*recoil,scan,4*sin(t*2)-14*fall)
+				traveller.pose("Waist",-21*crouch+18*recoil,scan*0.4,-12*recoil+26*fall)
 				for _,s in {-1,1} do
 					local side = if s==1 then "Right" else "Left"
 					local lift = if s==1 then shield else 0
-					traveller.pose(side.."Shoulder",8+68*lift+recoil*(37-16*s),-12*lift,s*(8+23*lift+33*recoil))
-					traveller.pose(side.."Elbow",12+72*lift+28*recoil,0,0)
-					traveller.pose(side.."Hip",18*recoil,0,s*4)
-					traveller.pose(side.."Knee",-36*recoil,0,0)
+					traveller.pose(side.."Shoulder",10+78*lift+51*crouch+recoil*(37-19*s),-17*lift,s*(9+19*lift+23*brace+41*fall))
+					traveller.pose(side.."Elbow",9+62*lift+39*crouch+12*recoil,0,0)
+					traveller.pose(side.."Hip",32*crouch+recoil*(21+s*17),0,s*(5+8*brace))
+					traveller.pose(side.."Knee",-56*crouch-recoil*(29+s*14),0,0)
 				end
-				plant(traveller,boat,CFrame.identity)
+				plant(traveller,boat*P(1.6*fall,0,0.8*fall),A(-0.07*brace,0,-0.56*fall))
 				focus = traveller.root.Position+V(0,1.25-0.82*u,0)
+				focus = focus:Lerp(boat*V(0,2,-5),0.31*brace*(1-fall))
 			end
-			local a = -0.42+u*1.76
-			local dist = 5.6+u*10
+			local a = -0.42+u*1.96
+			local dist = 5.6+u*10+2.8*brace-3*fall
 			local eye = sea+V(sin(a)*dist,4.9+u*3.6,-cos(a)*dist)
-			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus),P(focus)
-			camera.FieldOfView = 40+12*u
-			grade.Brightness,grade.Saturation = -0.14*recoil,-0.38*recoil
+			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus)*A(0,0,0.055*recoil-0.14*fall),P(focus)
+			camera.FieldOfView = 40+12*u+4*recoil
+			grade.Brightness,grade.Saturation = -0.15*storm+0.32*flash,-0.45*storm
+			grade.TintColor=Color3.new(1-0.26*storm,1-0.12*storm,1)
 			shade.BackgroundColor3 = Color3.new()
 			shade.BackgroundTransparency = smooth(t/0.28)*(1-smooth((t-3.78)/0.24))
 		elseif t < 9.4 then
 			if raft.Parent then
 				raft.Parent = nil
+				grade.TintColor = Color3.new(1,1,1)
 				if traveller then traveller.model.Parent = nil end
 				survivor = survivor or actor(templates.survivor or templates.traveller,"Survivor")
 				if survivor then survivor.model.Parent = stage end
@@ -585,7 +654,7 @@ function Voyage.new(gui)
 				traveller.model.Parent = stage
 				plant(traveller,P(sea),CFrame.identity)
 			end
-			raft,mist = setPiece(stage)
+			raft,strike = setPiece(stage)
 			-- Render the staged rig behind the blackout, before the audio clock.
 			raft:PivotTo(P(sea))
 			camera.CFrame = CFrame.lookAt(sea+V(-2.2,4.9,-5.1),sea+V(0,4,0))

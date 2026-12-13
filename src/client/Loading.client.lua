@@ -269,12 +269,13 @@ end
 waitFor(function()
 	return workspace:GetAttribute("SpawnReady") == true
 end, 240)
-Voyage.requestIslands()
--- Let the expensive terrain passes finish before starting the camera clock.
--- A slow server cannot hold the cinematic indefinitely.
-waitFor(function() return workspace:GetAttribute("WorldReady") == true end, 24)
-phase = "device"
-deviceDone = 0.5
+local buildDeadline = os.clock()+24
+local function milestone(key: string)
+	waitFor(function()
+		return workspace:GetAttribute(key)==true or workspace:GetAttribute("WorldReady")==true
+	end, math.max(0,buildDeadline-os.clock()))
+end
+-- Fetch HUD art while the server grows the remaining islands.
 task.spawn(function()
 	local images = {}
 	for _,d in player.PlayerGui:GetDescendants() do
@@ -284,18 +285,31 @@ task.spawn(function()
 	end
 	pcall(ContentProvider.PreloadAsync,ContentProvider,images)
 end)
-waitFor(function() return player:GetAttribute("DataLoaded") == true end, 6)
+milestone("IslandGrowthReady")
 if not skipped then
-	local deadline = os.clock()+5
+	Voyage.requestIslands()
+	-- On a fresh server, overlap the geometry/asset checks with cave building.
+	-- On a running server the regions may still be arriving on this client.
+	local deadline = os.clock()+4
 	Voyage.prime(function() return skipped or os.clock()>=deadline end)
 end
+milestone("IslandTerrainReady")
+phase = "device"
+deviceDone = 0.5
+waitFor(function() return player:GetAttribute("DataLoaded") == true end, 6)
 phase = "settle"
-local settled,elapsed = 0,0
-while not skipped and elapsed<4 and settled<0.85 do
+-- Check cadence, not a fixed target FPS. A slow but steady phone can start.
+local stable,elapsed,average = 0,0,0
+while not skipped and elapsed<3 do
 	local dt = RunService.RenderStepped:Wait()
 	elapsed += dt
-	settled = if dt<1/26 then settled+dt else math.max(0,settled-dt*3)
-	deviceDone = 0.5+0.5*math.max(settled/0.85,elapsed/4)
+	if average==0 then average=dt end
+	local limit = math.clamp(average*1.55,1/32,1/14)
+	average += (math.min(dt,0.1)-average)*0.14
+	stable = if dt<=limit then stable+math.min(dt,0.05) else 0
+	local needed = if workspace:GetAttribute("WorldReady") then 0.42 else 0.8
+	deviceDone = 0.5+0.5*math.min(1,math.max(stable/needed,elapsed/3))
+	if stable>=needed then break end
 end
 deviceDone = 1
 phase = "done"

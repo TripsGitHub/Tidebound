@@ -20,3 +20,5 @@ Files: `src/shared/Sounds.lua` (every sound id and volume), `src/client/Audio.lu
 
 ## First voyage
 Audio.score follows the camera clock. Impending Disaster, wind, heartbeat, rumble and a rush build to silence at 4.02 seconds. Surf fades in at 4.4 seconds with a 5.2-second offset into the recording. Celestial Aurora enters at 6.4 seconds. Skip and completion release the mix to title music. Logo strikes reuse six overlapping pairs of HitMetal voices with no click cooldown.
+
+The raft rush starts at 2.57 seconds and thunder hits with the bolt at 3.04 seconds, fading to silence by the blackout.
