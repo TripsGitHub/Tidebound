@@ -125,7 +125,7 @@ local bar = new("Frame", { Parent = card, Name = "Bar", AnchorPoint = Vector2.ne
 })
 local fill = new("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0 }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 4) }),
-	new("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(42,182,161), Color3.fromRGB(160,241,192)) }),
+	new("UIGradient", { Rotation = 0, Color = ColorSequence.new(GREEN, Color3.fromRGB(166,222,88)) }),
 })
 local barText = text({ Parent = bar, Name = "Stage", Position = UDim2.fromOffset(31,-39),
 	Size = UDim2.new(1,-95,0,30), TextSize = 17, Text = "Preparing the islands",
@@ -264,84 +264,32 @@ local function waitFor(done: () -> boolean, limit: number)
 	end
 end
 
--- 1. The server's world build.
-waitFor(function()
-	return workspace:GetAttribute("WorldReady") == true
-end, 240)
--- (SpawnReady is always set by then, but a skip can come first.)
+-- SpawnReady includes island vegetation. The server still gates Play on WorldReady.
 waitFor(function()
 	return workspace:GetAttribute("SpawnReady") == true
 end, 240)
 phase = "device"
-
--- 2. This device: the game itself, the ground round the spawn, the HUD's pictures.
-if not game:IsLoaded() and not skipped then
-	task.spawn(function()
-		game.Loaded:Wait()
-	end)
-	waitFor(function()
-		return game:IsLoaded()
-	end, 60)
-end
-deviceDone = 0.3
-local spawnAt = workspace:WaitForChild("TideboundSpawn", 20) :: BasePart?
-if spawnAt and not skipped then
-	-- The server already focuses your streaming on the spawn while you're on the
-	-- menu; asking here too makes the wait explicit where the engine allows it.
-	task.spawn(pcall, player.RequestStreamAroundAsync, player, spawnAt.Position, 8)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
-	waitFor(function()
-		return workspace:Raycast(spawnAt.Position + Vector3.new(0, 30, 0), Vector3.new(0, -80, 0), params) ~= nil
-	end, 15)
-end
-deviceDone = 0.6
-if not skipped then
+deviceDone = 0.5
+task.spawn(function()
 	local images = {}
-	for _, d in player.PlayerGui:GetDescendants() do
+	for _,d in player.PlayerGui:GetDescendants() do
 		if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" then
-			table.insert(images, d)
+			table.insert(images,d)
 		end
 	end
-	local finished = false
-	task.spawn(function()
-		pcall(ContentProvider.PreloadAsync, ContentProvider, images)
-		finished = true
-	end)
-	waitFor(function()
-		return finished
-	end, 10)
-end
-deviceDone = 0.85
-
--- 3. Let the frame rate settle: a second in a row of frames under 1/40 s.
-phase = "settle"
-if not skipped then
-	local calm, t0 = 0, os.clock()
-	while not skipped and calm < 1 and os.clock() - t0 < 8 do
-		local dt = RunService.RenderStepped:Wait()
-		calm = if dt < 1 / 40 then calm + dt else 0
-	end
-end
+	pcall(ContentProvider.PreloadAsync,ContentProvider,images)
+end)
+waitFor(function() return player:GetAttribute("DataLoaded") == true end, 6)
 deviceDone = 1
 phase = "done"
 skip.Visible = false
-if not skipped then
-	local waited = 0
-	while shown < 0.99 and waited < 1 do
-		waited += task.wait()
-	end
-end
-task.wait(0.1)
-
 -------------------------------------------------------------------------------
 -- Start screen
 
 local camera = workspace.CurrentCamera
 local playVoyage, finishVoyage = Voyage.new(gui)
 local title = new("Frame", { Parent = gui, Name = "StartLayer", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
-local veil = new("Frame",{Parent=title,Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(6,26,36),BorderSizePixel=0,ZIndex=0})
+local veil = new("Frame",{Parent=title,Size=UDim2.fromScale(1,1),BackgroundColor3=EDGE,BorderSizePixel=0,ZIndex=0})
 new("UIGradient",{Parent=veil,Rotation=90,Transparency=NumberSequence.new({
 	NumberSequenceKeypoint.new(0,0.53),NumberSequenceKeypoint.new(0.45,0.98),NumberSequenceKeypoint.new(1,0.19)})})
 local titleLogo = makeLogo(title, 0.55)
@@ -352,9 +300,12 @@ local function button(label: string, colour: Color3, w: number, h: number, size:
 	local b = new("TextButton", { Parent = title, Name = label, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(w, 0, 0, h), BackgroundColor3 = colour, AutoButtonColor = false, Text = label, FontFace = BOLD, TextSize = size, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, TextStrokeColor3 = EDGE, BorderSizePixel = 0 }, {
 		new("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)) }),
-		new("UIStroke",{Color=Color3.fromRGB(250,222,157),Transparency=0.26,Thickness=1.6,ApplyStrokeMode=Enum.ApplyStrokeMode.Border}),
+		new("UIStroke",{Color=EDGE,Transparency=0.06,Thickness=2.5,ApplyStrokeMode=Enum.ApplyStrokeMode.Border}),
 		new("UISizeConstraint", { MinSize = Vector2.new(if label=="Play" then 104 else 84, 0),MaxSize=Vector2.new(if label=="Play" then 252 else 164,70) }),
 	})
+	local lip = new("Frame",{Parent=b,Name="Rim",Size=UDim2.new(1,-16,0,2),Position=UDim2.fromOffset(8,3),
+		BackgroundColor3=Color3.fromRGB(255,245,210),BackgroundTransparency=0.55,BorderSizePixel=0})
+	new("UICorner",{Parent=lip,CornerRadius=UDim.new(1,0)})
 	local scale = new("UIScale", { Parent = b, Scale = 1 })
 	b.MouseEnter:Connect(function()
 		tween(scale, 0.12, { Scale = 1.05 })
@@ -368,9 +319,9 @@ end
 local row = new("Frame", { Parent = title, Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.635), Size = UDim2.new(0.96, 0, 0, 56), BackgroundTransparency = 1 }, {
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
-local shop = button("Shop", Color3.fromRGB(20,77,85), 0.15, 42, 18)
-local play, playScale = button("Play", Color3.fromRGB(222,145,53), 0.22, 56, 28)
-local settings = button("Settings", Color3.fromRGB(20,77,85), 0.15, 42, 18)
+local shop = button("Shop", PURPLE, 0.16, 46, 19)
+local play, playScale = button("Play", GREEN, 0.23, 56, 30)
+local settings = button("Settings", SAND, 0.16, 46, 19)
 for i, b in { shop, play, settings } do
 	b.AnchorPoint = Vector2.new(0, 0)
 	b.LayoutOrder = i
@@ -380,7 +331,7 @@ end
 local replay = new("TextButton",{Parent=title,Name="Replay",AnchorPoint=Vector2.new(0.5,0),
 	Position=UDim2.new(0.5,0,0.635,66),Size=UDim2.fromOffset(180,35),BackgroundTransparency=1,
 	FontFace=BOLD,Text="Replay cutscene",TextSize=16,TextColor3=Color3.fromRGB(255,236,195),
-	TextStrokeTransparency=0.5,TextStrokeColor3=EDGE})
+	TextStrokeTransparency=0.1,TextStrokeColor3=EDGE})
 local first = player:GetAttribute("FirstVoyage") ~= false
 title.Visible = not first
 -- Fade the loading card away to the world.
@@ -392,7 +343,7 @@ task.delay(0.45, function()
 	sand.Visible = false
 end)
 if first then
-	task.wait(0.45)
+	task.wait(0.2)
 	playVoyage()
 	title.Visible = true
 end

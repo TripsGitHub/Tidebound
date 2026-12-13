@@ -6,7 +6,7 @@ local tween = game:GetService("TweenService")
 local V, P, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local sin, cos, pi = math.sin, math.cos, math.pi
 local sea = V(155,0,2110)
-local beach = V(58,2.05,1942)
+local beach = V(52,4.55,1926)
 local Voyage = {}
 local templates, pending = {}, {}
 local closed = false
@@ -92,21 +92,46 @@ local function actor(template,name)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.AutoRotate = false
-	local joints = {}
+	local joints,links = {},{}
+	-- Solve the preview skeleton before drawing it, independent of physics ticks.
+	hum.EvaluateStateMachine = false
 	for _,d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = d.Name == "HumanoidRootPart"
 			d.CanCollide,d.CanQuery,d.CanTouch = false,false,false
 		elseif d:IsA("AnimationConstraint") or d:IsA("Motor6D") then
 			joints[d.Name:gsub(" ","")] = d
+			local a,b,c0,c1
+			if d:IsA("AnimationConstraint") then
+				if not d.Attachment0 or not d.Attachment1 then continue end
+				a,b = d.Attachment0.Parent,d.Attachment1.Parent
+				c0,c1 = d.Attachment0.CFrame,d.Attachment1.CFrame
+			else
+				a,b,c0,c1 = d.Part0,d.Part1,d.C0,d.C1
+			end
+			if a and b and a.Parent==model and b.Parent==model then
+				links[a] = links[a] or {}
+				table.insert(links[a],{b,c0,c1:Inverse(),d})
+			end
 		elseif d:IsA("BaseScript") then d:Destroy() end
 	end
+	local chain = {}
+	local function connect(p)
+		p.Anchored = true
+		for _,link in links[p] or {} do
+			local child,c0,c1,motor = table.unpack(link)
+			motor.Enabled = false
+			table.insert(chain,{parent=p,part=child,c0=c0,c1=c1,joint=motor})
+			connect(child)
+		end
+	end
+	connect(model.HumanoidRootPart)
 	local function pose(j,x,y,z)
 		local motor = joints[j]
 		if motor then motor.Transform = A(math.rad(x),math.rad(y),math.rad(z)) end
 	end
 	local root = model.HumanoidRootPart
-	return {model=model,root=root,pose=pose,height=if hum.RigType==Enum.HumanoidRigType.R6 then 3 else hum.HipHeight+root.Size.Y/2}
+	return {model=model,root=root,pose=pose,chain=chain,height=if hum.RigType==Enum.HumanoidRigType.R6 then 3 else hum.HipHeight+root.Size.Y/2}
 end
 
 local function part(m,sz,cf,color,material)
@@ -144,30 +169,34 @@ local function setPiece(parent)
 	mist.Lifetime,mist.Speed = NumberRange.new(0.6,1.1),NumberRange.new(4,8)
 	mist.Size,mist.Transparency = NumberSequence.new(1,4),NumberSequence.new(0.46,1)
 	mist.SpreadAngle,mist.Rate = Vector2.new(60,60),16
-	local crest = Instance.new("Model")
-	crest.Name = "Breaker"
-	-- A continuous rising face with a curling lip and windblown spindrift.
-	local function swell(size,pos,c,roll)
-		local p = part(crest,size,P(pos)*A(0,0,roll),c,Enum.Material.SmoothPlastic)
-		p.CastShadow = false
-		Instance.new("SpecialMesh",p).MeshType = Enum.MeshType.Sphere
-		return p
+	return raft,mist
+end
+
+-- Align the animated body's lowest point to the support plane in its local space.
+-- Only body parts count, so long accessories cannot lift the character.
+local ground = RaycastParams.new()
+ground.FilterType = Enum.RaycastFilterType.Include
+ground.FilterDescendantsInstances = {workspace.Terrain}
+ground.IgnoreWater = true
+
+local function plant(rig,base,rotation,onSand)
+	local frames = {[rig.root]=rotation}
+	local low = math.huge
+	for _,link in rig.chain do
+		local part = link.part
+		local cf = frames[link.parent]*link.c0*link.joint.Transform*link.c1
+		frames[part] = cf
+		local half = part.Size*0.5
+		local extent = math.abs(cf.RightVector.Y)*half.X + math.abs(cf.UpVector.Y)*half.Y + math.abs(cf.LookVector.Y)*half.Z
+		local bottom = cf.Y-extent
+		if onSand and bottom < low+1.2 then
+			local hit = workspace:Raycast(base*V(cf.X,8,cf.Z),V(0,-16,0),ground)
+			if hit then bottom -= hit.Position.Y-base.Y end
+		end
+		low = math.min(low,bottom)
 	end
-	swell(V(20,12,115),V(-8,-0.6,0),rgb(17,89,109),0.23)
-	swell(V(10,15,108),V(-4,0.6,0),rgb(24,118,130),-0.18)
-	swell(V(7,4,101),V(-1.6,6.2,0),rgb(47,151,156),0.14)
-	for i=-10,10 do
-		local z = i*4
-		local h = 7.8 - z*z*0.0013 + sin(i*1.7)*0.22
-		local lip = swell(V(2.6+sin(i),1.1,11),V(0.1+sin(i*0.8)*0.5,h,z),rgb(174,221,219),0.08)
-		local spray = mist:Clone()
-		spray.Rate,spray.Acceleration = 36,V(15,-26,0)
-		spray.Size = NumberSequence.new(2,6)
-		spray.Speed = NumberRange.new(3,11)
-		spray.Parent = lip
-	end
-	crest.WorldPivot = CFrame.identity
-	return raft,mist,crest
+	local origin = base*P(0,if low==math.huge then rig.height else -low-0.04,0)
+	for part,cf in frames do part.CFrame = origin*cf end
 end
 
 -- Focus points on the built map. Stream the next view before fading through navy.
@@ -175,30 +204,74 @@ local views = {
 	{V(0,28,1530),356,104,0.42,"Clover Island"},
 	{V(874,7,1380),300,90,2.2,"Coral Atoll"},
 	{V(-874,61,-1219),344,94,0.4,"Frost Isle"},
-	{V(2064,190,-2196),360,120,2.6,"Ember Isle"},
 	{V(-1450,32,485),328,98,-0.8,"Pine Hills"},
 }
 local function stream(at)
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, at, 5)
 end
-local function vista(camera,i,u)
+-- A completed streaming request alone does not guarantee the forest is present.
+local function populated(i)
+	local nodes = workspace:FindFirstChild("Nodes")
+	if not nodes then return false end
+	local center = views[i][1]
+	-- Coral's lagoon leaves ten of these samples underwater. Solid islands
+	-- should have land across the entire frame, including the far ridge.
+	local land = 0
+	for x=-150,150,75 do
+		for z=-150,150,75 do
+			if workspace:Raycast(center+V(x,400,z),V(0,-400-center.Y,0),ground) then land += 1 end
+		end
+	end
+	if land < (if i==2 then 15 else 24) then return false end
+	local count = 0
+	for _,node in nodes:GetChildren() do
+		if node.Name ~= "Palm" and node.Name ~= "Tree" and node.Name ~= "Pine" then continue end
+		local p = node:FindFirstChildWhichIsA("BasePart",true)
+		if p and (p.Position-center).Magnitude < 340 then
+			count += 1
+			if count >= 10 then return true end
+		end
+	end
+	return false
+end
+
+local function choose(preferred,last)
+	local checked = {}
+	for _,i in {preferred,4,2,3,1} do
+		if i~=last and not checked[i] and populated(i) then return i end
+		checked[i] = true
+	end
+	return 1
+end
+
+local function vista(camera,i,u,fast)
 	local v = views[i]
-	local a = v[4]+u*0.52
-	local radius = v[2]*(1.08-0.18*u)
+	local sweep = if fast then 0.34 else 0.44
+	local a = v[4]+(if fast then 0.82 else 0)+u*sweep*(if i%2==0 then -1 else 1)
+	local radius = v[2]*(if fast then 0.91-0.23*u else 1.03-0.19*u)
 	local target = v[1]
-	local eye = target+V(sin(a)*radius,v[3]*(1.1-0.2*u),cos(a)*radius)
+	local eye = target+V(sin(a)*radius,v[3]*(if fast then 1.08-0.33*u else 1.1-0.2*u),cos(a)*radius)
 	camera.CFrame = CFrame.lookAt(eye,target)
 	camera.Focus = P(target)
-	camera.FieldOfView = 54-4*u
+	camera.FieldOfView = if fast then 64-12*u else 54-4*u
 end
 
 function Voyage.new(gui)
 	local camera = workspace.CurrentCamera
 	local savedFov = camera.FieldOfView
-	-- Extend the horizon through gaps between streamed terrain cells.
-	local horizon = part(camera,V(2048,0.2,2048),P(0,-5,0),rgb(93,142,135),Enum.Material.Neon)
-	horizon.CastShadow = false
-	Instance.new("BlockMesh",horizon).Scale = V(6,1,6)
+	-- Keep unfinished distant cells behind sea mist while the world streams.
+	-- Restore weather ownership before the gameplay camera takes over.
+	local lighting = game:GetService("Lighting")
+	local near,far,tint = lighting.FogStart,lighting.FogEnd,lighting.FogColor
+	local atmosphere = lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then atmosphere.Parent = nil end
+	lighting.FogStart,lighting.FogEnd,lighting.FogColor = 285,590,rgb(174,204,220)
+	local weather = lighting.ChildAdded:Connect(function(child)
+		if child:IsA("Atmosphere") then
+			atmosphere = child
+			child.Parent = nil
+		end
+	end)
 	local layer = frame(gui,"Voyage",UDim2.fromScale(1,1),UDim2.fromScale(0,0),rgb(6,18,29),-1)
 	layer.BackgroundTransparency = 1
 	local shade = frame(layer,"Dissolve",UDim2.fromScale(1,1),UDim2.fromScale(0,0),rgb(6,18,29),1)
@@ -209,96 +282,101 @@ function Voyage.new(gui)
 	local skip = Instance.new("TextButton")
 	skip.Name,skip.Text,skip.Font,skip.TextSize = "SkipCutscene","Skip cutscene",Enum.Font.GothamBold,15
 	skip.Size,skip.Position,skip.AnchorPoint = UDim2.fromOffset(148,38),UDim2.new(1,-20,0.91,0),Vector2.new(1,1)
-	skip.BackgroundColor3,skip.BackgroundTransparency,skip.TextColor3 = rgb(10,31,42),0.18,rgb(255,242,205)
+	skip.BackgroundColor3,skip.BackgroundTransparency,skip.TextColor3 = rgb(58,44,28),0.18,rgb(255,242,205)
 	skip.Parent = bars
 	Instance.new("UICorner",skip).CornerRadius = UDim.new(0,10)
 	bars.Visible = false
 	local clock,index = os.clock(),0
 	local playing,stop = false,false
-	local stage,traveller,survivor,raft,mist,grade,crest
+	local stage,traveller,survivor,raft,mist,grade
+	local shore,shot = beach,1
+	local montage = {2,4,3}
+	local shotTime = 1.55
 	local function scene(t)
-		if t<6.7 then
-			local u = smooth(t/6.6)
-			local surge = smooth((t-4.6)/1.8)
-			if t > 3.8 then
-				if not crest.Parent then
-					crest.Parent = stage
-					task.spawn(function() require(script.Parent.Audio).play("Splash",nil,1) end)
-				end
-				local approach = math.clamp((t-3.8)/2.55,0,1)
-				crest:PivotTo(P(sea+V(-34+40*approach, -9+10*smooth(approach*1.45),0))*A(0,0.12,-0.25*surge))
-			end
-			local boat = P(sea+V(0,0.6+sin(t*2)*0.21+surge*1.2,0))*A(0.045*sin(t*1.8)-0.5*surge,0,0.055*sin(t*1.36)+0.66*surge)
+		if t > 3.6 and not survivor and templates.survivor then
+			survivor = actor(templates.survivor,"Survivor")
+			survivor.model.Parent = stage
+			plant(survivor,P(beach),A(-1.48,0,0),true)
+		end
+		if t < 4.4 then
+			local u = smooth(t/4.3)
+			local recoil = smooth((t-3.1)/0.75)
+			local boat = P(sea+V(0,0.62+sin(t*2)*0.14,0))*A(0.028*sin(t*1.8),0,0.048*sin(t*1.36))
 			raft:PivotTo(boat)
-			local look = 36*smooth((t-0.6)/1.2)-74*smooth((t-2.2)/1.6)+46*surge
 			local focus = boat.Position+V(0,3.8,0)
 			if traveller then
-				traveller.root.CFrame = boat*P(0,traveller.height,0)
-				traveller.pose("Neck",6*sin(t*1.7)+13*surge,look,4*sin(t))
-				traveller.pose("Waist",4*sin(t*2),look*0.42,-12*surge)
+				local scan = 32*smooth((t-0.3)/0.9)-71*smooth((t-1.48)/1.12)+32*recoil
+				local shield = smooth((t-0.45)/0.85)*(1-smooth((t-2.2)/0.78))
+				traveller.pose("Neck",4+6*shield+16*recoil,scan,4*sin(t*2))
+				traveller.pose("Waist",3*sin(t*2)+10*recoil,scan*0.42,-6*recoil)
 				for _,s in {-1,1} do
 					local side = if s==1 then "Right" else "Left"
-					traveller.pose(side.."Shoulder",12+9*sin(t*2+s)+43*surge,0,s*(9+64*surge))
-					traveller.pose(side.."Elbow",14+28*surge,0,0)
+					local lift = if s==1 then shield else 0
+					traveller.pose(side.."Shoulder",8+68*lift+recoil*(37-16*s),-12*lift,s*(8+23*lift+33*recoil))
+					traveller.pose(side.."Elbow",12+72*lift+28*recoil,0,0)
+					traveller.pose(side.."Hip",18*recoil,0,s*4)
+					traveller.pose(side.."Knee",-36*recoil,0,0)
 				end
+				plant(traveller,boat,CFrame.identity)
 				focus = traveller.root.Position+V(0,1.25-0.82*u,0)
 			end
-			local a = -0.42+u*2.13
-			local dist = 5.3+u*14
-			local eye = sea+V(sin(a)*dist,4.9+u*5.4,-cos(a)*dist)
-			camera.CFrame = CFrame.lookAt(eye,focus)*A(0,0,0.09*surge)
-			camera.Focus = P(focus)
-			camera.FieldOfView = 39+14*u
-			grade.Brightness = -0.22*surge+0.21*math.exp(-((t-5.55)^2)/0.012)
-			grade.Saturation = -0.38*surge
-			mist.Rate = 16+230*surge
-			mist.Speed = NumberRange.new(5+surge*13,9+surge*19)
-			shade.BackgroundColor3 = rgb(211,245,249)
-			shade.BackgroundTransparency = 1-smooth((t-6.05)/0.61)
-		elseif t<15 then
+			local a = -0.42+u*1.76
+			local dist = 5.6+u*10
+			local eye = sea+V(sin(a)*dist,4.9+u*3.6,-cos(a)*dist)
+			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus),P(focus)
+			camera.FieldOfView = 40+12*u
+			grade.Brightness,grade.Saturation = -0.14*recoil,-0.38*recoil
+			shade.BackgroundColor3 = Color3.new()
+			shade.BackgroundTransparency = smooth(t/0.28)*(1-smooth((t-3.78)/0.24))
+		elseif t < 9.4 then
 			if raft.Parent then
 				raft.Parent = nil
-				crest.Parent = nil
 				if traveller then traveller.model.Parent = nil end
+				survivor = survivor or actor(templates.survivor or templates.traveller,"Survivor")
 				if survivor then survivor.model.Parent = stage end
+				local hit = workspace:Raycast(beach+V(0,18,0),V(0,-36,0),ground)
+				shore = if hit then hit.Position else beach
+				task.spawn(function() require(script.Parent.Audio).play("Splash",nil,0.6) end)
 			end
-			local v = t-6.7
-			local rise = smooth((v-0.8)/3.3)
-			local reveal = smooth((v-3.4)/4.9)
-			local base = P(beach)*A(0,pi/2,0)
+			local v = t-4.4
+			local prop = smooth((v-0.25)/1.1)
+			local rise = smooth((v-1.32)/1.55)
+			local kneel = prop*(1-rise)
+			local reveal = smooth((v-2.65)/2.35)
+			local base = P(shore)*A(0,pi/2,0)
 			if survivor then
-				local bend = sin(rise*pi)
-				survivor.root.CFrame = base*P(0,0.72+(survivor.height-0.72)*rise-0.46*bend,0)*A(-1.43*(1-rise),0,0)
-				survivor.pose("Neck",20*(1-rise),23*sin(v*1.4)*smooth(v/2),0)
-				survivor.pose("Waist",12*bend,0,0)
+				survivor.pose("Neck",24*(1-rise)+7*sin(v*2),31*sin(v*1.65)*prop,-9*kneel)
+				survivor.pose("Waist",-16*kneel,12*sin(v*1.5)*prop,5*kneel)
 				for _,s in {-1,1} do
 					local side = if s==1 then "Right" else "Left"
-					survivor.pose(side.."Shoulder",64*(1-rise),0,s*(34-27*rise))
-					survivor.pose(side.."Elbow",43*bend,0,0)
-					survivor.pose(side.."Hip",(if s==1 then 54 else 20)*bend,0,0)
-					survivor.pose(side.."Knee",-64*bend,0,0)
+					local push = smooth((v-0.9-0.2*s)/1.5)
+					survivor.pose(side.."Shoulder",72*(1-push)+9*push,0,s*(9+22*(1-rise)))
+					survivor.pose(side.."Elbow",12+56*(1-prop)+24*kneel,0,0)
+					survivor.pose(side.."Hip",(if s==1 then 94 else 32)*kneel,0,s*6*kneel)
+					survivor.pose(side.."Knee",-(if s==1 then 91 else 113)*kneel,0,0)
+					survivor.pose(side.."Ankle",17*kneel,0,0)
 				end
+				plant(survivor,base,A(-1.48*(1-prop)-0.37*kneel,0,0),true)
 			end
-			local a = -1.12-2.12*smooth(v/7)
-			local eye = base*V(sin(a)*(8+10*reveal),2.4+3.1*rise+25*reveal,-cos(a)*(8+16*reveal))
-			local focus = base*V(0,1.2+2.5*rise+15*reveal,-130*reveal)
+			local a = -0.91-2.23*smooth(v/4)
+			local eye = base*V(sin(a)*(8+10*reveal),2.3+prop+2*rise+17*reveal,-cos(a)*(8+16*reveal))
+			local focus = base*V(0,1+prop+1.75*rise+9*reveal,-98*reveal)
 			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus),P(focus)
-			camera.FieldOfView = 43+14*reveal
-			grade.Brightness,grade.Saturation = 0.03,0.15
-			shade.BackgroundTransparency = smooth(v/1.1)
-			if v>6.9 then
-				shade.BackgroundColor3 = rgb(6,18,29)
-				shade.BackgroundTransparency = 1-smooth((v-7.5)/0.8)
-			end
+			camera.FieldOfView = 44+17*reveal
+			grade.Brightness,grade.Saturation = 0,0.08
+			shade.BackgroundTransparency = smooth(v/0.57)*(1-smooth((v-4.86)/0.14))
 		else
-			local i = math.min(3,1+math.floor((t-15)/4.6))
-			local u = ((t-15)%4.6)/4.6
-			vista(camera,i+1,u)
-			if index~=i then index=i stream(views[if i==3 then 1 else i+2][1]) end
-			shade.BackgroundTransparency = smooth(math.min(u,1-u)*7)
+			local beat = (t-9.4)/shotTime
+			local i = math.min(#montage,1+math.floor(beat))
+			local u = math.clamp(beat-i+1,0,1)
+			if index~=i then
+				index=i
+				shot=choose(montage[i],shot)
+			end
+			vista(camera,shot,u,true)
+			shade.BackgroundTransparency = smooth(math.min(u,1-u)*14)
 		end
 	end
-	skip.Activated:Connect(function() stop=true end)
 	local ready = false
 	run:BindToRenderStep("TitleCamera",Enum.RenderPriority.Camera.Value+1,function()
 		camera.CameraType = Enum.CameraType.Scriptable
@@ -310,14 +388,15 @@ function Voyage.new(gui)
 			return
 		end
 		local t = os.clock()-clock
-		local i = math.floor(t/13)%#views+1
-		local u = (t%13)/13
+		local i = math.floor(t/7.5)%#views+1
+		local u = (t%7.5)/7.5
 		if i~=index then
 			index=i
+			shot = if i==1 then 1 else choose(i,shot)
 			stream(views[i][1])
 			stream(views[i%#views+1][1])
 		end
-		vista(camera,i,u)
+		vista(camera,shot,u)
 		shade.BackgroundTransparency = smooth(math.min(u,1-u)*14)
 	end)
 	local function play()
@@ -329,20 +408,26 @@ function Voyage.new(gui)
 		stream(sea)
 		stream(beach)
 		local ok,err = pcall(function()
-			local deadline = os.clock()+6
-			while (pending.traveller or pending.survivor) and os.clock()<deadline and not stop do task.wait() end
+			local deadline = os.clock()+2
+			while pending.traveller and os.clock()<deadline and not stop do task.wait() end
 			if stop then return end
 			stage = Instance.new("Folder",workspace)
 			stage.Name = "VoyageSet"
 			grade = Instance.new("ColorCorrectionEffect",camera)
 			traveller = actor(templates.traveller or templates.survivor,"Traveller")
-			survivor = actor(templates.survivor or templates.traveller,"Survivor")
-			if traveller then traveller.model.Parent = stage end
-			raft,mist,crest = setPiece(stage)
+			survivor = nil
+			if traveller then
+				traveller.model.Parent = stage
+				plant(traveller,P(sea),CFrame.identity)
+			end
+			raft,mist = setPiece(stage)
 			clock,index,ready = os.clock(),0,true
-			local requested = false
-			while not stop and os.clock()-clock<28.8 do
-				if not requested and os.clock()-clock>9 then requested=true stream(views[2][1]) end
+			local nextView = 1
+			while not stop and os.clock()-clock<9.4+#montage*shotTime do
+				if nextView<=#montage and os.clock()-clock>0.55+nextView*1.35 then
+					stream(views[montage[nextView]][1])
+					nextView += 1
+				end
 				task.wait()
 			end
 		end)
@@ -351,7 +436,6 @@ function Voyage.new(gui)
 		if traveller then traveller.model:Destroy() end
 		if survivor then survivor.model:Destroy() end
 		if raft then raft:Destroy() end
-		if crest then crest:Destroy() end
 		if stage then stage:Destroy() end
 		if grade then grade:Destroy() end
 		layer.ZIndex,bars.Visible = -1,false
@@ -361,7 +445,9 @@ function Voyage.new(gui)
 	return play,function()
 		closed = true
 		run:UnbindFromRenderStep("TitleCamera")
-		horizon:Destroy()
+		weather:Disconnect()
+		lighting.FogStart,lighting.FogEnd,lighting.FogColor = near,far,tint
+		if atmosphere and not lighting:FindFirstChildOfClass("Atmosphere") then atmosphere.Parent = lighting end
 		camera.FieldOfView = savedFov
 		for _,rig in templates do rig:Destroy() end
 		layer:Destroy()

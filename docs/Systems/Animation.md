@@ -54,4 +54,4 @@ Melee uses a surface point checked by Harvest for first-person wrist alignment a
 Third-person crossbows use the two-handed carry and crossbowShot poses in Anim. The off hand supports the stock through sighting, recoil and recovery. Ordinary bows and camera hands keep the original shoot action.
 
 ## First voyage
-Loading.client runs Voyage before the title for new profiles. Replay uses the same client-only raft, breaker and Clover beach sequence. Avatar.prepareIntro supplies ShoreAppearance for the survivor. The real character spawns on Play. Skip and natural completion both remove the set and resume the island tour.
+Loading.client runs Voyage before the title for new profiles. Replay uses the same client-only raft, cut to black and Clover beach sequence. Voyage solves preview joints and grounds each pose against the deck or sand. Three 1.55-second shots close the 14-second intro. Title buttons use the HUD purple, green and sand palette. Avatar.prepareIntro supplies ShoreAppearance for the survivor. The real character spawns on Play. Skip and natural completion both remove the set and resume the island tour.
