@@ -12,6 +12,7 @@ local Nodes = require(ReplicatedStorage:WaitForChild("Shared").Nodes)
 local RelicFx = require(ReplicatedStorage:WaitForChild("Shared").RelicFx)
 local TweenService = game:GetService("TweenService")
 local Anim = require(script.Parent.Anim)
+local Settings = require(script.Parent.Settings)
 
 local Effects = {}
 
@@ -93,12 +94,29 @@ local function shake(model: Model)
 end
 
 local function chips(model: Model)
+	if Settings.get("lowDetail") then return end
 	local primary = model.PrimaryPart
 	if not primary then
 		return
 	end
 	local cf, size = model:GetBoundingBox()
 	local origin = Vector3.new(cf.X, cf.Y - size.Y / 2 + 2.5, cf.Z)
+	local dust = Instance.new("Attachment")
+	dust.Position = primary.CFrame:PointToObjectSpace(origin)
+	dust.Parent = primary
+	local mist = Instance.new("ParticleEmitter")
+	mist.Enabled = false
+	mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	mist.Color = ColorSequence.new(primary.Color, primary.Color:Lerp(Color3.new(1, 1, 1), 0.45))
+	mist.Size = NumberSequence.new(0.35, 1.6)
+	mist.Transparency = NumberSequence.new(0.63, 1)
+	mist.Lifetime = NumberRange.new(0.22, 0.46)
+	mist.Speed = NumberRange.new(3, 8)
+	mist.Drag = 4
+	mist.SpreadAngle = Vector2.new(80, 80)
+	mist.Parent = dust
+	mist:Emit(7)
+	Debris:AddItem(dust, 0.55)
 	for _ = 1, 3 do
 		local chip = Instance.new("Part")
 		chip.Size = Vector3.new(0.25, 0.25, 0.25) * (0.7 + math.random() * 0.8)
@@ -109,6 +127,7 @@ local function chips(model: Model)
 		chip.CanTouch = false
 		chip.CFrame = CFrame.new(origin) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 		chip.AssemblyLinearVelocity = Vector3.new(math.random(-9, 9), math.random(10, 16), math.random(-9, 9))
+		chip.AssemblyAngularVelocity = Vector3.new(9, math.random(-18, 18), -12)
 		chip.Parent = workspace
 		Debris:AddItem(chip, 0.5)
 	end

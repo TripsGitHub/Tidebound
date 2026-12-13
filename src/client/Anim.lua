@@ -761,6 +761,14 @@ function Anim.isPlaying(character: Model?): boolean
 end
 
 function Anim.start()
+	require(script.Parent.FirstPerson)(function(character)
+		local state = states[character]
+		local action = state and state.action
+		if action then
+			return action.name, (os.clock() - action.start) / Anim.length(action.name)
+		end
+		return "", 0
+	end)
 	local last = os.clock()
 	-- PreSimulation runs after the Animator has written its own Transforms, so ours win.
 	RunService.PreSimulation:Connect(function()

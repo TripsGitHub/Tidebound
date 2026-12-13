@@ -43,3 +43,6 @@ Every action was held at its key frames in Play and checked from the front.
 - Fixed: putting on a bag pushed the hands down by the hips; the thumbs now hook the straps at the chest and the shrug hitches it up.
 - Fixed: `PosePreview` did not accept names with underscores (the dress animations).
 - Looked right as they were: chop, both slashes, eat, place, pickup, draw, stow, helmet, chestplate, leggings, boots.
+
+## First person
+Zoom all the way in to see local R15 hand and forearm copies. FirstPerson.lua uses Anim action time for strikes, draws, shooting, eating and reaches. It scales held geometry with the original grip and applies breathing, stride and turn sway only to the hands. Camera settings save the hands toggle and distance blur (20% default, zero disables). Low detail disables distance blur and impact dust and chips.

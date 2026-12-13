@@ -19,6 +19,8 @@ Settings.LIST = {
 	{ key = "music", kind = "slider", label = "Music", min = 0, max = 100, step = 5, default = 60, suffix = "%" },
 	{ key = "ambience", kind = "slider", label = "Ambience", min = 0, max = 100, step = 5, default = 80, suffix = "%" },
 	{ section = "Camera" },
+	{ key = "hands", kind = "toggle", label = "First-person hands", default = true, hint = "Zoom all the way in to see your hands." },
+	{ key = "farBlur", kind = "slider", label = "Distance blur", min = 0, max = 100, step = 5, default = 20, suffix = "%" },
 	{ key = "fov", kind = "slider", label = "Field of view", min = 50, max = 100, step = 1, default = 62, suffix = "" },
 	{ section = "Visuals" },
 	{ key = "lowDetail", kind = "toggle", label = "Low detail mode", default = false, hint = "Hides grass tufts, small props and particles. Faster on phones." },
@@ -132,6 +134,12 @@ workspace.DescendantAdded:Connect(function(d)
 	end
 end)
 
+local depth = Instance.new("DepthOfFieldEffect")
+depth.Name = "TideboundDistance"
+depth.FocusDistance = 40
+depth.InFocusRadius = 65
+depth.NearIntensity = 0
+
 local function apply(key: string?)
 	local v = function(k)
 		return Settings.get(k)
@@ -153,6 +161,12 @@ local function apply(key: string?)
 	end
 	if not key or key == "shadows" then
 		Lighting.GlobalShadows = v("shadows")
+	end
+	if not key or key == "farBlur" or key == "lowDetail" then
+		local amount = v("farBlur")
+		depth.FarIntensity = if type(amount) == "number" then math.clamp(amount / 100, 0, 1) else 0
+		depth.Enabled = depth.FarIntensity > 0 and not v("lowDetail")
+		depth.Parent = Lighting
 	end
 	if not key or key == "glow" then
 		for _, e in Lighting:GetChildren() do
