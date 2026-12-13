@@ -1,6 +1,7 @@
 -- The cast and set are local to the menu. Never load or move the live character.
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
+local Audio = require(script.Parent.Audio)
 local run = game:GetService("RunService")
 local tween = game:GetService("TweenService")
 local V, P, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
@@ -29,30 +30,73 @@ function Voyage.steel(logo)
 	button.Name, button.Text, button.BackgroundTransparency = "Strike","",1
 	button.Size, button.ZIndex = UDim2.fromScale(1,1),logo.ZIndex+2
 	button.Parent = logo
-	local last = -1
-	button.Activated:Connect(function()
-		if os.clock()-last < 0.7 then return end
-		last = os.clock()
-		task.spawn(function() require(script.Parent.Audio).play("HitMetal",nil,0.7) end)
-		local shine = Instance.new("UIGradient")
-		shine.Rotation = 22
-		shine.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),ColorSequenceKeypoint.new(0.32,rgb(96,120,146)),
-			ColorSequenceKeypoint.new(0.47,rgb(224,246,255)),ColorSequenceKeypoint.new(0.55,rgb(255,255,255)),
-			ColorSequenceKeypoint.new(0.63,rgb(93,121,147)),ColorSequenceKeypoint.new(1,Color3.new(1,1,1))})
-		shine.Offset = Vector2.new(-1,0)
-		shine.Parent = logo
-		tween:Create(shine,TweenInfo.new(0.62,Enum.EasingStyle.Sine),{Offset=Vector2.new(1,0)}):Play()
-		game:GetService("Debris"):AddItem(shine,0.65)
-		for i=1,14 do
-			local a = i*2.4
-			local spark = frame(logo,"Steel",UDim2.fromOffset(12,2),UDim2.fromScale(0.5,0.52),rgb(214,242,255),button.ZIndex+1)
-			spark.Rotation = math.deg(a)
-			tween:Create(spark,TweenInfo.new(0.42,Enum.EasingStyle.Quart),{
-				Position=UDim2.fromScale(0.5+0.51*cos(a),0.52+0.64*sin(a)),BackgroundTransparency=1,Size=UDim2.fromOffset(2,1)}):Play()
-			game:GetService("Debris"):AddItem(spark,0.5)
+	local size = logo.Size
+	local shine = Instance.new("UIGradient")
+	shine.Name,shine.Rotation = "PolishedSteel",19
+	shine.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),
+		ColorSequenceKeypoint.new(0.32,Color3.new(1,1,1)),
+		ColorSequenceKeypoint.new(0.43,rgb(105,132,169)),
+		ColorSequenceKeypoint.new(0.485,rgb(213,239,255)),
+		ColorSequenceKeypoint.new(0.51,rgb(255,255,255)),
+		ColorSequenceKeypoint.new(0.55,rgb(151,179,217)),
+		ColorSequenceKeypoint.new(0.59,rgb(236,249,255)),
+		ColorSequenceKeypoint.new(0.67,Color3.new(1,1,1)),
+		ColorSequenceKeypoint.new(1,Color3.new(1,1,1))})
+	shine.Offset = Vector2.new(-1,0)
+	shine.Parent = logo
+	local function scale(k)
+		return UDim2.new(size.X.Scale*k,size.X.Offset*k,size.Y.Scale*k,size.Y.Offset*k)
+	end
+	local hit = tween:Create(logo,TweenInfo.new(0.045,Enum.EasingStyle.Quad),{Size=scale(0.945)})
+	local recoil = tween:Create(logo,TweenInfo.new(0.12,Enum.EasingStyle.Quad),{Size=scale(1.022)})
+	local settle = tween:Create(logo,TweenInfo.new(0.19,Enum.EasingStyle.Sine),{Size=size})
+	local polish = tween:Create(shine,TweenInfo.new(0.44,Enum.EasingStyle.Sine),{Offset=Vector2.new(1,0)})
+	hit.Completed:Connect(function(state)
+		if state == Enum.PlaybackState.Completed then recoil:Play() end
+	end)
+	recoil.Completed:Connect(function(state)
+		if state == Enum.PlaybackState.Completed then settle:Play() end
+	end)
+	local sparks = {}
+	for i=1,9 do
+		local spark = frame(logo,"Steel",UDim2.fromOffset(1,1),UDim2.fromScale(0.5,0.5),
+			if i%3==0 then rgb(255,201,107) else rgb(227,248,255),button.ZIndex+1)
+		spark.AnchorPoint,spark.BackgroundTransparency = Vector2.new(0.5,0.5),1
+		sparks[i] = spark
+	end
+	button.Activated:Connect(function(input)
+		Audio.strikeLogo()
+		hit:Cancel()
+		recoil:Cancel()
+		settle:Cancel()
+		polish:Cancel()
+		logo.Size = size
+		shine.Offset = Vector2.new(-0.85,0)
+		hit:Play()
+		polish:Play()
+		local x,y = 0.5,0.5
+		if input and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then
+			x = math.clamp((input.Position.X-button.AbsolutePosition.X)/math.max(1,button.AbsoluteSize.X),0,1)
+			y = math.clamp((input.Position.Y-button.AbsolutePosition.Y)/math.max(1,button.AbsoluteSize.Y),0,1)
+		end
+		local radius = math.clamp(logo.AbsoluteSize.X*0.13,28,114)
+		for i,spark in sparks do
+			local a = i*2.4+math.random()*0.52
+			local distance = radius*(0.5+math.random()*0.66)
+			spark.Rotation,spark.BackgroundTransparency = math.deg(a),0
+			spark.Position,spark.Size = UDim2.fromScale(x,y),UDim2.fromOffset(distance*0.26,2)
+			tween:Create(spark,TweenInfo.new(0.19+math.random()*0.16,Enum.EasingStyle.Quart),{
+				Position=UDim2.new(x,distance*cos(a),y,distance*sin(a)),BackgroundTransparency=1,Size=UDim2.fromOffset(1,1)}):Play()
 		end
 	end)
+end
+
+function Voyage.warm()
+	Audio.prepareVoyage()
+	for _,at in {sea,beach} do
+		task.spawn(pcall,player.RequestStreamAroundAsync,player,at,5)
+	end
 end
 
 function Voyage.prepare()
@@ -288,11 +332,15 @@ function Voyage.new(gui)
 	bars.Visible = false
 	local clock,index = os.clock(),0
 	local playing,stop = false,false
+	skip.Activated:Connect(function()
+		if playing then stop = true end
+	end)
 	local stage,traveller,survivor,raft,mist,grade
 	local shore,shot = beach,1
 	local montage = {2,4,3}
 	local shotTime = 1.55
 	local function scene(t)
+		Audio.score(t)
 		if t > 3.6 and not survivor and templates.survivor then
 			survivor = actor(templates.survivor,"Survivor")
 			survivor.model.Parent = stage
@@ -336,7 +384,7 @@ function Voyage.new(gui)
 				if survivor then survivor.model.Parent = stage end
 				local hit = workspace:Raycast(beach+V(0,18,0),V(0,-36,0),ground)
 				shore = if hit then hit.Position else beach
-				task.spawn(function() require(script.Parent.Audio).play("Splash",nil,0.6) end)
+				-- Surf enters from silence with the shore reveal.
 			end
 			local v = t-4.4
 			local prop = smooth((v-0.25)/1.1)
@@ -415,12 +463,17 @@ function Voyage.new(gui)
 			stage.Name = "VoyageSet"
 			grade = Instance.new("ColorCorrectionEffect",camera)
 			traveller = actor(templates.traveller or templates.survivor,"Traveller")
-			survivor = nil
+			survivor = actor(templates.survivor,"Survivor")
+			if survivor then
+				survivor.model.Parent = stage
+				plant(survivor,P(beach),A(-1.48,0,0),true)
+			end
 			if traveller then
 				traveller.model.Parent = stage
 				plant(traveller,P(sea),CFrame.identity)
 			end
 			raft,mist = setPiece(stage)
+			Audio.voyage(true)
 			clock,index,ready = os.clock(),0,true
 			local nextView = 1
 			while not stop and os.clock()-clock<9.4+#montage*shotTime do
@@ -432,6 +485,7 @@ function Voyage.new(gui)
 			end
 		end)
 		if not ok then warn("[Voyage]",err) end
+		if ready then Audio.voyage(false) end
 		ready = false
 		if traveller then traveller.model:Destroy() end
 		if survivor then survivor.model:Destroy() end
@@ -444,6 +498,7 @@ function Voyage.new(gui)
 	end
 	return play,function()
 		closed = true
+		Audio.releaseVoyage()
 		run:UnbindFromRenderStep("TitleCamera")
 		weather:Disconnect()
 		lighting.FogStart,lighting.FogEnd,lighting.FogColor = near,far,tint

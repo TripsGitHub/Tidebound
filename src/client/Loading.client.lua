@@ -147,6 +147,7 @@ local loadingLogo = makeLogo(card,0.30)
 loadingLogo.Position = UDim2.fromScale(0.5,0.21)
 Voyage.steel(loadingLogo)
 gui.Parent = player:WaitForChild("PlayerGui")
+task.spawn(Voyage.warm)
 task.spawn(function()
 	while not player:GetAttribute("DataLoaded") and gui.Parent do task.wait(0.2) end
 	if gui.Parent and player:GetAttribute("FirstVoyage") ~= false then Voyage.prepare() end
@@ -268,6 +269,9 @@ end
 waitFor(function()
 	return workspace:GetAttribute("SpawnReady") == true
 end, 240)
+-- Let the expensive terrain passes finish before starting the camera clock.
+-- A slow server cannot hold the cinematic indefinitely.
+waitFor(function() return workspace:GetAttribute("WorldReady") == true end, 24)
 phase = "device"
 deviceDone = 0.5
 task.spawn(function()
@@ -280,6 +284,14 @@ task.spawn(function()
 	pcall(ContentProvider.PreloadAsync,ContentProvider,images)
 end)
 waitFor(function() return player:GetAttribute("DataLoaded") == true end, 6)
+phase = "settle"
+local settled,elapsed = 0,0
+while not skipped and elapsed<4 and settled<0.85 do
+	local dt = RunService.RenderStepped:Wait()
+	elapsed += dt
+	settled = if dt<1/26 then settled+dt else math.max(0,settled-dt*3)
+	deviceDone = 0.5+0.5*math.max(settled/0.85,elapsed/4)
+end
 deviceDone = 1
 phase = "done"
 skip.Visible = false

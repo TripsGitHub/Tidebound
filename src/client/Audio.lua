@@ -235,6 +235,121 @@ local function fadeOut(s: Sound, seconds: number)
 	end)
 end
 
+-- The menu score shares the player's regular mixer groups.
+local inVoyage = false
+local cues: {[string]: Sound} = {}
+local voices: {Sound} = {}
+local strikeIndex = 0
+
+function Audio.prepareVoyage()
+	if cues.Tension then return end
+	local function cue(name: string, id: number, bus: string)
+		local clip = Instance.new("Sound")
+		clip.Name = "Voyage_" .. name
+		clip.SoundId = "rbxassetid://" .. tostring(id)
+		clip.SoundGroup = group(bus)
+		clip.Volume = 0
+		clip.Parent = SoundService
+		cues[name] = clip
+	end
+	cue("Tension", Sounds.Music.EventEruption[3].id, "Music")
+	cue("Dawn", Sounds.Music.EventMeteor[1].id, "Music")
+	cue("Surf", Sounds.Ambience.Sea.id, "Ambience")
+	cue("Gust", Sounds.Ambience.Wind.id, "Ambience")
+	cue("Pulse", Sounds.Ambience.Heartbeat.id, "Effects")
+	cue("Rumble", Sounds.Sfx.Rumble.ids[1], "Effects")
+	cue("Rush", Sounds.Sfx.MeteorWhoosh.ids[1], "Effects")
+	cue("Ring", Sounds.Sfx.HitMetal.ids[1], "Effects")
+	cue("Strike", Sounds.Sfx.HitMetal.ids[2], "Effects")
+	local list = {}
+	for _,clip in cues do table.insert(list,clip) end
+	task.spawn(pcall,game:GetService("ContentProvider").PreloadAsync,game:GetService("ContentProvider"),list)
+end
+
+function Audio.strikeLogo()
+	Audio.prepareVoyage()
+	-- Six overlapping impacts, each with a short body and a ringing overtone.
+	strikeIndex = strikeIndex%6+1
+	local pitch = 0.97 + math.random()*0.07
+	for i,name in {"Strike","Ring"} do
+		local slot = 2*strikeIndex+i-2
+		local sound = voices[slot]
+		if not sound then
+			sound = cues[name]:Clone()
+			sound.Parent = SoundService
+			voices[slot] = sound
+		end
+		sound:Stop()
+		sound.PlaybackSpeed = pitch*(if i==1 then 0.81 else 1.21)
+		sound.Volume = if i==1 then 0.48 else 0.31
+		sound:Play()
+		TweenService:Create(sound,TweenInfo.new(if i==1 then 0.31 else 0.83,Enum.EasingStyle.Quad),{Volume=0}):Play()
+	end
+end
+
+function Audio.voyage(active: boolean)
+	inVoyage = active
+	if active then
+		Audio.prepareVoyage()
+		for name,s in cues do
+			if name ~= "Ring" and name ~= "Strike" then
+				s:Stop()
+				TweenService:Create(s,TweenInfo.new(0),{Volume=0}):Play()
+			end
+		end
+		if current then fadeOut(current,0.38) end
+		current,currentMood = nil,nil
+	else
+		for _,s in cues do
+			if s.Playing then
+				local fade = TweenService:Create(s,TweenInfo.new(0.32),{Volume=0})
+				fade.Completed:Once(function()
+					if not inVoyage and s.Parent then s:Stop() end
+				end)
+				fade:Play()
+			end
+		end
+	end
+end
+
+-- Volume envelopes follow the picture clock, including on slow frames.
+function Audio.score(t: number)
+	local function ramp(a: number,b: number): number
+		local x = math.clamp((t-a)/(b-a),0,1)
+		return x*x*(3-2*x)
+	end
+	local function layer(name: string,start: number,finish: number,level: number,speed: number)
+		local s = cues[name]
+		if t<start or t>=finish then
+			if s.Playing then s:Stop() end
+			return
+		end
+		if not s.Playing then
+			s.Looped = true
+			-- The surf recording has a long fade-in before its first breaker.
+			s.TimePosition = if name == "Surf" then 5.2 else 0
+			s:Play()
+		end
+		s.PlaybackSpeed,s.Volume = speed,level
+	end
+	local build = ramp(0.35,3.88)
+	local cut = 1-ramp(3.91,4.02)
+	layer("Tension",0,4.02,(0.12+0.58*build)*cut,1)
+	layer("Gust",0,4.02,(0.11+0.23*build)*cut,0.85+0.25*build)
+	layer("Pulse",0.65,4.02,0.48*ramp(0.65,2.7)*cut,0.84+0.53*build)
+	layer("Rumble",1.3,4.02,0.49*ramp(1.3,3.9)*cut,0.83)
+	layer("Rush",3.27,4.02,0.38*ramp(3.27,3.74)*cut,1.18)
+	layer("Surf",4.4,14.05,0.64*ramp(4.4,5.48)*(1-0.82*ramp(7.1,9.7)),0.94)
+	layer("Dawn",6.4,14.05,0.51*ramp(6.4,9.65),1)
+end
+
+function Audio.releaseVoyage()
+	for _,s in voices do s:Destroy() end
+	for _,s in cues do s:Destroy() end
+	table.clear(voices)
+	table.clear(cues)
+end
+
 local function startTrack(mood: string, fadeIn: number): boolean
 	local list = Sounds.Music[mood]
 	if (not list or #list == 0) and Sounds.MusicFallback[mood] then
@@ -1306,7 +1421,7 @@ function Audio.start()
 
 	-- Buttons click.
 	local function hookButton(d: Instance)
-		if d:IsA("GuiButton") then
+		if d:IsA("GuiButton") and d.Name ~= "Strike" then
 			(d :: GuiButton).Activated:Connect(function()
 				Audio.play("Click")
 			end)
@@ -1347,15 +1462,15 @@ function Audio.start()
 		if now - lastSense > 0.4 or not st then
 			lastSense = now
 			st = sense()
-			musicTick(moodFor(st :: State))
+			if not inVoyage then musicTick(moodFor(st :: State)) end
 			heartbeatTick()
 			local under = (st :: State).underwater
 			local g = if under then -28 else 0
 			muffle.HighGain, muffle.MidGain = g, if under then -12 else 0
 			ambMuffle.HighGain, ambMuffle.MidGain = g, if under then -6 else 0
 		end
-		local targets = ambienceTargets(st :: State)
-		local k = math.clamp(dt * 0.8, 0, 1) -- about a second and a half to settle
+		local targets = if inVoyage then {} else ambienceTargets(st :: State)
+		local k = math.clamp(dt * (if inVoyage then 12 else 0.8), 0, 1) -- about a second and a half to settle
 		for name in Sounds.Ambience do
 			if name ~= "Heartbeat" and not Sounds.AmbienceIsLoopOnly[name] then
 				local want = targets[name] or 0

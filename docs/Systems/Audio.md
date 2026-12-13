@@ -17,3 +17,6 @@ Files: `src/shared/Sounds.lua` (every sound id and volume), `src/client/Audio.lu
 ## NPC voices
 - The dialogue box types each line with voice blips: `Sounds.Voices` gives each named NPC a wave, pitch, talking speed and optional echo; anyone unlisted gets the default voice at a pitch from their name (`Audio.voiceFor`, `Audio.voiceBlip`).
 - Waves are our own synthesized blips, `assets/sounds/voice_*.wav` (remake with `make_voices.py`). Upload in Studio and paste ids into `Sounds.VoiceWaves`; while an id is 0 the Roblox UI blip (`Sfx.NpcBlip`) stands in with an effect.
+
+## First voyage
+Audio.score follows the camera clock. Impending Disaster, wind, heartbeat, rumble and a rush build to silence at 4.02 seconds. Surf fades in at 4.4 seconds with a 5.2-second offset into the recording. Celestial Aurora enters at 6.4 seconds. Skip and completion release the mix to title music. Logo strikes reuse six overlapping pairs of HitMetal voices with no click cooldown.

@@ -32,4 +32,4 @@ Related: [[World and terrain]], [[Mobile]], [[Workflow]]
 
 Loading keeps the island art and sun. The stage and percent are above a slim progress track, with Skip in the upper right.
 
-Voyage preloads avatar templates and streams upcoming island views. Loading proceeds at SpawnReady while HUD assets load in parallel. Distant shots check tree counts and terrain coverage, falling back to nearby views. Local fog masks streaming edges until Play restores the atmosphere and camera.
+Voyage preloads avatar templates and streams upcoming island views. After SpawnReady the intro allows up to 24 seconds for WorldReady and up to four seconds for stable frames. Skip loading bypasses these waits. Audio and the opening locations warm up behind the loading card. Distant shots check tree counts and terrain coverage, falling back to nearby views. Local fog masks streaming edges until Play restores the atmosphere and camera.

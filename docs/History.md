@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Scored the first voyage and shore reveal, restored skip, added world and frame settling, and made the logo ring and recoil on every click.
+
 2026-12-13 - Shortened the first voyage, grounded avatar poses, checked island streaming and restored HUD colors to the title.
 
 2026-12-13 - Added the first voyage, replay and skip, island title tour, steel logo effects and timed XP announcements and badges.
