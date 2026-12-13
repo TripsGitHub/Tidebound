@@ -187,10 +187,14 @@ local function build(site: Vector3, kind, folder: Folder, nodes: Folder, helpers
 	-- A flat floor across the bottom of the dome.
 	terrain:FillCylinder(CFrame.new(centre.X, (centre.Y - CHAMBER_R - 18 + floorY) / 2, centre.Z), floorY - (centre.Y - CHAMBER_R - 18), CHAMBER_R + 10, M.Rock)
 	terrain:FillCylinder(CFrame.new(centre.X, floorY - 1.5, centre.Z), 3, CHAMBER_R, M.Sand)
+	-- The saved seabed can cover the current bubble marker. Repair this
+	-- specific swim route on the live terrain even when shell writes are skipped.
+	-- Keep the original radius through the seal and stop at the dry chamber.
+	local routeTerrain = Workspace.Terrain
 	for _, mat in { M.Air, M.Water } do
 		for _, p in pts do
 			if (p - centre).Magnitude > CHAMBER_R - 2 then
-				terrain:FillBall(p, TUNNEL_R, mat)
+				routeTerrain:FillBall(p, TUNNEL_R, mat)
 			end
 		end
 	end

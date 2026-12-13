@@ -35,3 +35,5 @@ Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/serv
 Related: [[World events]], [[Animals and bosses]], [[Open issues]]
 
 After terrain generation and crack filling, Caves.openSqueezes restores the baked mouth and exit paths plus the secret-room approach branches and thresholds. Barrier and plug buffers stay in place.
+
+Grottos.build clears then floods the current bubble-to-chamber route on live terrain even with a baked seabed. The dry chamber and original seal positions remain. Tested Pearl Diver, Drowned Hermit and Vault Keeper routes with a 2.5-stud radius terrain sweep.

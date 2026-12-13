@@ -94,9 +94,9 @@ end
 -- for authoring, so normalize the visible group once, preserving relative details.
 local V = Vector3.new
 local fits = {
-	helmet = { V(1.58,1.32,1.60), V(0,0.11,0) },
-	chest = { V(2.23,1.70,1.45), V(0,0,0.05) },
-	pauldron = { V(1.25,0.84,1.28), V(0.07,0.32,0) },
+	helmet = { V(1.65,1.48,1.66), V(0,0.18,0) },
+	chest = { V(2.34,1.84,1.66), V(0,0,0.09) },
+	pauldron = { V(1.39,1.01,1.40), V(0.08,0.40,0) },
 	hip = { V(2.25,0.73,1.47), V(0,-0.19,0) },
 	thigh = { V(1.15,1.12,1.27), V(0,-0.01,0.035) },
 	boot = { V(1.23,1.48,1.47), V(0,-0.18,0.085) },
@@ -120,17 +120,35 @@ local function fitGroup(model: Model, spec: Piece, partSize: Vector3, tier: Tier
 		p.CFrame = CFrame.new((p.Position-center.Position)*scale + offset*ratio) * p.CFrame.Rotation
 	end
 	primary.PivotOffset = primary.CFrame:Inverse()
-	-- Dark woven backing closes the exposed seams as the hip and knee bend.
-	if spec.piece == "thigh" or spec.piece == "hip" or spec.piece == "boot" then
-		local wrap = Instance.new("Part")
-		wrap.Name = "Lining"
-		wrap.Size = partSize * V(1.035,0.99,1.035)
-		wrap.CFrame = CFrame.identity
-		wrap.Color = tier.strap:Lerp(tier.plate,0.22)
-		wrap.Material = Enum.Material.Fabric
-		wrap.Anchored = true
-		wrap.CanCollide = false
-		wrap.Parent = model
+	-- The curved shells leave the square R15 corners exposed. Fit a closed
+	-- underlayer to each moving segment, without hiding the face or hands.
+	local function layer(label, size, offsetAt, color, material)
+		local p = Instance.new("Part")
+		p.Name = label
+		p.Size = size * ratio
+		p.CFrame = CFrame.new(offsetAt * ratio)
+		p.Color = color
+		p.Material = material
+		p.Anchored = true
+		p.CanCollide = false
+		p.Parent = model
+	end
+	local cloth = tier.strap:Lerp(tier.plate,0.32)
+	local plate = tier.plate:Lerp(tier.strap,0.15)
+	local finish = if tier.style == "wood" then Enum.Material.Wood else Enum.Material.Metal
+	if spec.piece == "chest" then
+		layer("Cuirass",V(2.085,1.64,1.10),Vector3.zero,plate,finish)
+		for _, y in {-0.70,0.70} do
+			layer("Binding",V(2.115,0.085,1.13),V(0,y,0),tier.trim,finish)
+		end
+	elseif spec.piece == "pauldron" then
+		layer("Sleeve",V(1.045,1.18,1.045),Vector3.zero,cloth,Enum.Material.Fabric)
+		layer("ShoulderCap",V(1.095,0.49,1.1),V(0,0.36,0),plate,finish)
+		layer("Cuff",V(1.09,0.105,1.09),V(0,-0.49,0),tier.trim,finish)
+	elseif spec.piece == "helmet" then
+		layer("Crown",V(1.29,0.27,1.29),V(0,0.49,0),plate,finish)
+	elseif spec.piece == "thigh" or spec.piece == "hip" or spec.piece == "boot" then
+		layer("Lining", REF[spec.ref]*V(1.035,1.005,1.035),Vector3.zero,cloth,Enum.Material.Fabric)
 	end
 end
 

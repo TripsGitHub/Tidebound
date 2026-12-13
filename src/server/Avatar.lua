@@ -124,6 +124,15 @@ function Avatar.dress(player: Player, character: Model)
 		pants.Color3 = l.hide:Lerp(Color3.new(0, 0, 0), 0.12)
 		pants.Parent = character
 		folder.Parent = character
+		local equipped = {}
+		local armor = character:FindFirstChild("Armour")
+		if armor then
+			for _, piece in armor:GetChildren() do
+				local slot = piece:GetAttribute("Slot")
+				if slot then equipped[slot] = piece:GetAttribute("ItemId") end
+			end
+		end
+		Avatar.hideUnder(character, equipped)
 		return
 	end
 	local head = character:WaitForChild("Head", 5) :: BasePart?
@@ -177,6 +186,14 @@ function Avatar.hideUnder(character: Model, slots: { [string]: string })
 		return
 	end
 	local head, body, legs = slots.head ~= nil, slots.body ~= nil, slots.legs ~= nil
+	-- Classic clothing paints the limbs as well as the torso. Restore the
+	-- original templates immediately when the corresponding gear comes off.
+	if useClothing then
+		local shirt = character:FindFirstChildOfClass("Shirt")
+		local pants = character:FindFirstChildOfClass("Pants")
+		if shirt then shirt.ShirtTemplate = if body then "" else "rbxassetid://" .. SHIRT_IMAGE end
+		if pants then pants.PantsTemplate = if legs then "" else "rbxassetid://" .. PANTS_IMAGE end
+	end
 	for _, p in folder:GetChildren() do
 		if p:IsA("BasePart") then
 			local to = (p:FindFirstChildOfClass("WeldConstraint") :: WeldConstraint?)

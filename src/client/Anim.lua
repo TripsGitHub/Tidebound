@@ -32,6 +32,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Items = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Items)
 local Anim = {}
 
 type Pose = { [string]: Vector3 }
@@ -70,6 +71,27 @@ local V = Vector3.new
 local HOLD: Pose = {
 	RightShoulder = V(12, 0, 6),
 	RightElbow = V(18, 0, 0),
+}
+
+-- R15 crossbow poses: both palms move with the stock. The waist counterturn
+-- cancels the 46 degree grip yaw, keeping the shot forward. This layer only
+-- drives character joints; the camera hands still receive the "shoot" action.
+local function brace(rs, re, rw, ls, le, lw): Pose
+	return {RightShoulder=rs, RightElbow=re, RightWrist=rw,
+		LeftShoulder=ls, LeftElbow=le, LeftWrist=lw}
+end
+local carry = brace(V(27.5,54,-33.2), V(87.1,2.4,-6.2), V(-25,2,20.3),
+	V(42,4.6,57.6), V(12.7,-0.2,-7.3), V(11.4,-8,-31.4))
+local sight = brace(V(37.6,53.6,-35.2), V(102.7,1.8,-7.2), V(-33.8,-2.3,19.9),
+	V(53.3,-10.5,59.1), V(39.6,-2.6,-1.1), V(3.6,-13.7,-38.6))
+local kick = brace(V(26.2,57.3,-27), V(115.2,2.2,-9), V(-33.3,-0.8,20.9),
+	V(56.3,-14.3,63.5), V(43,-3.3,-0.4), V(3.4,-16.6,-39.3))
+kick.RootPos = V(0,0,0.065)
+local resetStock = brace(V(28.8,55.7,-34), V(85.2,2,-6.3), V(-32.2,-2.3,22.2),
+	V(39,9.5,60.1), V(5.3,0.9,-14.4), V(9.2,-1.9,-24.2))
+local crossbowShot: {Key} = {
+	{t=0}, {t=0.085,pose=sight,stop=true}, {t=0.15,pose=kick,stop=true},
+	{t=0.25,pose=sight}, {t=0.43,pose=resetStock,stop=true}, {t=0.6},
 }
 
 -- Seconds an action takes to blend in from wherever the arm was, and for a joint
@@ -671,7 +693,13 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	-- The tool-holding arm and one-off actions go on top, on just the joints they use.
 	-- The held arm breathes with the idle and swings a little with your stride.
 	local pose: Pose = {}
-	if character:FindFirstChild("HeldItem") then
+	local crossbow = s.held and Items[s.held] and Items[s.held].crossbow == true
+	if crossbow then
+		pose = table.clone(carry)
+		pose.Waist = V(0,-46,0)
+		pose.Neck = V(-3,46,0)
+		pose.RootPos = V(0,0.014*math.sin(now*2.1),0)
+	elseif character:FindFirstChild("HeldItem") then
 		local b = math.sin(now * 1.7)
 		local r = s.run or 0
 		local stride = math.sin(s.phase) * r
@@ -682,7 +710,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 	-- 3. One-off action, blended in from the pose the arm was in when it started.
 	local a = s.action
 	if a then
-		local keys = ANIMS[a.name]
+		local keys = if crossbow and a.name == "shoot" then crossbowShot else ANIMS[a.name]
 		local t = now - a.start
 		local out, done = sample(keys, pose, t)
 		if done then
@@ -709,7 +737,7 @@ local function step(player: Player, character: Model, s: State, now: number, dt:
 		if type(preview) == "string" then
 			local name, t = string.match(preview, "^([%w_]+)@([%d%.]+)$")
 			if name and ANIMS[name] then
-				pose = (sample(ANIMS[name], pose, tonumber(t) :: number))
+				pose = (sample(if crossbow and name == "shoot" then crossbowShot else ANIMS[name], pose, tonumber(t) :: number))
 			end
 		end
 	end
