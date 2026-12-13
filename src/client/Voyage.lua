@@ -175,7 +175,7 @@ local function actor(template,name)
 		if motor then motor.Transform = A(math.rad(x),math.rad(y),math.rad(z)) end
 	end
 	local root = model.HumanoidRootPart
-	return {model=model,root=root,pose=pose,chain=chain,height=if hum.RigType==Enum.HumanoidRigType.R6 then 3 else hum.HipHeight+root.Size.Y/2}
+	return {model=model,root=root,pose=pose,chain=chain,frames={},height=if hum.RigType==Enum.HumanoidRigType.R6 then 3 else hum.HipHeight+root.Size.Y/2}
 end
 
 local function part(m,sz,cf,color,material)
@@ -224,7 +224,8 @@ ground.FilterDescendantsInstances = {workspace.Terrain}
 ground.IgnoreWater = true
 
 local function plant(rig,base,rotation,onSand)
-	local frames = {[rig.root]=rotation}
+	local frames = rig.frames
+	frames[rig.root]=rotation
 	local low = math.huge
 	for _,link in rig.chain do
 		local part = link.part
@@ -250,46 +251,107 @@ local views = {
 	{V(-874,61,-1219),344,94,0.4,"Frost Isle"},
 	{V(-1450,32,485),328,98,-0.8,"Pine Hills"},
 }
-local function stream(at)
-	task.spawn(pcall, player.RequestStreamAroundAsync, player, at, 5)
+-- Do streaming, hierarchy walks and asset fetches behind the loading card.
+-- A successful streaming request alone does not imply terrain has arrived.
+local prepared = {}
+local order = {1,2,4,3}
+local thresholds = {80,32,30,72}
+local provider = game:GetService("ContentProvider")
+function Voyage.requestIslands()
+	for _,i in order do
+		task.spawn(pcall,player.RequestStreamAroundAsync,player,views[i][1],6)
+	end
 end
--- A completed streaming request alone does not guarantee the forest is present.
-local function populated(i)
-	local nodes = workspace:FindFirstChild("Nodes")
-	if not nodes then return false end
+
+local function landReady(i)
 	local center = views[i][1]
-	-- Coral's lagoon leaves ten of these samples underwater. Solid islands
-	-- should have land across the entire frame, including the far ridge.
 	local land = 0
 	for x=-150,150,75 do
 		for z=-150,150,75 do
 			if workspace:Raycast(center+V(x,400,z),V(0,-400-center.Y,0),ground) then land += 1 end
 		end
 	end
-	if land < (if i==2 then 15 else 24) then return false end
-	local count = 0
-	for _,node in nodes:GetChildren() do
-		if node.Name ~= "Palm" and node.Name ~= "Tree" and node.Name ~= "Pine" then continue end
+	return land >= (if i==2 then 15 else 25)
+end
+
+local function inspect(cancelled)
+	local nodes = workspace:FindFirstChild("Nodes")
+	local areas = {}
+	if not nodes then return areas end
+	for _,i in order do
+		if landReady(i) then areas[i]={trees={},assets={},models={}} end
+	end
+	for n,node in nodes:GetChildren() do
+		if n%200==0 then
+			if cancelled() then return {} end
+			run.Heartbeat:Wait()
+		end
 		local p = node:FindFirstChildWhichIsA("BasePart",true)
-		if p and (p.Position-center).Magnitude < 340 then
-			count += 1
-			if count >= 10 then return true end
+		if not p then continue end
+		for i,area in areas do
+			if (p.Position-views[i][1]).Magnitude>340 then continue end
+			if node.Name=="Tree" or node.Name=="Pine" or node.Name=="Palm" then
+				table.insert(area.trees,p)
+			end
+			-- Preload representative meshes and textures, not thousands of clones.
+			local key = node.Name
+			if (area.models[key] or 0)<3 then
+				area.models[key]=(area.models[key] or 0)+1
+				table.insert(area.assets,node)
+			end
 		end
 	end
-	return false
+	for i,area in areas do
+		if #area.trees<thresholds[i] then areas[i]=nil continue end
+		task.spawn(function()
+			local failed=false
+			local ok=pcall(function()
+				provider:PreloadAsync(area.assets,function(_,status)
+					if status~=Enum.AssetFetchStatus.Success then failed=true end
+				end)
+			end)
+			area.loaded = ok and not failed
+		end)
+	end
+	return areas
+end
+
+local function cache(i,area)
+	local witnesses = {}
+	for n=1,12 do
+		table.insert(witnesses,area.trees[math.ceil(n*#area.trees/12)])
+	end
+	prepared[i]=witnesses
+end
+
+local function available(i)
+	local witnesses = prepared[i]
+	if not witnesses then return false end
+	-- Check live parts spread across the shot, never the entire Nodes folder.
+	for _,p in witnesses do
+		if not p:IsDescendantOf(workspace) then return false end
+	end
+	return true
 end
 
 local function choose(preferred,last)
-	local checked = {}
-	for _,i in {preferred,4,2,3,1} do
-		if i~=last and not checked[i] and populated(i) then return i end
-		checked[i] = true
+	if preferred~=last and available(preferred) then return preferred end
+	for _,i in order do
+		if i~=last and available(i) then return i end
 	end
-	return 1
+	return if available(last) then last else nil
 end
 
 local function vista(camera,i,u,fast)
+	if not i then
+		-- Skip-loading and severe streaming pressure can leave no distant views.
+		local focus = beach+V(-9,3,0)
+		camera.CFrame = CFrame.lookAt(beach+V(6,6,12-5*u),focus)
+		camera.Focus,camera.FieldOfView = P(focus),52
+		return
+	end
 	local v = views[i]
+	u = u*0.58+smooth(u)*0.42
 	local sweep = if fast then 0.34 else 0.44
 	local a = v[4]+(if fast then 0.82 else 0)+u*sweep*(if i%2==0 then -1 else 1)
 	local radius = v[2]*(if fast then 0.91-0.23*u else 1.03-0.19*u)
@@ -298,6 +360,35 @@ local function vista(camera,i,u,fast)
 	camera.CFrame = CFrame.lookAt(eye,target)
 	camera.Focus = P(target)
 	camera.FieldOfView = if fast then 64-12*u else 54-4*u
+end
+
+function Voyage.prime(cancelled)
+	local areas = inspect(cancelled)
+	local deadline = os.clock()+2.5
+	while not cancelled() and os.clock()<deadline do
+		local waiting = false
+		for _,area in areas do
+			if area.loaded==nil then waiting=true break end
+		end
+		if not waiting then break end
+		run.Heartbeat:Wait()
+	end
+	local camera = workspace.CurrentCamera
+	local cf,focus,fov,kind = camera.CFrame,camera.Focus,camera.FieldOfView,camera.CameraType
+	camera.CameraType = Enum.CameraType.Scriptable
+	for _,i in order do
+		if cancelled() then break end
+		local area = areas[i]
+		if not area or not area.loaded or not landReady(i) then continue end
+		-- Draw both ends of the pan under the opaque loader to warm rendering.
+		for _,u in {0,1} do
+			vista(camera,i,u,true)
+			run.RenderStepped:Wait()
+			run.RenderStepped:Wait()
+		end
+		cache(i,area)
+	end
+	camera.CFrame,camera.Focus,camera.FieldOfView,camera.CameraType=cf,focus,fov,kind
 end
 
 function Voyage.new(gui)
@@ -332,11 +423,37 @@ function Voyage.new(gui)
 	bars.Visible = false
 	local clock,index = os.clock(),0
 	local playing,stop = false,false
+	-- A skipped loader or memory eviction may leave the menu without a tour.
+	-- Recheck from the title only. Never move the visible camera to warm a shot.
+	task.spawn(function()
+		local function cancelled() return closed or playing end
+		while not closed do
+			task.wait(2)
+			if cancelled() or not workspace:GetAttribute("WorldReady") then continue end
+			local count = 0
+			for _,i in order do
+				if available(i) then count+=1 end
+			end
+			if count>=3 then continue end
+			local areas = inspect(cancelled)
+			local deadline = os.clock()+3
+			while not cancelled() and os.clock()<deadline do
+				local pendingAssets = false
+				for i,area in areas do
+					if area.loaded==nil then pendingAssets=true
+					elseif area.loaded and not available(i) and landReady(i) then cache(i,area) end
+				end
+				if not pendingAssets then break end
+				task.wait(0.15)
+			end
+			task.wait(12)
+		end
+	end)
 	skip.Activated:Connect(function()
 		if playing then stop = true end
 	end)
 	local stage,traveller,survivor,raft,mist,grade
-	local shore,shot = beach,1
+	local shore,shot = beach,nil
 	local montage = {2,4,3}
 	local shotTime = 1.55
 	local function scene(t)
@@ -422,7 +539,7 @@ function Voyage.new(gui)
 				shot=choose(montage[i],shot)
 			end
 			vista(camera,shot,u,true)
-			shade.BackgroundTransparency = smooth(math.min(u,1-u)*14)
+			shade.BackgroundTransparency = smooth((math.min(u,1-u)-0.024)*13)
 		end
 	end
 	local ready = false
@@ -440,12 +557,10 @@ function Voyage.new(gui)
 		local u = (t%7.5)/7.5
 		if i~=index then
 			index=i
-			shot = if i==1 then 1 else choose(i,shot)
-			stream(views[i][1])
-			stream(views[i%#views+1][1])
+			shot = choose(i,shot)
 		end
 		vista(camera,shot,u)
-		shade.BackgroundTransparency = smooth(math.min(u,1-u)*14)
+		shade.BackgroundTransparency = smooth((math.min(u,1-u)-0.024)*13)
 	end)
 	local function play()
 		if playing then return end
@@ -453,8 +568,6 @@ function Voyage.new(gui)
 		layer.ZIndex,bars.Visible = 20,true
 		shade.BackgroundColor3,shade.BackgroundTransparency = rgb(6,18,29),0
 		Voyage.prepare()
-		stream(sea)
-		stream(beach)
 		local ok,err = pcall(function()
 			local deadline = os.clock()+2
 			while pending.traveller and os.clock()<deadline and not stop do task.wait() end
@@ -473,14 +586,16 @@ function Voyage.new(gui)
 				plant(traveller,P(sea),CFrame.identity)
 			end
 			raft,mist = setPiece(stage)
+			-- Render the staged rig behind the blackout, before the audio clock.
+			raft:PivotTo(P(sea))
+			camera.CFrame = CFrame.lookAt(sea+V(-2.2,4.9,-5.1),sea+V(0,4,0))
+			camera.Focus = P(sea)
+			run.RenderStepped:Wait()
+			run.RenderStepped:Wait()
+			if stop then return end
 			Audio.voyage(true)
-			clock,index,ready = os.clock(),0,true
-			local nextView = 1
+			clock,index,ready,shot = os.clock(),0,true,nil
 			while not stop and os.clock()-clock<9.4+#montage*shotTime do
-				if nextView<=#montage and os.clock()-clock>0.55+nextView*1.35 then
-					stream(views[montage[nextView]][1])
-					nextView += 1
-				end
 				task.wait()
 			end
 		end)
@@ -498,6 +613,7 @@ function Voyage.new(gui)
 	end
 	return play,function()
 		closed = true
+		table.clear(prepared)
 		Audio.releaseVoyage()
 		run:UnbindFromRenderStep("TitleCamera")
 		weather:Disconnect()

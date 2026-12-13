@@ -57,3 +57,5 @@ Third-person crossbows use the two-handed carry and crossbowShot poses in Anim. 
 Loading.client runs Voyage before the title for new profiles. Replay uses the same client-only raft, cut to black and Clover beach sequence. Voyage solves preview joints and grounds each pose against the deck or sand. Three 1.55-second shots close the 14-second intro. Title buttons use the HUD purple, green and sand palette. Avatar.prepareIntro supplies ShoreAppearance for the survivor. The real character spawns on Play. Skip and natural completion both remove the set and resume the island tour.
 
 Voyage.steel restarts the logo recoil and polish sweep on every activation and reuses nine sparks at the contact point.
+
+Voyage uses eased island passes with a short covered cut. Two staged frames precede the camera and score clock. Keep streaming requests and bulk scene queries out of TitleCamera.

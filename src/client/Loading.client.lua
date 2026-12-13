@@ -269,6 +269,7 @@ end
 waitFor(function()
 	return workspace:GetAttribute("SpawnReady") == true
 end, 240)
+Voyage.requestIslands()
 -- Let the expensive terrain passes finish before starting the camera clock.
 -- A slow server cannot hold the cinematic indefinitely.
 waitFor(function() return workspace:GetAttribute("WorldReady") == true end, 24)
@@ -284,6 +285,10 @@ task.spawn(function()
 	pcall(ContentProvider.PreloadAsync,ContentProvider,images)
 end)
 waitFor(function() return player:GetAttribute("DataLoaded") == true end, 6)
+if not skipped then
+	local deadline = os.clock()+5
+	Voyage.prime(function() return skipped or os.clock()>=deadline end)
+end
 phase = "settle"
 local settled,elapsed = 0,0
 while not skipped and elapsed<4 and settled<0.85 do
