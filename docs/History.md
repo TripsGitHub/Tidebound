@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-13 Smoothed first-person tool swaps and added landing response, strafe lean and swing trails. See [[Animation]].
+
 - 2026-12-13 Added first-person hands, action timing, impact dust and adjustable distance blur. See [[Animation]].
 
 - 2026-12-05: Added server-enforced gear requirements allowing one material tier early, inventory level labels, save/level-reset checks, and level-1 Lucky Starter exception. Verified all item boundaries and equip/save enforcement.
