@@ -31,3 +31,5 @@ Files: `default.project.json` (streaming settings), `src/server/WorldBake.lua` (
 Related: [[World and terrain]], [[Mobile]], [[Workflow]]
 
 Loading keeps the island art and sun. The stage and percent are above a slim progress track, with Skip in the upper right.
+
+Voyage preloads avatar templates and streams upcoming island views. A camera-local ocean plane covers distant gaps until Play releases the title camera and templates.

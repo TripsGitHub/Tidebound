@@ -187,6 +187,7 @@ end
 Remotes.Play.OnServerEvent:Connect(letIn)
 
 local function onPlayerAdded(player: Player)
+	Avatar.prepareIntro(player)
 	-- Keep the camera close enough that the world (and nameplates) stay readable.
 	player.CameraMaxZoomDistance = 45
 	Inventory.init(player)

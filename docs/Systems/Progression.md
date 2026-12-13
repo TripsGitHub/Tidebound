@@ -17,3 +17,5 @@ Files: `src/server/Progression.lua` (Level, XP, Shells attributes), `src/shared/
 - 5 at the start, 6 at level 25, 7 at 60, and at level 100 the 100, 150 and 200 steps all count, so level 100 gets 10 (Config.HotbarSlots, capped at MaxLevel).
 
 Related: [[Quests and guide]], [[Tribes and totems]]
+
+XpBoost tracks DoubleXpUntil on the server clock and Pass_double_xp. The server event announces the buyer. HUD and nameplates show 2x, or 4x while both multipliers apply.

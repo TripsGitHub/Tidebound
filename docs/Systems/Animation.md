@@ -52,3 +52,6 @@ Tool swaps preserve motion. First-person hands lean into strafes, damp walking d
 Melee uses a surface point checked by Harvest for first-person wrist alignment and material effects. The visible strike arrives around 0.21 seconds. Gameplay damage stays server-side. Hand poses now include swimming, climbing, reaching, placing and holding food. Ambience uses camera immersion for bubbles and droplets, wind and cloud cover for drifting particles.
 
 Third-person crossbows use the two-handed carry and crossbowShot poses in Anim. The off hand supports the stock through sighting, recoil and recovery. Ordinary bows and camera hands keep the original shoot action.
+
+## First voyage
+Loading.client runs Voyage before the title for new profiles. Replay uses the same client-only raft, breaker and Clover beach sequence. Avatar.prepareIntro supplies ShoreAppearance for the survivor. The real character spawns on Play. Skip and natural completion both remove the set and resume the island tour.

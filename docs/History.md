@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Added the first voyage, replay and skip, island title tour, steel logo effects and timed XP announcements and badges.
+
 - 2026-12-13 Closed armor gaps, restored the flooded routes to all three grotto traders and added a two-hand third-person crossbow pose.
 
 - 2026-12-13 Fitted armor, retained bags on death, grounded crops, animated cage birds, restored cave approaches, capped food healing, tagged boss combat and cleaned up loading.

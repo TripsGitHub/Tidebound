@@ -18,6 +18,7 @@ local Nameplates = {}
 -- dwarf the character. Shrink them with camera distance instead: full size up
 -- close, down to about 40% far away.
 local W, H = 230, 100
+local XpBoost = require(script.Parent.XpBoost)
 local plates: { [BillboardGui]: { head: BasePart, scale: UIScale } } = {}
 local function plateScale(dist: number): number
 	-- Shrinks with distance like the world does, so a far plate never dwarfs its owner.
@@ -273,6 +274,7 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 	-- Each reads a player attribute holding a percentage; nil or 0 hides it. New
 	-- boosters only need a line here (and the server setting the attribute).
 	local BOOSTS = {
+		{ attr = "XP", glyph = "XP", fill = rgb(211,145,43), edge = rgb(97,53,20), sign = "" },
 		{ attr = "BoostSpeed", glyph = ">>", fill = rgb(250, 196, 40), edge = rgb(110, 70, 10), sign = "+" },
 		{ attr = "BoostDamage", glyph = "X", fill = rgb(230, 60, 50), edge = rgb(90, 16, 12), sign = "+" },
 		{ attr = "BoostRegen", glyph = "+", fill = rgb(90, 200, 90), edge = rgb(20, 70, 20), sign = "+" },
@@ -298,12 +300,12 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		local m, p = plr:GetAttribute("DefMob") or 0, plr:GetAttribute("DefPlayer") or 0
 		local anyBoost = false
 		for _, bb in boostBadges do
-			local v = plr:GetAttribute(bb.spec.attr)
+			local v = if bb.spec.attr == "XP" and not npc then XpBoost.multiplier(plr) else plr:GetAttribute(bb.spec.attr)
 			local on = type(v) == "number" and v ~= 0
 			bb.holder.Visible = on
 			if on then
 				anyBoost = true
-				bb.label.Text = bb.spec.sign .. tostring(math.abs(v)) .. "%"
+				bb.label.Text = if bb.spec.attr == "XP" then tostring(v) .. "x" else bb.spec.sign .. tostring(math.abs(v)) .. "%"
 			end
 		end
 		shield.Visible, slime.Visible = m > 0 or p > 0, m > 0 or p > 0
@@ -319,6 +321,8 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 	over.Position = UDim2.new(0.5, 0, 0, 36)
 
 	local conns = {
+		XpBoost.changed:Connect(armour),
+		plr:GetAttributeChangedSignal("Pass_double_xp"):Connect(armour),
 		plr:GetAttributeChangedSignal("DefMob"):Connect(armour),
 		plr:GetAttributeChangedSignal("DefPlayer"):Connect(armour),
 		plr:GetAttributeChangedSignal("BoostSpeed"):Connect(armour),

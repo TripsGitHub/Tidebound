@@ -52,6 +52,17 @@ function Avatar.description(player: Player): HumanoidDescription
 	return d
 end
 
+-- Menu actors are client-local. Share the same deterministic appearance as spawn.
+function Avatar.prepareIntro(player: Player)
+	local desc = Avatar.description(player)
+	desc.Name = "ShoreAppearance"
+	local tint = look(player.UserId).hide
+	desc:SetAttribute("ShirtImage",SHIRT_IMAGE)
+	desc:SetAttribute("PantsImage",PANTS_IMAGE)
+	desc:SetAttribute("HideColor",tint)
+	desc.Parent = player
+end
+
 -- Spawns the player as their tribesperson.
 function Avatar.load(player: Player)
 	local ok = pcall(function()

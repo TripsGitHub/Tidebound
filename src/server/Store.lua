@@ -105,6 +105,8 @@ local function runEvent(id, buyer)
 	elseif id == "event_double_xp" then
 		local now = workspace:GetServerTimeNow()
 		workspace:SetAttribute("DoubleXpUntil", math.max(now, workspace:GetAttribute("DoubleXpUntil") or 0) + 900)
+		Remotes.WorldEvent:FireAllClients(buyer.DisplayName .. " boosted server XP for 15 more minutes!", "double_xp")
+		return
 	end
 	Remotes.WorldEvent:FireAllClients(buyer.DisplayName .. " started " .. Catalog.find(id).name .. "!")
 end

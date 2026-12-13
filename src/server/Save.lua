@@ -164,6 +164,7 @@ function Save.load(player: Player): boolean
 	if not player.Parent then
 		return false
 	end
+	player:SetAttribute("FirstVoyage", not (type(data) == "table" and data.v ~= nil))
 	if type(data) == "table" and data.v then
 		Progression.load(player, data)
 		Inventory.load(player, data)

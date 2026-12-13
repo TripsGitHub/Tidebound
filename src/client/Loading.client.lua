@@ -27,6 +27,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 
+local Voyage = require(script.Parent.Voyage)
 local LOGO = Config.TitleLogo or ""
 local ART = Config.LoadingArt or ""
 local STEPS = 15 -- how many stage() calls WorldBuilder makes on a baked map (workspace LoadingIndex)
@@ -142,7 +143,14 @@ new("Frame", { Parent = sun, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDi
 	new("UIStroke", { Thickness = 1.5, Color = Color3.fromRGB(220, 140, 20) }),
 })
 
+local loadingLogo = makeLogo(card,0.30)
+loadingLogo.Position = UDim2.fromScale(0.5,0.21)
+Voyage.steel(loadingLogo)
 gui.Parent = player:WaitForChild("PlayerGui")
+task.spawn(function()
+	while not player:GetAttribute("DataLoaded") and gui.Parent do task.wait(0.2) end
+	if gui.Parent and player:GetAttribute("FirstVoyage") ~= false then Voyage.prepare() end
+end)
 
 -- Hide the top bar and every other screen while this is up.
 local hidden: { [ScreenGui]: boolean } = {}
@@ -331,31 +339,21 @@ task.wait(0.1)
 -- Start screen
 
 local camera = workspace.CurrentCamera
-local spawnPart = workspace:WaitForChild("TideboundSpawn", 20) :: BasePart?
-local centre = if spawnPart then spawnPart.Position else Vector3.new(0, 10, 0)
-local ORBIT_R, ORBIT_H, ORBIT_SPEED = 170, 55, 0.025
-local orbitStart = os.clock()
-local function orbitCFrame(): CFrame
-	local a = (os.clock() - orbitStart) * ORBIT_SPEED + 0.6
-	local eye = centre + Vector3.new(math.cos(a) * ORBIT_R, ORBIT_H + 5 * math.sin(a * 2.3), math.sin(a) * ORBIT_R)
-	return CFrame.lookAt(eye, centre + Vector3.new(0, 18, 0))
-end
-camera.CameraType = Enum.CameraType.Scriptable
-camera.CFrame = orbitCFrame()
-RunService:BindToRenderStep("TitleCamera", Enum.RenderPriority.Camera.Value + 1, function()
-	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = orbitCFrame()
-end)
-
+local playVoyage, finishVoyage = Voyage.new(gui)
 local title = new("Frame", { Parent = gui, Name = "StartLayer", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
-local titleLogo = makeLogo(title, 0.62)
+local veil = new("Frame",{Parent=title,Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(6,26,36),BorderSizePixel=0,ZIndex=0})
+new("UIGradient",{Parent=veil,Rotation=90,Transparency=NumberSequence.new({
+	NumberSequenceKeypoint.new(0,0.53),NumberSequenceKeypoint.new(0.45,0.98),NumberSequenceKeypoint.new(1,0.19)})})
+local titleLogo = makeLogo(title, 0.55)
+Voyage.steel(titleLogo)
 titleLogo.Position = UDim2.fromScale(0.5, 0.36)
 
 local function button(label: string, colour: Color3, w: number, h: number, size: number): (TextButton, UIScale)
 	local b = new("TextButton", { Parent = title, Name = label, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(w, 0, 0, h), BackgroundColor3 = colour, AutoButtonColor = false, Text = label, FontFace = BOLD, TextSize = size, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.2, TextStrokeColor3 = EDGE, BorderSizePixel = 0 }, {
 		new("UICorner", { CornerRadius = UDim.new(0, 6) }),
 		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215)) }),
-		new("UISizeConstraint", { MinSize = Vector2.new(w * 700, 0) }),
+		new("UIStroke",{Color=Color3.fromRGB(250,222,157),Transparency=0.26,Thickness=1.6,ApplyStrokeMode=Enum.ApplyStrokeMode.Border}),
+		new("UISizeConstraint", { MinSize = Vector2.new(if label=="Play" then 104 else 84, 0),MaxSize=Vector2.new(if label=="Play" then 252 else 164,70) }),
 	})
 	local scale = new("UIScale", { Parent = b, Scale = 1 })
 	b.MouseEnter:Connect(function()
@@ -367,18 +365,24 @@ local function button(label: string, colour: Color3, w: number, h: number, size:
 	return b, scale
 end
 -- The buttons sit side by side under the logo: Shop | Play | Settings.
-local row = new("Frame", { Parent = title, Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.new(0.9, 0, 0, 50), BackgroundTransparency = 1 }, {
+local row = new("Frame", { Parent = title, Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.635), Size = UDim2.new(0.96, 0, 0, 56), BackgroundTransparency = 1 }, {
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
-local shop = button("Shop", PURPLE, 0.13, 36, 20)
-local play, playScale = button("Play", GREEN, 0.2, 50, 32)
-local settings = button("Settings", ORANGE, 0.13, 36, 20)
+local shop = button("Shop", Color3.fromRGB(20,77,85), 0.15, 42, 18)
+local play, playScale = button("Play", Color3.fromRGB(222,145,53), 0.22, 56, 28)
+local settings = button("Settings", Color3.fromRGB(20,77,85), 0.15, 42, 18)
 for i, b in { shop, play, settings } do
 	b.AnchorPoint = Vector2.new(0, 0)
 	b.LayoutOrder = i
 	b.Parent = row
 end
 
+local replay = new("TextButton",{Parent=title,Name="Replay",AnchorPoint=Vector2.new(0.5,0),
+	Position=UDim2.new(0.5,0,0.635,66),Size=UDim2.fromOffset(180,35),BackgroundTransparency=1,
+	FontFace=BOLD,Text="Replay cutscene",TextSize=16,TextColor3=Color3.fromRGB(255,236,195),
+	TextStrokeTransparency=0.5,TextStrokeColor3=EDGE})
+local first = player:GetAttribute("FirstVoyage") ~= false
+title.Visible = not first
 -- Fade the loading card away to the world.
 loadConn:Disconnect()
 fadeAll(sand, 0.4)
@@ -387,6 +391,11 @@ tween(cardScale, 0.4, { Scale = 1.06 })
 task.delay(0.45, function()
 	sand.Visible = false
 end)
+if first then
+	task.wait(0.45)
+	playVoyage()
+	title.Visible = true
+end
 -- Logo and buttons pop in.
 local logoScale = new("UIScale", { Parent = titleLogo, Scale = 0 })
 task.delay(0.1, function()
@@ -410,6 +419,14 @@ end)
 -- Shop and Settings open the HUD's own panels over the start screen.
 local UI = require(script.Parent.UI)
 local busy = false
+replay.Activated:Connect(function()
+	if busy or not title.Visible then return end
+	busy = true
+	title.Visible = false
+	playVoyage()
+	title.Visible = true
+	busy = false
+end)
 local function showPanel(name: string)
 	local hud = UI.root
 	if busy or not hud then
@@ -464,6 +481,7 @@ title.Visible = false
 titleConn:Disconnect()
 local bigLogo = makeLogo(gui, 0.66)
 bigLogo.ZIndex = 8
+Voyage.steel(bigLogo)
 bigLogo.Position = UDim2.fromScale(0.5, 0.44)
 local bigScale = new("UIScale", { Parent = bigLogo, Scale = 0.2 })
 bigLogo.Rotation = -8
@@ -486,7 +504,7 @@ local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 task.wait(math.max(0.2, 0.9 - (os.clock() - shownAt)))
 
 -- Hand the camera back behind the character, then open the circle.
-RunService:UnbindFromRenderStep("TitleCamera")
+finishVoyage()
 camera.CameraType = Enum.CameraType.Custom
 local hum = character:FindFirstChildOfClass("Humanoid")
 if hum then

@@ -2046,6 +2046,7 @@ end
 -- Armour readout above the stats: how much of a hit your worn armour blocks from
 -- beasts and from other players (the same sums the server uses), with a toast when
 -- it changes, like "+8% vs mobs".
+local XpBoost = require(script.Parent.XpBoost)
 local armourBadges: { mob: TextLabel?, player: TextLabel? } = {}
 local armourRowRef: Frame? = nil
 local lastDefense: { mob: number, player: number }? = nil
@@ -2068,7 +2069,10 @@ local function updateArmour()
 	end
 	-- Only worth showing once you're wearing something.
 	if armourRowRef then
-		armourRowRef.Visible = mob > 0 or plr > 0
+		armourRowRef.Visible = mob > 0 or plr > 0 or XpBoost.multiplier(player) > 0
+		for _,pill in armourRowRef:GetChildren() do
+			if pill:IsA("GuiObject") and pill.Name ~= "XPBoost" then pill.Visible = mob > 0 or plr > 0 end
+		end
 	end
 	if lastDefense then
 		local dm = math.floor((mob - lastDefense.mob) * 100 + 0.5)
@@ -2332,6 +2336,7 @@ function UI.init(cb)
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	armourRowRef = armourRow
+	XpBoost.attach(armourRow,updateArmour)
 	armourRow.Visible = false
 	for i, spec in { { "mob", "Mobs", Color3.fromRGB(120, 170, 90) }, { "player", "Players", Color3.fromRGB(200, 110, 90) } } do
 		local pill = UIKit.panel({ Parent = armourRow, LayoutOrder = i, Size = UDim2.fromOffset(128, 28) })
