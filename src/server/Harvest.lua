@@ -332,7 +332,6 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 			return
 		end
 		if kind == "animal" then
-			Combat.mobAttack(player)
 			Animals.damage(model, item.damage, player)
 			Remotes.Marker:FireClient(player, model:GetBoundingBox().Position, item.damage, "hit", itemId)
 			Remotes.HitFeedback:FireAllClients(model)
@@ -422,7 +421,6 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 		end
 	elseif kind == "animal" then
 		local at = model:GetBoundingBox().Position
-		Combat.mobAttack(player)
 		Animals.damage(model, item.damage or Config.UnarmedDamage, player)
 		Remotes.Marker:FireClient(player, at, item.damage or Config.UnarmedDamage, "hit", Inventory.getEquipped(player))
 		Remotes.HitFeedback:FireAllClients(model)

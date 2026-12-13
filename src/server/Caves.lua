@@ -1107,11 +1107,14 @@ end
 -- and 9 tall, and clears each secret room again. Passes by any plug between zones, so
 -- it never opens a way round a seal.
 function Caves.openSqueezes(terrain: Terrain, network: any): number
-	local W, H = 8, 9
+	local W, H = 10, 10
 	local plugs = network.plugs or {}
 	local function nearPlug(q: Vector3): boolean
+		for _, gate in network.barriers or {} do
+			if (gate.pos - q).Magnitude < gate.r + 7 then return true end
+		end
 		for _, pt in plugs do
-			if (pt.pos - q).Magnitude < pt.r + 5 then
+			if (pt.pos - q).Magnitude < pt.r + 7 then
 				return true
 			end
 		end
@@ -1150,9 +1153,48 @@ function Caves.openSqueezes(terrain: Terrain, network: any): number
 			end
 		end
 	end
+	-- Only surface halls start three studs above a marked entrance. Follow their
+	-- original centerlines, never connecting unrelated tunnels across a seal.
+	for _, tunnel in network.tunnels or {} do
+		local exit = tunnel.kind == "exit"
+		local mouth = false
+		if tunnel.kind == "hall" then
+			for _, entrance in network.entrances or {} do
+				if (tunnel.points[1]-entrance.pos).Magnitude < 4 then mouth = true break end
+			end
+		end
+		if mouth or exit then
+			local path = samples(tunnel.points)
+			local radius = math.min(tunnel.r - 0.5, 8)
+			for i = 1, math.min(45,#path) do
+				local at = path[if exit then #path-i+1 else i]
+				if not nearPlug(at) then
+					terrain:FillBall(at, radius, Enum.Material.Air)
+					if i == 1 then
+						terrain:FillCylinder(CFrame.new(at+Vector3.yAxis*6),12,radius,Enum.Material.Air)
+					end
+				end
+			end
+			count += 1
+		end
+	end
 	for _, room in network.secretRooms or {} do
+		local doorway = room.parent
+		local branch = doorway and doorway.parent
+		if branch and branch.kind == "branch" then
+			for i = 2,#branch.points do
+				bore(branch.points[i-1],branch.points[i],branch.r)
+			end
+			-- At sharp bends the inside of a voxel can survive a rotated block.
+			for _, at in samples(branch.points) do
+				if not nearPlug(at) then terrain:FillBall(at, branch.r, Enum.Material.Air) end
+			end
+		end
 		local cf = CFrame.lookAt(room.pos, room.pos + room.facing)
 		terrain:FillBlock(cf, Vector3.new(room.size.Z, room.size.Y, room.size.X), Enum.Material.Air)
+		-- Overlap the room by two voxels instead of leaving a thin lip at the threshold.
+		local threshold = room.pos - room.facing*(room.size.X/2) - Vector3.yAxis*(room.size.Y/2-CRAWL_R)
+		bore(threshold-room.facing*8,threshold+room.facing*8,CRAWL_R)
 	end
 	return count
 end

@@ -428,13 +428,15 @@ function Inventory.loseGear(player: Player, ids: {string}): {string}
 	if not d then return lost end
 	for _, id in ids do
 		local n = d.items[id] or 0
-		if n > 0 and Items[id] and not Items[id].permanent then
+		if n > 0 and Items[id] and Items[id].slot ~= "bag" and not Items[id].permanent then
 			d.items[id] = if n > 1 then n - 1 else nil
 			table.insert(lost, id)
 		end
 	end
 	d.equipped = nil
-	table.clear(d.armour)
+	for slot in d.armour do
+		if slot ~= "bag" then d.armour[slot] = nil end
+	end
 	Inventory.sync(player)
 	return lost
 end
@@ -443,7 +445,7 @@ function Inventory.suspendLucky(player: Player)
 	local d = data[player]
 	if not d then return end
 	for slot, id in d.armour do
-		if Items[id].permanent then d.armour[slot] = nil end
+		if slot ~= "bag" and Items[id].permanent then d.armour[slot] = nil end
 	end
 	if d.equipped and Items[d.equipped].permanent then d.equipped = nil end
 	Inventory.reapplyAppearance(player)

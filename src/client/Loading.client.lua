@@ -107,27 +107,33 @@ local gui = new("ScreenGui", { Name = "Loading", IgnoreGuiInset = true, DisplayO
 local sand = new("Frame", { Parent = gui, Name = "Sand", Size = UDim2.fromScale(1, 1), BackgroundColor3 = SAND, BorderSizePixel = 0 })
 
 -- The card: the key art with rounded corners.
-local card = new("ImageLabel", { Parent = sand, Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.88, 0.84), BackgroundColor3 = Color3.fromRGB(30, 40, 60), BorderSizePixel = 0, Image = ART, ScaleType = Enum.ScaleType.Crop }, {
+local card = new("ImageLabel", { Parent = sand, Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.88), BackgroundColor3 = Color3.fromRGB(30, 40, 60), BorderSizePixel = 0, Image = ART, ScaleType = Enum.ScaleType.Crop }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 26) }),
 })
+new("UIStroke", { Parent = card, Color = Color3.fromRGB(255,234,184), Thickness = 2, Transparency = 0.28 })
 local cardScale = new("UIScale", { Parent = card, Scale = 1 })
 -- Darken the bottom of the art so the bar reads.
-new("Frame", { Parent = card, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, BackgroundTransparency = 0 }, {
+new("Frame", { Parent = card, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(9, 30, 38), BorderSizePixel = 0, BackgroundTransparency = 0 }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 26) }),
-	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.65, 1), NumberSequenceKeypoint.new(1, 0.45) }) }),
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 1), NumberSequenceKeypoint.new(0.84, 0.32), NumberSequenceKeypoint.new(1, 0.06) }) }),
 })
 
 -- The bar.
-local bar = new("Frame", { Parent = card, Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -22), Size = UDim2.new(0.44, 0, 0, 22), BackgroundColor3 = Color3.fromRGB(40, 52, 34), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, {
+local bar = new("Frame", { Parent = card, Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -28), Size = UDim2.new(0.86, 0, 0, 8), BackgroundColor3 = Color3.fromRGB(198, 235, 225), BackgroundTransparency = 0.76, BorderSizePixel = 0 }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 4) }),
 })
-local fill = new("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 }, {
+local fill = new("Frame", { Parent = bar, Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0 }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 4) }),
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 225, 200)) }),
+	new("UIGradient", { Rotation = 0, Color = ColorSequence.new(Color3.fromRGB(42,182,161), Color3.fromRGB(160,241,192)) }),
 })
-local barText = text({ Parent = bar, Size = UDim2.fromScale(1, 1), TextSize = 13, Text = "Loading.. (0/" .. STEPS .. ")", ZIndex = 2 })
--- The little turning sun just right of the bar.
-local sun = new("Frame", { Parent = bar, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 10, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1 })
+local barText = text({ Parent = bar, Name = "Stage", Position = UDim2.fromOffset(31,-39),
+	Size = UDim2.new(1,-95,0,30), TextSize = 17, Text = "Preparing the islands",
+	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	TextStrokeTransparency = 0.78, ZIndex = 2 })
+local percent = text({ Parent = bar, Name = "Percent", Position = UDim2.new(1,-62,0,-39),
+	Size = UDim2.fromOffset(62,30), TextSize = 17, Text = "0%", TextColor3 = Color3.fromRGB(255,229,165),
+	TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.8, ZIndex = 2 })
+local sun = new("Frame", { Parent = bar, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(11,-24), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1 })
 for i = 0, 7 do
 	new("Frame", { Parent = sun, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(3, 22), Rotation = i * 22.5, BackgroundColor3 = Color3.fromRGB(255, 196, 40), BorderSizePixel = 0 })
 end
@@ -190,7 +196,7 @@ local phase = "world" -- world, device, settle
 local deviceDone = 0 -- 0 to 1 through the device steps
 local skipped = false
 
-local skip = new("TextButton", { Parent = card, Name = "Skip", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -22), Size = UDim2.fromOffset(132, 30), BackgroundColor3 = Color3.fromRGB(58, 44, 28), BackgroundTransparency = 0.25, AutoButtonColor = false, Text = "Skip loading", FontFace = BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(246, 236, 210), TextStrokeTransparency = 0.4, TextStrokeColor3 = EDGE, Visible = false }, {
+local skip = new("TextButton", { Parent = card, Name = "Skip", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(124, 36), BackgroundColor3 = Color3.fromRGB(58, 44, 28), BackgroundTransparency = 0.25, AutoButtonColor = false, Text = "Skip loading", FontFace = BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(246, 236, 210), TextStrokeTransparency = 0.4, TextStrokeColor3 = EDGE, Visible = false }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 6) }),
 	new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(214, 190, 150), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 })
@@ -229,14 +235,15 @@ local loadConn = RunService.RenderStepped:Connect(function(dt)
 	end
 	shown += (target - shown) * math.min(1, dt * 4)
 	fill.Size = UDim2.fromScale(shown, 1)
-	local dots = string.rep(".", 2 + math.floor(t * 2) % 2)
-	if phase == "world" and not worldDone then
-		local step = workspace:GetAttribute("LoadingStep")
-		barText.Text = (if type(step) == "string" then step else "Loading") .. dots .. " (" .. math.min(index, STEPS) .. "/" .. STEPS .. ")"
+	percent.Text = (if phase == "done" and shown >= 0.99 then 100 else math.min(99, math.floor(shown*100))) .. "%"
+	if phase == "done" then
+		barText.Text = "Ready to explore"
+	elseif phase == "world" and not worldDone then
+		barText.Text = workspace:GetAttribute("LoadingStep") or "Preparing the islands"
 	elseif phase == "settle" then
-		barText.Text = "Settling in" .. dots
+		barText.Text = "Settling in"
 	else
-		barText.Text = "Loading the islands round you" .. dots
+		barText.Text = "Loading nearby islands"
 	end
 	sun.Rotation = t * 90
 end)

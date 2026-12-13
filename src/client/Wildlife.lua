@@ -208,20 +208,93 @@ local function stepFly(f: Fly, t: number)
 	f.b.CFrame = cf * CFrame.Angles(0, 0, -flap) * CFrame.new(0.27, 0, 0)
 end
 
+-- Each streamed perch gets a small local rig only while the player is near.
+local function songbird(perch: BasePart)
+	local bird = Instance.new("Model")
+	bird.Name = "Sunbird"
+	local gold, amber, sea = Color3.fromRGB(255,207,68), Color3.fromRGB(237,120,47), Color3.fromRGB(34,125,129)
+	local body = oval(bird, Vector3.new(0.46,0.44,0.61),gold)
+	body.CFrame = CFrame.identity
+	bird.PrimaryPart = body
+	local function feather(size, cf, tint)
+		local p = oval(bird,size,tint)
+		p.CFrame = cf
+		return p
+	end
+	local pos, rot = CFrame.new, CFrame.Angles
+	feather(Vector3.one*0.39,pos(0,0.21,-0.19),gold)
+	feather(Vector3.new(0.33,0.31,0.24),pos(0,-0.03,-0.215),Color3.fromRGB(255,239,184))
+	feather(Vector3.new(0.25,0.09,0.45),pos(0,0.04,0.4)*rot(-0.22,0,0),sea)
+	feather(Vector3.new(0.13,0.10,0.23),pos(0,0.18,-0.413),amber)
+	local wings = {}
+	for _,side in {-1,1} do
+		feather(Vector3.one*0.066,pos(side*0.146,0.25,-0.305),Color3.fromRGB(35,30,27))
+		feather(Vector3.new(0.08,0.085,0.15),pos(side*0.088,-0.225,-0.06),amber)
+		wings[side] = feather(Vector3.new(0.12,0.29,0.46),pos(side*0.21,0,0),sea)
+	end
+	local song = Instance.new("ParticleEmitter")
+	song.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	song.Enabled = false
+	song.Color = ColorSequence.new(gold,Color3.fromRGB(255,251,208))
+	song.Size = NumberSequence.new(0.15,0)
+	song.Lifetime = NumberRange.new(0.55,1.05)
+	song.Speed = NumberRange.new(0.6,1.35)
+	song.SpreadAngle = Vector2.new(38,38)
+	song.LightEmission = 0.8
+	song.Parent = body
+	bird.Parent = folder
+	local phase, singing = math.random()*6, false
+	return bird, function(t)
+		local cycle = (t+phase)%6
+		local hop = math.sin(math.pi*math.clamp((cycle%3-1.9)/0.72,0,1))
+		local side = if cycle < 3 then 1 else -1
+		local x = side*0.32*math.cos(math.pi*math.clamp((cycle%3-1.9)/0.72,0,1))
+		local base = perch.CFrame * rot(0,math.pi/2,0)
+		bird:PivotTo(base * pos(x,0.307+0.39*hop,0) * rot(0.09*math.sin(t*5),x*1.7+0.17*math.sin(t*3),0))
+		for sign,wing in wings do
+			local flap = hop*(0.95+0.63*math.sin(t*34))
+			wing.CFrame = body.CFrame * pos(sign*0.205,0.1,0.05)*rot(0,0,sign*flap)*pos(0,-0.11,0)
+		end
+		local chirp = cycle%3 < 0.25
+		if chirp and not singing then song:Emit(3) end
+		singing = chirp
+	end
+end
+
 function Wildlife.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Wildlife"
 	folder.Parent = camera
+	local collection = game:GetService("CollectionService")
+	local settings = require(script.Parent.Settings)
+	local birds = {}
 	local nextFish, nextCheck = os.clock() + 3, 0
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
 		local focus = camera.Focus.Position
+		for perch, rig in birds do
+			if not perch:IsDescendantOf(workspace) or (focus-perch.Position).Magnitude > 100 or settings.get("lowDetail") then
+				rig.model:Destroy()
+				birds[perch] = nil
+			else
+				rig.step(t)
+			end
+		end
 		local hour = Lighting.ClockTime
 		local day = hour > 6 and hour < 19
 		local outside = focus.Y > -4
 		-- Every couple of seconds: refresh which creatures should be near you.
 		if t > nextCheck then
 			nextCheck = t + 2
+			if not settings.get("lowDetail") then
+				for _, perch in collection:GetTagged("TideboundPerch") do
+					if not birds[perch] and perch:IsA("BasePart") and (focus-perch.Position).Magnitude < 90 then
+						local model, step = songbird(perch)
+						birds[perch] = {model=model,step=step}
+						step(t)
+					end
+				end
+			end
 			-- Gulls circle the nearest coast: keep a small flock over you outside.
 			for i = #gulls, 1, -1 do
 				local g = gulls[i]

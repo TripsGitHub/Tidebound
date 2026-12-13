@@ -26,3 +26,5 @@ Related: [[Combat and PvP]], [[Mobile]]
 
 ## 2026-12-13
 Ordinary drops sleep under engine physics. Left drag uses a camera-facing plane and releases back to gravity. Souls still float. A starter rock is granted only on first spawn of a session if missing. After death no spare is automatically equipped.
+
+Death preserves the worn bag, capacity and bag contents. Other worn equipment follows [[Combat and PvP]].

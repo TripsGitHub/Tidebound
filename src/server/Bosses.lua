@@ -61,7 +61,7 @@ end
 local Combat = require(script.Parent.Combat)
 local thinking = "a boss" -- the boss whose turn it is, named in the kill feed
 local function hurt(target, amount: number)
-	Combat.mobHit(target.player, thinking)
+	Combat.mobHit(target.player, thinking, true)
 	local defense = Inventory.defense(target.player, "mob")
 	target.hum:TakeDamage(amount * (1 - defense))
 	Remotes.HitFeedback:FireAllClients(target.player.Character)

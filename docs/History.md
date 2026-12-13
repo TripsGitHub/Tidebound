@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-13 Fitted armor, retained bags on death, grounded crops, animated cage birds, restored cave approaches, capped food healing, tagged boss combat and cleaned up loading.
+
 - 2026-12-13 Updated wild crops, armor, diving gear, first-person actions, water and impact effects, physical dragging, death drops, combat travel and the respawn map.
 
 - 2026-12-13 Smoothed first-person tool swaps and added landing response, strafe lean and swing trails. See [[Animation]].

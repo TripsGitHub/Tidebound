@@ -1,4 +1,4 @@
--- Drop one copy per equipped item, including worn bags. Lucky remains bound.
+-- Drop one copy per equipped item, preserving bags. Lucky remains bound.
 local Drops = require(script.Parent.Drops)
 local Inventory = require(script.Parent.Inventory)
 local Harvest = require(script.Parent.Harvest)
@@ -26,8 +26,8 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 		end
 	end
 	Inventory.clearCombatOut(player)
-	for _, itemId in Inventory.getArmour(player) do
-		if not table.find(lost, itemId) then
+	for slot, itemId in Inventory.getArmour(player) do
+		if slot ~= "bag" and not table.find(lost, itemId) then
 			table.insert(lost, itemId)
 		end
 	end

@@ -226,7 +226,16 @@ end
 local function makeWildCrop(kind: string, cf: CFrame): Model
 	local m = Instance.new("Model")
 	local soilColour = Color3.fromRGB(92, 66, 44)
-	local soil = part(m, { Name = "Soil", Shape = Enum.PartType.Ball, Size = Vector3.new(5.6, 0.95, 5.1), CFrame = cf, Color = soilColour, Material = Enum.Material.Ground, CanCollide = false })
+	-- A native Ball renders at the shortest axis. Use an ellipsoid for mounds and leaves.
+	local function plantPart(parent, props)
+		local oval = props.Shape == Enum.PartType.Ball
+		if oval then props.Shape = nil end
+		local p = part(parent, props)
+		if oval then Instance.new("SpecialMesh",p).MeshType = Enum.MeshType.Sphere end
+		return p
+	end
+	local part = plantPart
+	local soil = part(m, { Name = "Soil", Shape = Enum.PartType.Ball, Size = Vector3.new(5.8, 1.16, 5.6), CFrame = cf, Color = soilColour, Material = Enum.Material.Ground, CanCollide = false })
 	local function produce(id, frame, scale)
 		local fruit = Meshes.build("item_" .. id, {centre=true, collide=false, scale=scale})
 		if not fruit then return false end
@@ -248,7 +257,7 @@ local function makeWildCrop(kind: string, cf: CFrame): Model
 	end
 	for _ = 1, 2 do
 		local a = rng:NextNumber(0, math.pi * 2)
-		part(m, { Name = "Pebble", Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.28, 0.35), CFrame = cf * CFrame.new(math.cos(a) * 2.5, 0.4, math.sin(a) * 2.5), Color = Color3.fromRGB(140, 134, 124), Material = Enum.Material.Slate, CanCollide = false })
+		part(m, { Name = "Pebble", Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.28, 0.35), CFrame = cf * CFrame.new(math.cos(a) * 2.35, 0.32, math.sin(a) * 2.35), Color = Color3.fromRGB(140, 134, 124), Material = Enum.Material.Slate, CanCollide = false })
 	end
 	local function green(base: Color3): Color3
 		return base:Lerp(Color3.fromRGB(150, 200, 80), rng:NextNumber(0, 0.25))
@@ -274,7 +283,7 @@ local function makeWildCrop(kind: string, cf: CFrame): Model
 			local a = a0 + k * 2.1
 			local at = cf * CFrame.new(math.cos(a) * 1.3, 0.35, math.sin(a) * 1.3) * CFrame.Angles(0, a, 0)
 			local sz = rng:NextNumber(1.6, 2.2)
-			if produce("watermelon", at * CFrame.new(0, sz*0.31, 0) * CFrame.Angles(0.12, 0, -0.08), sz*0.64) then continue end
+			if produce("watermelon", at * CFrame.new(0, sz*0.34, 0) * CFrame.Angles(0.12, 0, -0.08), sz*0.64) then continue end
 			local melon = part(m, { Name = "Melon", Shape = Enum.PartType.Ball, Size = Vector3.new(sz * 1.3, sz * 0.95, sz), CFrame = at * CFrame.new(0, sz * 0.4, 0), Color = Color3.fromRGB(58, 132, 54), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 			for st = -1, 1 do
 				part(m, { Name = "Stripe", Shape = Enum.PartType.Ball, Size = Vector3.new(sz * 1.32, sz * 0.97, sz * 0.14), CFrame = melon.CFrame * CFrame.new(0, 0, st * sz * 0.3), Color = Color3.fromRGB(32, 84, 34), Material = Enum.Material.SmoothPlastic, CanCollide = false })
@@ -288,7 +297,7 @@ local function makeWildCrop(kind: string, cf: CFrame): Model
 			local a = i / 5 * math.pi * 2 + rng:NextNumber(0, 0.6)
 			local r = rng:NextNumber(0.7, 1.9)
 			local at = cf * CFrame.new(math.cos(a) * r, 0.35, math.sin(a) * r) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-			local planted = at * CFrame.new(0, 0.12, 0) * CFrame.Angles(0.18*math.sin(a), 0, 0.21*math.cos(a))
+			local planted = at * CFrame.new(0, -0.07, 0) * CFrame.Angles(0.18*math.sin(a), 0, 0.21*math.cos(a))
 			if produce("carrot", planted, 1.18) then continue end
 			part(m, { Name = "Carrot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 0.6, 0.6), CFrame = at * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(238, 128, 40), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 			local h = rng:NextNumber(1.3, 2)
@@ -2470,7 +2479,6 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			return far and (field == nil or field.canGrow(rx, rz))
 		end)
 	print("[World] map " .. (if WorldBake.baked then "loaded from the bake" else "built from scratch"))
-	print(string.format("[World] opened %d cave squeezes", Caves.openSqueezes(workspace.Terrain, network)))
 	WorldBuilder.network = network -- the admin menu's teleports read it (Admin.lua)
 	-- Rocks round every cave mouth, except the Maw's: its stone doorway frames it.
 	local mawMouth
@@ -3045,6 +3053,8 @@ function WorldBuilder.build(bakeOnly: boolean?)
 			workspace.Terrain:FillCylinder(CFrame.new(x, sh.top.Y + 4, z), 8, sh.r + 2.5, Enum.Material.Air)
 		end
 	end
+	-- Restore the saved approaches after landmarks and crack filling, including on baked servers.
+	print(string.format("[World] restored %d cave passages", Caves.openSqueezes(workspace.Terrain, network)))
 	if bakeOnly then
 		WorldBake.save(network)
 		return

@@ -90,6 +90,50 @@ local function facing(spec: Piece): CFrame
 	return if spec.piece == "pauldron" and not spec.turn then CFrame.identity else CFrame.Angles(0, math.pi, 0)
 end
 
+-- Visible envelopes on the block R15 rig. Imported Bounds include empty margins
+-- for authoring, so normalize the visible group once, preserving relative details.
+local V = Vector3.new
+local fits = {
+	helmet = { V(1.58,1.32,1.60), V(0,0.11,0) },
+	chest = { V(2.23,1.70,1.45), V(0,0,0.05) },
+	pauldron = { V(1.25,0.84,1.28), V(0.07,0.32,0) },
+	hip = { V(2.25,0.73,1.47), V(0,-0.19,0) },
+	thigh = { V(1.15,1.12,1.27), V(0,-0.01,0.035) },
+	boot = { V(1.23,1.48,1.47), V(0,-0.18,0.085) },
+}
+
+local function fitGroup(model: Model, spec: Piece, partSize: Vector3, tier: Tiers.Tier)
+	local center, extent = model:GetBoundingBox()
+	local fit = fits[spec.piece]
+	local ratio = partSize / REF[spec.ref]
+	local scale = fit[1] * ratio / extent
+	local offset = fit[2]
+	-- Open-backed greaves must stay in front of the knee.
+	if spec.piece == "thigh" and extent.Z < partSize.Z*1.2 then
+		scale = V(scale.X,scale.Y,1)
+		offset = V(0,-0.01,0.16)
+	end
+	local primary = model.PrimaryPart :: BasePart
+	for _, child in model:GetChildren() do
+		local p = child :: BasePart
+		p.Size *= scale
+		p.CFrame = CFrame.new((p.Position-center.Position)*scale + offset*ratio) * p.CFrame.Rotation
+	end
+	primary.PivotOffset = primary.CFrame:Inverse()
+	-- Dark woven backing closes the exposed seams as the hip and knee bend.
+	if spec.piece == "thigh" or spec.piece == "hip" or spec.piece == "boot" then
+		local wrap = Instance.new("Part")
+		wrap.Name = "Lining"
+		wrap.Size = partSize * V(1.035,0.99,1.035)
+		wrap.CFrame = CFrame.identity
+		wrap.Color = tier.strap:Lerp(tier.plate,0.22)
+		wrap.Material = Enum.Material.Fabric
+		wrap.Anchored = true
+		wrap.CanCollide = false
+		wrap.Parent = model
+	end
+end
+
 local function buildPiece(tier: Tiers.Tier, spec: Piece, partSize: Vector3): Model?
 	local name = "armour_" .. meshStyle(tier) .. "_" .. spec.piece
 	local bounds = Meshes.size(name)
@@ -99,6 +143,7 @@ local function buildPiece(tier: Tiers.Tier, spec: Piece, partSize: Vector3): Mod
 	local model = Meshes.build(name, { centre = true, fit = bounds * (partSize / REF[spec.ref]), collide = false })
 	if model then
 		Tiers.paint(model, tier)
+		fitGroup(model, spec, partSize, tier)
 		for _, p in model:GetChildren() do
 			local part = p :: BasePart
 			part.CanQuery = false

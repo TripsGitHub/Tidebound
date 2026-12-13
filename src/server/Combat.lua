@@ -82,11 +82,12 @@ function Combat.buildingHit(attacker: Player, ownerId: number?)
 end
 
 -- PvE interrupts travel without turning it into a PvP combat-log penalty.
-function Combat.mobAttack(player: Player)
+function Combat.mobAttack(player: Player, boss: boolean?)
+	if boss then setTag(player) end
 	player:SetAttribute("MobCombatUntil", workspace:GetServerTimeNow() + Config.CombatTagSeconds)
 end
-function Combat.mobHit(victim: Player, mobName: string)
-	Combat.mobAttack(victim)
+function Combat.mobHit(victim: Player, mobName: string, boss: boolean?)
+	Combat.mobAttack(victim, boss)
 	local last = lastHit[victim]
 	-- A player's recent hit still counts as the kill if a mob finishes you off.
 	if last and typeof(last.by) == "Instance" and os.clock() - last.at < Config.CombatTagSeconds then

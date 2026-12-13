@@ -29,3 +29,5 @@ Files: `default.project.json` (streaming settings), `src/server/WorldBake.lua` (
 - Forests (6.9 s) and scenes (9.1 s) are still built live on each server.
 
 Related: [[World and terrain]], [[Mobile]], [[Workflow]]
+
+Loading keeps the island art and sun. The stage and percent are above a slim progress track, with Skip in the upper right.

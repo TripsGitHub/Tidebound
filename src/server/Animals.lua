@@ -900,6 +900,7 @@ function Animals.damage(model: Model, amount: number, attacker: Player)
 	if not s then
 		return
 	end
+	Combat.mobAttack(attacker, s.def.boss)
 	local hp = (model:GetAttribute("HP") or 0) - amount
 	model:SetAttribute("HP", hp)
 	s.hitAt = os.clock()
@@ -997,7 +998,7 @@ local function step(s: State, dt: number)
 				s.nextBite = now + s.def.attackCooldown
 				if flat.Magnitude < reach + 1.5 then
 					local defense = Inventory.defense(s.attacker :: Player, "mob")
-					Combat.mobHit(s.attacker :: Player, s.def.name)
+					Combat.mobHit(s.attacker :: Player, s.def.name, s.def.boss)
 					attackerHum:TakeDamage(s.def.damage * (1 - defense))
 					Remotes.HitFeedback:FireAllClients(s.attacker.Character)
 				end

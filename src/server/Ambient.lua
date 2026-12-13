@@ -8,7 +8,13 @@ local Props = require(script.Parent.Props)
 local Ambient = {}
 
 local rgb = Color3.fromRGB
-local part = Props.part
+local function part(parent: Instance, props)
+	local oval = props.Shape == Enum.PartType.Ball
+	if oval then props.Shape = nil end
+	local p = Props.part(parent, props)
+	if oval then Instance.new("SpecialMesh",p).MeshType = Enum.MeshType.Sphere end
+	return p
+end
 local WOOD, DARK, LIGHT = Props.WOOD, Props.WOOD_DARK, Props.WOOD_LIGHT
 local IRON = rgb(64, 60, 58)
 
@@ -23,6 +29,12 @@ end
 local function lantern(m: Instance, at: CFrame, color: Color3?)
 	local glass = part(m, { Name = "Lantern", Size = Vector3.new(0.9, 1.1, 0.9), CFrame = at, Color = color or rgb(255, 210, 130), Material = Enum.Material.Neon, Transparency = 0.2, CanCollide = false })
 	part(m, { Name = "LanternCap", Size = Vector3.new(1.2, 0.25, 1.2), CFrame = at * CFrame.new(0, 0.65, 0), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
+	part(m,{Name="LampFoot",Size=Vector3.new(1.12,0.16,1.12),CFrame=at*CFrame.new(0,-0.58,0),Color=IRON,Material=Enum.Material.Metal,CanCollide=false})
+	for _,x in {-0.46,0.46} do
+		for _,z in {-0.46,0.46} do
+			part(m,{Name="Brace",Size=Vector3.new(0.08,1.12,0.08),CFrame=at*CFrame.new(x,0,z),Color=DARK,Material=Enum.Material.Wood,CanCollide=false})
+		end
+	end
 	local light = Instance.new("PointLight")
 	light.Color = color or rgb(255, 200, 130)
 	light.Range = 16
@@ -68,14 +80,41 @@ function SCENES.birdcage(m: Instance, cf: CFrame)
 	part(m, { Name = "Post", Size = Vector3.new(0.7, 10, 0.7), CFrame = cf * CFrame.new(0, 5, 0), Color = DARK, Material = Enum.Material.Wood })
 	part(m, { Name = "Arm", Size = Vector3.new(0.5, 0.5, 4), CFrame = cf * CFrame.new(0, 9.6, -1.8), Color = DARK, Material = Enum.Material.Wood })
 	local centre = cf * CFrame.new(0, 6.6, -3.4)
-	part(m, { Name = "Chain", Size = Vector3.new(0.15, 1.6, 0.15), CFrame = cf * CFrame.new(0, 8.6, -3.4), Color = IRON, Material = Enum.Material.Metal, CanCollide = false })
-	for k = 0, 5 do
-		part(m, { Name = "Bar", Size = Vector3.new(0.12, 2.4, 0.12), CFrame = centre * CFrame.Angles(0, k * math.pi / 6 * 2, 0) * CFrame.new(1, 0, 0), Color = rgb(196, 160, 72), Material = Enum.Material.Metal, CanCollide = false })
+	local brass, bronze = rgb(221,172,79), rgb(116,73,43)
+	local function rod(a: Vector3, b: Vector3, width: number, color: Color3)
+		return part(m,{Name="Rib",Size=Vector3.new(width,width,(a-b).Magnitude+0.025),
+			CFrame=centre*CFrame.lookAt((a+b)/2,b), Color=color, Material=Enum.Material.Metal,CanCollide=false})
 	end
-	part(m, { Name = "CageTop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.3, 1.2, 2.3), CFrame = centre * CFrame.new(0, 1.2, 0), Color = rgb(196, 160, 72), Material = Enum.Material.Metal, CanCollide = false })
-	part(m, { Name = "CageBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2.2, 2.2), CFrame = centre * CFrame.new(0, -1.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(150, 120, 60), Material = Enum.Material.Metal, CanCollide = false })
-	part(m, { Name = "Bird", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.6, 0.8), CFrame = centre * CFrame.new(0, -0.7, 0), Color = rgb(250, 206, 70), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-	part(m, { Name = "Beak", Size = Vector3.new(0.15, 0.15, 0.3), CFrame = centre * CFrame.new(0, -0.65, -0.45), Color = rgb(240, 130, 40), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+	local function disc(y, radius, depth, color)
+		return part(m,{Name="Band",Shape=Enum.PartType.Cylinder,Size=Vector3.new(depth,radius*2,radius*2),
+			CFrame=centre*CFrame.new(0,y,0)*CFrame.Angles(0,0,math.pi/2),Color=color,Material=Enum.Material.Metal,CanCollide=false})
+	end
+	local V = Vector3.new
+	rod(V(0,1.65,0),V(0,2.8,0),0.11,IRON)
+	disc(1.68,0.21,0.18,brass)
+	disc(-1.19,1.14,0.2,bronze)
+	disc(-1.08,1.16,0.07,brass)
+	disc(-1.33,1.01,0.1,brass)
+	for k=0,11 do
+		local a = k*math.pi/6
+		local radial = V(math.sin(a),0,math.cos(a))
+		local nextR = V(math.sin(a+math.pi/6),0,math.cos(a+math.pi/6))
+		local foot = radial*1.06 - Vector3.yAxis*1.08
+		local rim = radial*1.06 + Vector3.yAxis*0.71
+		local bend = radial*0.74 + Vector3.yAxis*1.31
+		rod(foot,rim,0.055,brass)
+		rod(rim,bend,0.065,brass)
+		rod(bend,V(0,1.68,0),0.065,brass)
+		rod(rim,nextR*1.06+Vector3.yAxis*0.71,0.105,bronze)
+	end
+	local perch = rod(V(-1.06,-0.46,0),V(1.06,-0.46,0),0.105,WOOD)
+	perch.Name = "SongbirdPerch"
+	perch.Material = Enum.Material.Wood
+	perch:AddTag("TideboundPerch")
+	for _,y in {0.45,8.9,9.13} do
+		part(m,{Name="Binding",Size=V(0.79,0.16,0.79),CFrame=cf*CFrame.new(0,y,0),Color=Props.ROPE,Material=Enum.Material.Fabric,CanCollide=false})
+	end
+	part(m,{Name="KneeBrace",Size=V(0.34,0.34,2.66),CFrame=cf*CFrame.new(0,8.56,-1)*CFrame.Angles(math.pi/4,0,0),Color=WOOD,Material=Enum.Material.Wood})
 end
 
 -- Violet spirit torches round a mossy standing stone.
@@ -105,6 +144,10 @@ function SCENES.fishRack(m: Instance, cf: CFrame)
 	for k = 0, 4 do
 		local x = -2.4 + k * 1.2
 		part(m, { Name = "Line", Size = Vector3.new(0.06, 0.8, 0.06), CFrame = cf * CFrame.new(x, 4.2, 0), Color = Props.ROPE, Material = Enum.Material.Fabric, CanCollide = false })
+		for _,side in {-1,1} do
+			part(m,{Name="TailFin",Size=Vector3.new(0.15,0.52,0.3),CFrame=cf*CFrame.new(x,3.96,side*0.15)*CFrame.Angles(side*0.48,0,0),Color=rgb(103,120,126),CanCollide=false})
+			part(m,{Name="Eye",Shape=Enum.PartType.Ball,Size=Vector3.one*0.1,CFrame=cf*CFrame.new(x+side*0.19,2.72,-0.11),Color=IRON,CanCollide=false})
+		end
 		part(m, { Name = "Fish", Shape = Enum.PartType.Ball, Size = Vector3.new(0.5, 1.6, 0.8), CFrame = cf * CFrame.new(x, 3.2, 0), Color = if k % 2 == 0 then rgb(150, 170, 186) else rgb(196, 140, 96), Material = Enum.Material.SmoothPlastic, CanCollide = false })
 	end
 	part(m, { Name = "Basket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 2.2, 2.2), CFrame = cf * CFrame.new(4.4, 0.7, 1.4) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(186, 146, 84), Material = Enum.Material.Fabric })
@@ -136,8 +179,14 @@ function SCENES.barrels(m: Instance, cf: CFrame)
 	Props.barrel(m, cf * CFrame.new(-2, 0, 0))
 	Props.barrel(m, cf * CFrame.new(0.8, 0, -0.6))
 	Props.barrel(m, cf * CFrame.new(-0.6, 3.4, -0.3))
-	local trough = part(m, { Name = "Trough", Size = Vector3.new(5, 1.4, 2), CFrame = cf * CFrame.new(1, 0.7, 3), Color = WOOD, Material = Enum.Material.WoodPlanks })
-	part(m, { Name = "Water", Size = Vector3.new(4.6, 0.2, 1.6), CFrame = trough.CFrame * CFrame.new(0, 0.55, 0), Color = rgb(90, 150, 170), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
+	for _,z in {-0.94,0.94} do
+		part(m,{Name="Rim",Size=Vector3.new(5,1.42,0.16),CFrame=cf*CFrame.new(1,0.71,3+z),Color=DARK,Material=Enum.Material.Wood})
+	end
+	for _,x in {-2.42,2.42} do
+		part(m,{Name="Rim",Size=Vector3.new(0.16,1.42,1.75),CFrame=cf*CFrame.new(1+x,0.71,3),Color=WOOD,Material=Enum.Material.Wood})
+	end
+	local trough = part(m, { Name = "Trough", Size = Vector3.new(4.8, 0.16, 1.8), CFrame = cf * CFrame.new(1, 0.1, 3), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	part(m, { Name = "Water", Size = Vector3.new(4.6, 0.2, 1.6), CFrame = trough.CFrame * CFrame.new(0, 1.02, 0), Color = rgb(90, 150, 170), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false })
 	part(m, { Name = "Bucket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 1.1, 1.1), CFrame = cf * CFrame.new(4.2, 0.6, 1) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(150, 110, 70), Material = Enum.Material.Wood })
 end
 

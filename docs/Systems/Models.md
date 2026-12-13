@@ -36,3 +36,5 @@ NPCs keep ordinary Roblox R15 avatars. `src/server/NpcOutfits.lua` adds original
 
 ## 2026-12-13
 Wild patches use the same imported carrot, watermelon and potato meshes as drops, with procedural fallbacks. The armor front is local -Z in both the inventory and on the rig. Diving masks and pearl helms use the same lens, rim and strap geometry when worn and dropped.
+
+Wild patches use ellipsoid soil and leaf meshes. Unsupported crops are removed on settle. Armor is sized from visible bounds with fitted leg lining. Ambient cages have domed brass ribs and a tagged perch for the local Wildlife songbird.

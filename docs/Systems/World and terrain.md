@@ -33,3 +33,5 @@ Files: `src/server/WorldBuilder.lua` (builds everything, island list), `src/serv
 - Seagulls (client, Wildlife.lua): up to 10 in daytime (`MAX_GULLS`), spawned in flocks of 2 to 4 within 70 studs. Each circles (radius 22 to 50) at a height 16 to 28 studs above the highest thing under its circle and a ring 6 studs outside it (terrain, trees, rocks, buildings; invisible parts ignored; never below sea level 0). Two or three gulls' heights are re-checked every 2 seconds, so new walls lift them; they climb fast and sink slowly. Bodies and wings are smooth ovals (sphere SpecialMesh).
 
 Related: [[World events]], [[Animals and bosses]], [[Open issues]]
+
+After terrain generation and crack filling, Caves.openSqueezes restores the baked mouth and exit paths plus the secret-room approach branches and thresholds. Barrier and plug buffers stay in place.

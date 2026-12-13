@@ -70,9 +70,16 @@ local function settlePlant(m: Model, fix: boolean, floating: { Result }, buried:
 	local pivot = m:GetPivot()
 	local bbCf, size = m:GetBoundingBox()
 	local lift = pivot.Position.Y - (bbCf.Position.Y - size.Y / 2) -- pivot above the lowest point
+	-- Crop roots extend below the soil. Set the mound from its own datum.
+	if m.PrimaryPart and m.PrimaryPart.Name == "Soil" and m.Name:sub(1,4) == "Wild" then
+		lift = 0.13
+	end
 	local from = Vector3.new(pivot.X, bbCf.Position.Y + size.Y / 2 + 4, pivot.Z)
 	local hit = workspace:Raycast(from, Vector3.new(0, -(size.Y + 30), 0), params)
 	if not hit then
+		if fix and m.PrimaryPart and m.PrimaryPart.Name == "Soil" and m.Name:sub(1,4) == "Wild" then
+			m:Destroy()
+		end
 		return
 	end
 	local normal = if hit.Normal.Y > 0.55 then hit.Normal else Vector3.yAxis

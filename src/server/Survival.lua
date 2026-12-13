@@ -60,7 +60,7 @@ function Survival.consume(player: Player, itemId: string): boolean
 		-- Food heals in fast chunks rather than all at once: it goes into a pool that
 		-- pays out HEAL_CHUNK every HEAL_TICK seconds (see Survival.start).
 		local boost = if Survival.soulBoosted(player) then 2 else 1
-		player:SetAttribute("HealPool", math.min(humanoid.MaxHealth, (player:GetAttribute("HealPool") or 0) + item.heal * Config.FoodHealScale * boost))
+		player:SetAttribute("HealPool", math.min(math.max(0, humanoid.MaxHealth - humanoid.Health), (player:GetAttribute("HealPool") or 0) + item.heal * Config.FoodHealScale * boost))
 	end
 	if item.hurt then
 		humanoid:TakeDamage(item.hurt)
@@ -212,7 +212,8 @@ function Survival.start()
 					if not humanoid or humanoid.Health <= 0 then
 						player:SetAttribute("HealPool", 0)
 					else
-						local room = humanoid.MaxHealth - humanoid.Health
+						local room = math.max(0, humanoid.MaxHealth - humanoid.Health)
+						pool = math.min(pool, room)
 						local chunk = if player:GetAttribute("InCombat") then Config.CombatHealChunk else HEAL_CHUNK
 						local step = math.min(pool, chunk * (if Survival.soulBoosted(player) then 2 else 1), room)
 						humanoid.Health += step
