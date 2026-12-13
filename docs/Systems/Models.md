@@ -33,3 +33,6 @@ NPCs keep ordinary Roblox R15 avatars. `src/server/NpcOutfits.lua` adds original
 ## Set 7 and 8 import (2026-12-02, not imported yet)
 - Home > Import `assets/models/items7.obj`, then `assets/models/landmarks8.obj` (Scale Unit: Stud, Anchored). Move their MeshParts into ReplicatedStorage.Models and save. Until then the game keeps the block builders.
 - Check in Play: food in the bag and on the ground (the Marble skin should look polished, not stony; if too pale, lower Reflectance or switch a role to `Gloss` in set7.py), torch in hand, each landmark on its island (Admin teleports).
+
+## 2026-12-13
+Wild patches use the same imported carrot, watermelon and potato meshes as drops, with procedural fallbacks. The armor front is local -Z in both the inventory and on the rig. Diving masks and pearl helms use the same lens, rim and strap geometry when worn and dropped.

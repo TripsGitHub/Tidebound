@@ -229,7 +229,7 @@ type State = {
 	airborne: boolean,
 	airSince: number,
 	fallSpeed: number,
-	action: { name: string, start: number, from: Pose? }?,
+	action: { name: string, start: number, from: Pose?, contact: Vector3?, useId: string? }?,
 	react: { name: string, start: number, scale: number }?,
 	health: number?,
 	held: string?,
@@ -743,9 +743,14 @@ end
 
 -- Public -------------------------------------------------------------------------------------
 
-function Anim.play(character: Model?, name: string)
+function Anim.play(character: Model?, name: string, contact: Vector3?, useId: string?)
 	if character and ANIMS[name] then
-		startAction(stateOf(character), name)
+		local state = stateOf(character)
+		startAction(state, name)
+		if state.action then
+			state.action.contact = contact
+			state.action.useId = useId
+		end
 	end
 end
 
@@ -765,7 +770,7 @@ function Anim.start()
 		local state = states[character]
 		local action = state and state.action
 		if action then
-			return action.name, (os.clock() - action.start) / Anim.length(action.name)
+			return action.name, (os.clock() - action.start) / Anim.length(action.name), action.contact, action.useId
 		end
 		return "", 0
 	end)

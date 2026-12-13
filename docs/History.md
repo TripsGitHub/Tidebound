@@ -1,5 +1,7 @@
 # History
 
+- 2026-12-13 Updated wild crops, armor, diving gear, first-person actions, water and impact effects, physical dragging, death drops, combat travel and the respawn map.
+
 - 2026-12-13 Smoothed first-person tool swaps and added landing response, strafe lean and swing trails. See [[Animation]].
 
 - 2026-12-13 Added first-person hands, action timing, impact dust and adjustable distance blur. See [[Animation]].

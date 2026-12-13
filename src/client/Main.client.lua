@@ -55,7 +55,7 @@ local function equipSlot(index: number)
 			Audio.ate()
 		end
 		Tutorial.flag("ate")
-		Anim.play(player.Character, "eat")
+		Anim.play(player.Character, "eat", nil, id)
 	else
 		hold(if id == equipped then nil else id)
 	end
@@ -101,7 +101,7 @@ UI.init({
 	onEatDrop = function(target)
 		Remotes.EatDrop:FireServer(target)
 		Audio.ate()
-		Anim.play(player.Character, "eat")
+		Anim.play(player.Character, "eat", nil, target:GetAttribute("ItemId"))
 		UI.selectDrop(nil)
 	end,
 })
@@ -121,7 +121,7 @@ InventoryScreen.init(UI.root :: ScreenGui, {
 		end
 		if Items[id] and Items[id].kind ~= "raft" then
 			Tutorial.flag("ate")
-			Anim.play(player.Character, "eat")
+			Anim.play(player.Character, "eat", nil, id)
 		end
 	end,
 	onDrop = function(id)
@@ -155,6 +155,7 @@ require(script.Parent.HudToggle).init(UI.root :: ScreenGui)
 require(script.Parent.CameraTurn).start()
 require(script.Parent.Culling).start()
 require(script.Parent.Respawn).start()
+require(script.Parent.PlacePicker).start()
 require(script.Parent.Guide).start(UI.root :: ScreenGui)
 Effects.startAmbient()
 
@@ -195,7 +196,8 @@ local function trySwing()
 		target = Hover.nearestTarget()
 	end
 	if target then
-		Remotes.Hit:FireServer(target)
+		local hit = Pointer.cast({ workspace.CurrentCamera, player.Character }, 40)
+		Remotes.Hit:FireServer(target, hit and hit.Position)
 		UI.targetHit(target)
 		Audio.localHit(target)
 	elseif player.Character then
@@ -220,7 +222,7 @@ local function primaryAction()
 			Audio.ate()
 		end
 		Tutorial.flag("ate")
-		Anim.play(player.Character, "eat")
+		Anim.play(player.Character, "eat", nil, equipped)
 	elseif item.kind == "placeable" then
 		BuildMode.tryPlace()
 		Tutorial.flag("placed")
@@ -255,7 +257,7 @@ local function tryEatDrop()
 		if Items[itemId] and Items[itemId].kind == "food" then
 			Remotes.EatDrop:FireServer(info.target)
 			Audio.ate()
-			Anim.play(player.Character, "eat")
+			Anim.play(player.Character, "eat", nil, itemId)
 		end
 	end
 end
@@ -479,9 +481,7 @@ Remotes.PickedUp.OnClientEvent:Connect(function(itemId, amount)
 	end
 end)
 Remotes.HitFeedback.OnClientEvent:Connect(function(...)
-	if require(Client.Settings).get("hitFlash") then
-		Effects.hit(...)
-	end
+	Effects.hit(...)
 end)
 Remotes.WorldFx.OnClientEvent:Connect(Effects.worldFx)
 Remotes.QuestState.OnClientEvent:Connect(UI.setQuests)
@@ -511,9 +511,9 @@ Remotes.OpenPanel.OnClientEvent:Connect(function(name, model)
 	end
 end)
 Remotes.Arrow.OnClientEvent:Connect(Effects.arrow)
-Remotes.Swing.OnClientEvent:Connect(function(character)
+Remotes.Swing.OnClientEvent:Connect(function(character, contact)
 	if character then
-		task.spawn(Effects.swing, character)
+		task.spawn(Effects.swing, character, contact)
 	end
 end)
 

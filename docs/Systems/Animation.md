@@ -47,3 +47,6 @@ Every action was held at its key frames in Play and checked from the front.
 ## First person
 Zoom all the way in to see local R15 hand and forearm copies. FirstPerson.lua uses Anim action time for strikes, draws, shooting, eating and reaches. It scales held geometry with the original grip and applies breathing, stride and turn sway only to the hands. Camera settings save the hands toggle and distance blur (20% default, zero disables). Low detail disables distance blur and impact dust and chips.
 Tool swaps preserve motion. First-person hands lean into strafes, damp walking during actions and spring back after falls. Swing trails use sea-glass or relic colors and respect low detail.
+
+## 2026-12-13
+Melee uses a surface point checked by Harvest for first-person wrist alignment and material effects. The visible strike arrives around 0.21 seconds. Gameplay damage stays server-side. Hand poses now include swimming, climbing, reaching, placing and holding food. Ambience uses camera immersion for bubbles and droplets, wind and cloud cover for drifting particles.

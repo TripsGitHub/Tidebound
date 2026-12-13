@@ -166,6 +166,43 @@ local function fade(a: number, b: number, c: number): NumberSequence
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, a), NumberSequenceKeypoint.new(0.8, b), NumberSequenceKeypoint.new(1, c) })
 end
 
+local tween = game:GetService("TweenService")
+local debris = game:GetService("Debris")
+local function beads(submerged: boolean)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TideboundSpray"
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = -2
+	gui.Parent = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	debris:AddItem(gui, 2)
+	for i = 1, if submerged then 4 else 12 do
+		local bead = Instance.new("Frame")
+		local radius = math.random(5,16)
+		local x = if submerged then 0.5 + (if i%2==0 then 1 else -1)*math.random(12,38)/100 else math.random()
+		local y = if submerged then 1.04 else math.random()*0.66
+		bead.Position = UDim2.fromScale(x,y)
+		bead.Size = UDim2.fromOffset(radius, if submerged then radius else radius*1.35)
+		bead.BackgroundColor3 = rgb(175,231,255)
+		bead.BackgroundTransparency = 0.86
+		bead.BorderSizePixel = 0
+		bead.Parent = gui
+		Instance.new("UICorner",bead).CornerRadius = UDim.new(1,0)
+		local edge = Instance.new("UIStroke",bead)
+		edge.Color = rgb(230,254,255)
+		edge.Transparency = 0.55
+		local gleam = Instance.new("Frame",bead)
+		gleam.Size = UDim2.fromScale(0.27,0.16)
+		gleam.Position = UDim2.fromScale(0.18,0.15)
+		gleam.BackgroundTransparency = 0.34
+		gleam.BorderSizePixel = 0
+		Instance.new("UICorner",gleam).CornerRadius = UDim.new(1,0)
+		local info = TweenInfo.new(0.8+math.random()*0.9,Enum.EasingStyle.Sine,if submerged then Enum.EasingDirection.Out else Enum.EasingDirection.In)
+		tween:Create(bead,info,{Position=UDim2.fromScale(x+math.random(-3,3)/100,y+(if submerged then -0.92 else 0.32)),BackgroundTransparency=1}):Play()
+		tween:Create(gleam,info,{BackgroundTransparency=1}):Play()
+		tween:Create(edge,info,{Transparency=1}):Play()
+	end
+end
+
 function Ambience.start()
 	local terrain = workspace.Terrain
 	local camera = workspace.CurrentCamera
@@ -309,7 +346,8 @@ function Ambience.start()
 	local ground: Enum.Material? = nil
 	local nearLava = false
 	local leavesAutumn = false
-	local lastProbe = 0
+	local lastProbe, nextBreath = 0, 0
+	local settings = require(script.Parent.Settings)
 	local lastGrade, lastUnder = 0, false
 	local lastWater: Color3? = nil
 	RunService.RenderStepped:Connect(function()
@@ -321,7 +359,24 @@ function Ambience.start()
 		-- Every so often: is the camera under water, and what's the ground underfoot?
 		if now - lastProbe > 0.15 then
 			lastProbe = now
+			local wasUnder = underwater
 			underwater = inWater(camera.CFrame.Position)
+			if not settings.get("lowDetail") then
+				if wasUnder and not underwater then beads(false) end
+				if underwater and now >= nextBreath then
+					nextBreath = now + 1.7
+					beads(true)
+				end
+			end
+			local wind = workspace.GlobalWind
+			local gust = math.clamp(look.cover*0.8 + wind.Magnitude/70 + math.noise(now*0.22,0.5)*0.4,0,1)
+			local drift = Vector3.new(0.8+gust*2,0,0.5) + wind*0.09
+			fx.leaves.Acceleration = drift - Vector3.yAxis*1.2
+			fx.pollen.Acceleration = drift*0.42
+			fx.snow.Acceleration = drift - Vector3.yAxis*(0.5+gust)
+			fx.snow.Rate = 38+gust*64
+			fx.pollen.Rate = 24-17*gust
+			fx.leaves.Rate = (if leavesAutumn then 14 else 2) + 6*gust
 			local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				local hit = workspace:Raycast(root.Position + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), params)

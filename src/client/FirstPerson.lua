@@ -2,6 +2,9 @@
 local player = game:GetService("Players").LocalPlayer
 local RunService = game:GetService("RunService")
 local Settings = require(script.Parent.Settings)
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Items = require(shared.Items)
+local ItemModels = require(shared.ItemModels)
 local pos, rot = CFrame.new, CFrame.Angles
 
 local function copy(source, model)
@@ -42,7 +45,7 @@ local function wake(palm, tip, tint)
 	return trail
 end
 
-local function arm(hand, lower, item)
+local function arm(hand, lower, item, food)
 	local model = Instance.new("Model")
 	model.Name = hand.Name .. "View"
 	local palm = copy(hand, model)
@@ -56,7 +59,16 @@ local function arm(hand, lower, item)
 	local tip = Vector3.zero
 	local tint = Color3.fromRGB(84, 220, 208)
 	sleeve.CFrame = pos(0, (palm.Size.Y + sleeve.Size.Y) / 2 - 0.04, 0)
-	if item then
+	if food then
+		local snack = ItemModels.build(food)
+		local size = snack:GetExtentsSize()
+		snack:ScaleTo(1.05/math.max(size.X,size.Y,size.Z,0.01))
+		snack:PivotTo(pos(0,-0.52,-0.16)*rot(-0.85,0,0))
+		for _, p in snack:GetDescendants() do
+			if p:IsA("BasePart") then copy(p, model) end
+		end
+		snack:Destroy()
+	elseif item then
 		for _, source in item:GetDescendants() do
 			if source:IsA("BasePart") then
 				local part = copy(source, model)
@@ -73,7 +85,7 @@ local function arm(hand, lower, item)
 	model:ScaleTo(0.53)
 	local relic = item and item:FindFirstChild("RelicTrail", true)
 	if relic and relic:IsA("Trail") then tint = relic.Color.Keypoints[1].Value end
-	return model, if tip.Magnitude > 0.3 then wake(palm, tip * 0.53, tint) else nil
+	return model, if tip.Magnitude > 0.3 then wake(palm, tip * 0.53, tint) else nil, tip * 0.53
 end
 
 local function ease(t)
@@ -85,20 +97,29 @@ local function gesture(name, t)
 	local lift = math.sin(math.pi * math.clamp(t, 0, 1))^2
 	local left, right = CFrame.identity, CFrame.identity
 	if name == "swing" or name == "slash" or name == "slashBack" then
-		local cut = ease((t - 0.24) / 0.22)
-		local wind = ease(t / 0.24) * (1 - cut)
-		local hit = cut * (1 - ease((t - 0.52) / 0.48))
-		local side = if name == "slashBack" then -1 else 1
 		local chop = name == "swing"
-		local x = if chop then -0.34*hit else side*(0.16*wind - 0.83*hit) - 0.32*(wind + hit)
-		right = pos(x, 0.26*wind - 0.09*hit, 0.16*wind - 0.42*hit)
-			* rot(0.48*wind - (if chop then 1.1 else 0.58)*hit, side*0.48*hit, side*0.38*hit)
-		left = pos(-0.08*lift, -0.11*lift, 0)
+		local back = name == "slashBack"
+		local cut = ease((t-0.205)/0.19)
+		local wind = ease(t/0.22)*(1-cut)
+		local hit = cut*(1-ease((t-0.46)/0.52))
+		local follow = ease((t-0.43)/0.16)*(1-ease((t-0.59)/0.41))
+		local side = if back then -1 else 1
+		local x = (if back then -1.18 else 0.19)*wind - 0.48*hit
+			+ (if chop then -0.1 else -side*0.62)*follow
+		right = pos(x, 0.42*wind + 0.23*hit - 0.27*follow, 0.14*wind - 0.69*hit)
+			* rot(0.73*wind - 0.98*hit - 0.45*follow, side*(0.53*follow - 0.32*wind), side*(0.62*wind - 0.39*hit))
+		left = pos(0.15*wind - 0.14*hit, 0.1*wind - 0.15*hit, -0.19*wind + 0.12*hit)*rot(0.1*wind,0,0.2*hit)
 	elseif name == "shoot" then
 		right = pos(-0.37*lift, 0.21*lift, -0.33*lift)
 		left = pos(0.55*lift, 0.24*lift, 0.15*lift)
+	elseif name == "pickup" or name == "place" then
+		local reach = ease(t/0.44)*(1-ease((t-0.52)/0.48))
+		local press = math.sin(math.pi*ease((t-0.3)/0.43))
+		left = pos(0.38*reach,-0.15*press,-0.57*reach)*rot(-0.48*reach,0,0.44*reach)
+		right = pos(-0.26*lift,-0.17*press,-0.38*lift)*rot(-0.32*press,0,-0.26*lift)
 	elseif name == "eat" then
-		right = pos(-0.44*lift, 0.31*lift, 0.42*lift) * rot(0.6*lift, 0, 0)
+		left = pos(0.22*lift,0.09*lift,-0.12*lift)*rot(0,0,0.36*lift)
+		right = pos(-0.44*lift, 0.31*lift, 0.42*lift) * rot(0.72*lift, -0.18*lift, -0.35*lift)
 	elseif name == "draw" or name == "stow" then
 		local dip = if name == "draw" then 1 - ease(t) else lift
 		right = pos(0.09*dip, -0.48*dip, 0.12*dip) * rot(-0.52*dip, 0, -0.18*dip)
@@ -109,9 +130,10 @@ local function gesture(name, t)
 end
 
 return function(action)
-	local left, right, owner, held, previous, added, removed
+	local left, right, owner, held, previous, added, removed, shownFood
 	local phase, speed, bounce = 0, 0, 0
-	local trail, fallSpeed = nil, 0
+	local trail, fallSpeed, tip = nil, 0, Vector3.zero
+	local stroke = 0
 	local compression, momentum, lean, strideWeight = 0, 0, 0, 1
 	local sway = Vector3.zero
 	local lPose, rPose = CFrame.identity, CFrame.identity
@@ -138,7 +160,9 @@ return function(action)
 			return
 		end
 		local item = char:FindFirstChild("HeldItem")
-		if dirty or owner ~= char or held ~= item or left.Parent ~= cam then
+		local name, t, contact, useId = action(char)
+		local food = if useId and Items[useId] and Items[useId].kind == "food" then useId else nil
+		if dirty or shownFood ~= food or owner ~= char or held ~= item or left.Parent ~= cam then
 			local entering = owner ~= char or left.Parent ~= cam
 			local lastView = previous
 			clear()
@@ -146,7 +170,8 @@ return function(action)
 			local la, ra = char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("RightLowerArm")
 			if not (lh and rh and la and ra) then return end
 			left = arm(lh, la)
-			right, trail = arm(rh, ra, item)
+			shownFood = food
+			right, trail, tip = arm(rh, ra, item, food)
 			if not left or not right then clear() return end
 			left.Parent, right.Parent = cam, cam
 			owner, held, dirty = char, item, false
@@ -197,8 +222,24 @@ return function(action)
 		local width = math.min(1, cam.ViewportSize.X / math.max(cam.ViewportSize.Y, 1))
 		local base = cf * pos(math.clamp(sway.X,-0.1,0.1), y + math.clamp(sway.Y,-0.08,0.08), 0)
 		base *= pos(-0.06*lean, -compression, 0) * rot(-compression*0.85, 0, 0.06*lean + sway.X*0.7)
-		local name, t = action(char)
 		local l, r = gesture(name, t)
+		local state = hum:GetState()
+		local swim = state == Enum.HumanoidStateType.Swimming
+		local climb = state == Enum.HumanoidStateType.Climbing
+		if name == "" and (swim or climb) then
+			local motion = math.clamp(velocity.Magnitude/10,0,1)
+			stroke += dt*(if swim then 1.6 + motion*3.4 else velocity.Y*0.68)
+			local function reach(side)
+				local s, c = side*math.sin(stroke), side*math.cos(stroke)
+				if climb then
+					return pos(-side*0.14,0.39+0.42*s,-0.2-0.16*c)*rot(-0.58+0.21*c,0,-side*0.26)
+				end
+				local power = 0.32+0.68*motion
+				return pos(-side*(0.14+0.26*c),0.18+0.17*s*power,-0.18-0.49*c*power)
+					*rot(-0.38+0.34*s,side*0.26*c,side*0.57*s*power)
+			end
+			l,r = reach(-1),reach(1)
+		end
 		strideWeight += ((if name == "" then 1 else 0.38) - strideWeight)*alpha
 		if trail then
 			local cutting = name == "swing" or name == "slash" or name == "slashBack"
@@ -210,8 +251,23 @@ return function(action)
 			local model = if side == 1 then right else left
 			local pose = if side == 1 then rPose else lPose
 			local step = stride*side*strideWeight
-			model:PivotTo(base * pos(side*0.66*scale*width, -0.53*scale + step*0.046, -1.38 + step*0.1)
-				* pose * rot(1.94 + step*0.09 + breath*0.8, side*0.36, step*0.055))
+			local frame = base * pos(side*0.66*scale*width, -0.53*scale + step*0.046, -1.38 + step*0.1)
+				* pose * rot(1.94 + step*0.09 + breath*0.8, side*0.36, step*0.055)
+			-- Aim the visible tip along the server contact ray during the strike.
+			if side == 1 and contact and tip.Magnitude > 0.12 and t > 0.21 and t < 0.62 then
+				local ray = cf:PointToObjectSpace(contact)
+				if ray.Z < -0.1 then
+					local point = cf:PointToWorldSpace(ray*math.min(1,(2.03+tip.Magnitude)/-ray.Z))
+					local offset = frame:PointToObjectSpace(point)
+					if offset.Magnitude > 0.05 then
+						local weight = ease((t-0.21)/0.17)*(1-ease((t-0.45)/0.17))
+						local axis = tip.Unit:Cross(offset.Unit)
+						local turn = if axis.Magnitude > 0.0001 then CFrame.fromAxisAngle(axis.Unit, tip:Angle(offset)) else CFrame.identity
+						frame *= CFrame.identity:Lerp(turn,weight)
+					end
+				end
+			end
+			model:PivotTo(frame)
 		end
 	end)
 end

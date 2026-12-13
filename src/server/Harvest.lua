@@ -147,7 +147,7 @@ local function needHarvester(power: number): string
 	return best or "stronger harvester"
 end
 
-local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
+local function hitNode(player: Player, model: Model, item, rootPos: Vector3, contact: Vector3?)
 	local def = Nodes[model:GetAttribute("NodeType")]
 	if not def or model:GetAttribute("Depleted") then
 		return
@@ -195,7 +195,7 @@ local function hitNode(player: Player, model: Model, item, rootPos: Vector3)
 	local hp = math.max((model:GetAttribute("HP") or def.hp) - power, 0)
 	Remotes.Marker:FireClient(player, model:GetBoundingBox().Position, power, "harvest", Inventory.getEquipped(player))
 	model:SetAttribute("HP", hp)
-	Remotes.HitFeedback:FireAllClients(model)
+	Remotes.HitFeedback:FireAllClients(model, contact, def.material, hp <= 0)
 	if hp <= 0 then
 		deplete(player, model, def, rootPos)
 	end
@@ -332,6 +332,7 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 			return
 		end
 		if kind == "animal" then
+			Combat.mobAttack(player)
 			Animals.damage(model, item.damage, player)
 			Remotes.Marker:FireClient(player, model:GetBoundingBox().Position, item.damage, "hit", itemId)
 			Remotes.HitFeedback:FireAllClients(model)
@@ -405,9 +406,15 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 		return
 	end
 
-	Remotes.Swing:FireAllClients(character)
+	-- The point only directs animation and particles. Reach is already validated.
+	local _, contact = Reach.nearest(model, root.Position + Vector3.yAxis)
+	if typeof(aim) == "Vector3" and (aim - root.Position).Magnitude <= Config.HitRange + 3 then
+		local distance, surface = Reach.nearest(model, aim)
+		if distance < 0.6 then contact = surface end
+	end
+	Remotes.Swing:FireAllClients(character, contact)
 	if kind == "node" then
-		hitNode(player, model, item, root.Position)
+		hitNode(player, model, item, root.Position, contact)
 	elseif kind == "structure" then
 		local at = model:GetBoundingBox().Position
 		if hitStructure(player, model, item) then
@@ -415,6 +422,7 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 		end
 	elseif kind == "animal" then
 		local at = model:GetBoundingBox().Position
+		Combat.mobAttack(player)
 		Animals.damage(model, item.damage or Config.UnarmedDamage, player)
 		Remotes.Marker:FireClient(player, at, item.damage or Config.UnarmedDamage, "hit", Inventory.getEquipped(player))
 		Remotes.HitFeedback:FireAllClients(model)

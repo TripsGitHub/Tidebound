@@ -29,6 +29,7 @@ local Avatar = require(Systems.Avatar)
 local Admin = require(Systems.Admin)
 local Combat = require(Systems.Combat)
 local Tribes = require(Systems.Tribes)
+local Travel = require(Systems.Travel)
 
 -- Characters are spawned by hand (see onPlayerAdded), once the world exists and the
 -- player's save has loaded; otherwise they drop in at the map's centre before the
@@ -58,6 +59,7 @@ Events.start()
 Oxygen.start()
 Admin.start()
 Combat.start()
+Travel.start()
 
 -- Ore is counted when it's mined (Harvest.lua), everything else when picked up.
 local ORE_ITEMS = {}
@@ -70,26 +72,36 @@ Drops.setPickupCallback(function(player, itemId, amount)
 	end
 end)
 
-local respawnChoices, chosenSpawns = {}, {}
-Remotes.RespawnIsland.OnServerEvent:Connect(function(player, name)
-	local pending = respawnChoices[player]
-	if not pending or not player:GetAttribute("Pass_island_selector") or type(name) ~= "string" then return end
-	if name == "Usual spawn" then pending.done = true; return end
-	if pending.spots[name] then chosenSpawns[player] = pending.spots[name]; pending.done = true end
-end)
 
 local function onCharacterAdded(player: Player, character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	humanoid.Died:Once(function()
+		if player.Character ~= character then return end
+		Travel.close(player)
+		task.delay(Config.RespawnDelay, function()
+			if not player.Parent or player.Character ~= character then return end
+			Travel.onDied(player)
+			local deadline = os.clock() + require(Shared.Places).DeathChoiceSeconds
+			while player.Parent and Travel.choosing(player) and os.clock() < deadline do task.wait(0.1) end
+			Travel.close(player)
+			if player.Parent and player.Character == character then Avatar.load(player) end
+		end)
+		Death.onDied(player, character)
+	end)
+	Inventory.onRespawn(player, character)
 	task.spawn(Avatar.dress, player, character)
 	Survival.reset(player)
-	if Inventory.count(player, "rock") == 0 then
+	if not player:GetAttribute("ReceivedStarterRock") and Inventory.count(player, "rock") == 0 then
 		Inventory.add(player, "rock", 1, true)
 	end
+	player:SetAttribute("ReceivedStarterRock", true)
 	character:WaitForChild("RightHand", 5)
 	character:WaitForChild("UpperTorso", 2)
+	if humanoid.Health <= 0 then return end
 	Inventory.reapplyAppearance(player)
 	-- Wake up at your bed, if you've slept in one and it's still standing.
-	local selected = chosenSpawns[player]
-	chosenSpawns[player] = nil
+	-- An island picked on the map while dead (Travel.lua: Island Selector pass).
+	local selected = Travel.takeSpawn(player)
 	if selected then
 		task.defer(function()
 			if character.Parent then
@@ -140,33 +152,11 @@ local function onCharacterAdded(player: Player, character: Model)
 			end)
 		end
 	end
-	if not Inventory.getEquipped(player) then
+	if not Inventory.getEquipped(player) and Inventory.count(player, "rock") > 0 and not player:GetAttribute("HasSpawned") then
 		Inventory.setEquipped(player, "rock")
 	end
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	humanoid.Died:Connect(function()
-		Death.onDied(player, character)
-		if player:GetAttribute("Pass_island_selector") then
-			local pending = { spots = {}, done = false }
-			local names = { "Usual spawn" }
-			local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
-			if spawn then pending.spots["Clover Island"] = spawn.Position + Vector3.new(0, 4, 0); table.insert(names, "Clover Island") end
-			for _, spot in WorldBuilder.SpawnSpots do
-				if not pending.spots[spot.place] then table.insert(names, spot.place) end
-				pending.spots[spot.place] = spot.at
-			end
-			respawnChoices[player] = pending
-			Remotes.RespawnIsland:FireClient(player, names)
-		end
-		task.delay(Config.RespawnDelay, function()
-			local deadline = os.clock() + 20
-			while player.Parent and respawnChoices[player] and not respawnChoices[player].done and os.clock() < deadline do task.wait(0.2) end
-			respawnChoices[player] = nil
-			if player.Parent and player.Character == character then
-				Avatar.load(player)
-			end
-		end)
-	end)
+	player:SetAttribute("HasSpawned", true)
+
 end
 
 -- Where you wake up (your totem, bed or a spawn point round the map) only exists once

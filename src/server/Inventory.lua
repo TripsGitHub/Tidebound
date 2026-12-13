@@ -98,7 +98,9 @@ function Inventory.add(player: Player, itemId: string, amount: number, ignoreSpa
 	if not d or amount <= 0 then
 		return 0
 	end
-	local n = if ignoreSpace then amount else math.min(amount, math.floor(Inventory.space(player) / (Items[itemId].weight or 1) + 1e-6))
+	local weight = Items[itemId].weight or 1
+	local n = if ignoreSpace or weight == 0 then amount else math.min(amount, math.floor(Inventory.space(player) / weight + 1e-6))
+	if Items[itemId].permanent then n = math.min(n, 1 - (d.items[itemId] or 0)) end
 	if n > 0 then
 		d.items[itemId] = (d.items[itemId] or 0) + n
 		Inventory.sync(player)
@@ -119,6 +121,9 @@ function Inventory.takeAll(player: Player, cost: { [string]: number }): boolean
 	local d = data[player]
 	if not d or not Inventory.hasAll(player, cost) then
 		return false
+	end
+	for itemId in cost do
+		if Items[itemId].permanent then return false end
 	end
 	for itemId, amount in cost do
 		local left = d.items[itemId] - amount
@@ -179,7 +184,7 @@ function Inventory.clearExcept(player: Player, keep: { [string]: boolean })
 	end
 	local newItems = {}
 	for itemId, count in d.items do
-		if keep[itemId] then
+		if keep[itemId] or Items[itemId].permanent or Items[itemId].bound then
 			newItems[itemId] = 1
 		end
 	end
@@ -212,6 +217,10 @@ end
 -- Would taking `amount` of itemId take away gear the player has on, mid-combat?
 function Inventory.gearLocked(player: Player, itemId: string, amount: number): boolean
 	local d = data[player]
+	if Items[itemId] and (Items[itemId].permanent or Items[itemId].bound) then
+		Remotes.Notify:FireClient(player, "Lucky items stay with you: they cannot be dropped, stored or traded.", "warn")
+		return true
+	end
 	-- The starter Rock never leaves you: it can't be dropped, stored, sold or traded
 	-- away (losing it left new players with nothing to gather with).
 	if d and itemId == "rock" and (d.items.rock or 0) - amount < 1 then
@@ -240,6 +249,7 @@ function Inventory.setEquipped(player: Player, itemId: string?)
 	end
 	if itemId ~= nil then
 		local item = Items[itemId]
+		if item and item.permanent and not Inventory.luckyReady(player) then return end
 		if not item or (d.items[itemId] or 0) <= 0 or item.kind == "resource" or item.kind == "armour" then
 			return
 		end
@@ -273,6 +283,7 @@ function Inventory.toggleWear(player: Player, itemId: string)
 	if not d or not item or item.kind ~= "armour" or (d.items[itemId] or 0) <= 0 then
 		return
 	end
+	if item.permanent and not Inventory.luckyReady(player) then return end
 	if Inventory.inCombat(player) then
 		Remotes.Notify:FireClient(player, LOCK_TEXT, "warn")
 		Inventory.sync(player)
@@ -383,6 +394,70 @@ function Inventory.reapplyAppearance(player: Player)
 		Appearance.setArmour(player, d.armour)
 		Appearance.setTool(player, d.equipped)
 	end
+end
+
+function Inventory.luckyReady(player: Player): boolean
+	local left = (player:GetAttribute("LuckyReadyAt") or 0) - workspace:GetServerTimeNow()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return false end
+	if left > 0 then
+		Remotes.Notify:FireClient(player, "Lucky gear recharges in " .. math.ceil(left) .. "s", "warn")
+		return false
+	end
+	return true
+end
+
+function Inventory.autoEquipLucky(player: Player)
+	local d = data[player]
+	if not d or Inventory.inCombat(player) or not Inventory.luckyReady(player) then return end
+	for _, id in Items.LUCKY do
+		local item = Items[id]
+		if (d.items[id] or 0) > 0 and item.kind == "armour" and not d.armour[item.slot] then
+			d.armour[item.slot] = id
+		end
+	end
+	if not d.equipped and (d.items.lucky_harvester or 0) > 0 then d.equipped = "lucky_harvester" end
+	Inventory.reapplyAppearance(player)
+	Inventory.sync(player)
+end
+
+-- Remove just the equipped copy even when another copy remains in the bag.
+function Inventory.loseGear(player: Player, ids: {string}): {string}
+	local d = data[player]
+	local lost = {}
+	if not d then return lost end
+	for _, id in ids do
+		local n = d.items[id] or 0
+		if n > 0 and Items[id] and not Items[id].permanent then
+			d.items[id] = if n > 1 then n - 1 else nil
+			table.insert(lost, id)
+		end
+	end
+	d.equipped = nil
+	table.clear(d.armour)
+	Inventory.sync(player)
+	return lost
+end
+
+function Inventory.suspendLucky(player: Player)
+	local d = data[player]
+	if not d then return end
+	for slot, id in d.armour do
+		if Items[id].permanent then d.armour[slot] = nil end
+	end
+	if d.equipped and Items[d.equipped].permanent then d.equipped = nil end
+	Inventory.reapplyAppearance(player)
+	Inventory.sync(player)
+end
+
+function Inventory.onRespawn(player: Player, character: Model)
+	-- Restart on every character (also reconnects), so leaving cannot bypass recharge.
+	local seconds = require(Shared.Store).LuckyCooldown
+	player:SetAttribute("LuckyReadyAt", workspace:GetServerTimeNow() + seconds)
+	Inventory.suspendLucky(player)
+	task.delay(seconds, function()
+		if player.Parent and player.Character == character then Inventory.autoEquipLucky(player) end
+	end)
 end
 
 return Inventory

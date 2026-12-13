@@ -152,7 +152,10 @@ local function simplePiece(itemId: string, attach: BasePart, spec): Model
 	local model = ItemModels.build(itemId)
 	local color = model.PrimaryPart.Color
 	local material = model.PrimaryPart.Material
-	if item.slot == "shield" then
+	if itemId == "aqua_mask" or itemId == "pearl_helm" then
+		model:ScaleTo(math.max(attach.Size.Z, attach.Size.Y) / 1.18)
+		model:PivotTo(attach.CFrame)
+	elseif item.slot == "shield" then
 		-- Strapped to the outside of the forearm, facing out to the side.
 		model:ScaleTo(1.25) -- worn big, like Island Tribes'
 		model:PivotTo(attach.CFrame * spec.offset * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, math.rad(-8)))

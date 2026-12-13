@@ -23,7 +23,7 @@ Files: `src/server/Harvest.lua` (every hit), `src/shared/Reach.lua` (reach share
 - Leaving the game while tagged counts as dying (Death.combatLog).
 
 ## Death drops (Death.lua)
-- Drops the held tool, every tool brought out this fight, and worn armour (not the bag, not the Rock). The rest of the bag stays with you.
+- Reset and death drop one held copy including the Rock, recorded combat tools and all worn pieces including the bag. Spare copies and backpack contents remain. Lucky gear stays bound.
 - Whoever did the most damage gets first pick: 5s plus up to 5s more for rare items (Drops.prioritySeconds).
 - Kill feed: "Killer(lvl) [weapon] Victim(lvl)".
 - A player killed with a soul-fed weapon drops their Soul. Soul-fed now: the Reaper's swords (`soul_sword` and its upgrades). (The header comment in Combat.lua saying none are soul-fed is out of date.)
@@ -33,3 +33,6 @@ Files: `src/server/Harvest.lua` (every hit), `src/shared/Reach.lua` (reach share
 - Eating Souls has a 30s cooldown (Config.SoulCooldown, attributes SoulReadyAt and SoulCooldown); the hotbar slot shows a dark cover draining away and the seconds left.
 
 Related: [[Survival]], [[Inventory and hotbar]], [[Items and tiers]]
+
+## 2026-12-13
+The death handler connects before avatar dressing. Noncombat falls below bedrock recover without loss. Combat falls drop at the last recorded ground position. PvE locks travel without adding a PvP logout penalty. Lucky equipment is unequipped and recharges for 30 seconds after spawning.

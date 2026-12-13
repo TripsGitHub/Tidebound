@@ -201,13 +201,19 @@ function Dialogue.open(npc, info, onChoose)
 		end)
 	end
 	if info.panel then
-		option(if info.panel == "quests" then "Show quests" else "Let's trade", 1, function()
+		option(if info.panel == "quests" then "Show quests" elseif info.panel == "travel" then "Where to?" else "Let's trade", 1, function()
 			Dialogue.close()
+			if info.panel == "travel" then
+				-- Island guides: the server opens the map with their islands (Travel.lua).
+				require(game:GetService("ReplicatedStorage").Shared.Remotes).RespawnIsland:FireServer("ferry", info.target)
+				return
+			end
 			onChoose(info.panel, info.target)
 		end, C.good)
 	end
 	option(if info.panel == "quests" then "Any advice?" else "Tell me more", 2, function()
 		say(if info.panel == "quests" then "Follow the Tribe Path to learn the islands. Quests and Rewards are also in your menu buttons, wherever your travels take you."
+			elseif info.panel == "travel" then "Each guide sails to the islands of one theme. The trip is free, but the boat needs a minute to come back."
 			elseif info.panel == "wanderer" then "I buy, sell and swap supplies. My stock refreshes regularly, and some goods only arrive by day or by night."
 			elseif info.panel then "Bring every material listed in the trade menu. You must stay near me to complete a trade."
 			else "My work is not ready yet. There are other traders across the islands who can help you on your journey.")

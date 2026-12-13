@@ -48,7 +48,9 @@ local NAMES = {
 	"MapNotes", -- client -> server (text) your map notes "x;z;text|..."; server -> client (text) them filtered, saved with your data
 	"HotbarLayout", -- (text) your pinned hotbar slots, "id,id,,id", saved with your data
 	"SaveSettings", -- (json) your settings (client Settings.lua), saved with your data
-	"StoreBuy", -- (storeId) buy from the Shop (shared Store.lua)
+	"StoreBuy", -- (storeId, "shells" | "robux") server-priced purchase
+	"StoreResult", -- server -> client: confirmed purchase celebration
+	"RespawnIsland", -- server -> client: choices; client -> server: chosen island
 	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
 	"WandererTrade", -- (traderModel, "buy" | "sell" | "swap", index, item) trade with a trader (Wanderers.lua)
 	"Play", -- () pressed Play on the start screen: spawn me (Main.server.lua)

@@ -57,6 +57,7 @@ local SLOT_KEY = { helmet = "head", body = "body", legs = "legs", boots = "feet"
 
 -- "gold_body" -> gold tier, "body" slot. Nil if it isn't tiered armour.
 local function parse(itemId: string): (Tiers.Tier?, string?)
+	itemId = string.gsub(itemId, "^lucky_", "silver_")
 	local tier, rest = Tiers.split(itemId)
 	local slot = rest and SLOT_KEY[rest]
 	if tier and slot then
@@ -82,6 +83,11 @@ function ArmourModels.has(itemId: string): boolean
 		return false
 	end
 	return Meshes.has("armour_" .. meshStyle(tier) .. "_" .. SLOTS[slot][1].piece)
+end
+
+-- Imported fronts point +Z. A pauldron is lateral, keep its side-specific turn.
+local function facing(spec: Piece): CFrame
+	return if spec.piece == "pauldron" and not spec.turn then CFrame.identity else CFrame.Angles(0, math.pi, 0)
 end
 
 local function buildPiece(tier: Tiers.Tier, spec: Piece, partSize: Vector3): Model?
@@ -116,7 +122,7 @@ function ArmourModels.wear(itemId: string, character: Model): { { model: Model, 
 		if part and part:IsA("BasePart") then
 			local model = buildPiece(tier, spec, part.Size)
 			if model then
-				model:PivotTo(part.CFrame * (if spec.turn then CFrame.Angles(0, math.pi, 0) else CFrame.identity))
+				model:PivotTo(part.CFrame * facing(spec))
 				table.insert(out, { model = model, part = part })
 			end
 		end
@@ -137,7 +143,7 @@ function ArmourModels.build(itemId: string): Model?
 	for _, spec in SLOTS[slot] do
 		local model = buildPiece(tier, spec, REF[spec.ref])
 		if model then
-			model:PivotTo(CFrame.new(RIG[spec.part]) * (if spec.turn then CFrame.Angles(0, math.pi, 0) else CFrame.identity))
+			model:PivotTo(CFrame.new(RIG[spec.part]) * facing(spec))
 			for _, p in model:GetChildren() do
 				p.Parent = result
 				local part = p :: BasePart
@@ -154,7 +160,7 @@ function ArmourModels.build(itemId: string): Model?
 	end
 	result.PrimaryPart = primary
 	local centre = result:GetBoundingBox()
-	primary.PivotOffset = primary.CFrame:ToObjectSpace(centre)
+	primary.PivotOffset = primary.CFrame:ToObjectSpace(CFrame.new(centre.Position))
 	result:PivotTo(CFrame.new())
 	return result
 end

@@ -81,8 +81,12 @@ function Combat.buildingHit(attacker: Player, ownerId: number?)
 	end
 end
 
--- A creature or boss hit a player (for the kill feed only; no combat tag).
+-- PvE interrupts travel without turning it into a PvP combat-log penalty.
+function Combat.mobAttack(player: Player)
+	player:SetAttribute("MobCombatUntil", workspace:GetServerTimeNow() + Config.CombatTagSeconds)
+end
 function Combat.mobHit(victim: Player, mobName: string)
+	Combat.mobAttack(victim)
 	local last = lastHit[victim]
 	-- A player's recent hit still counts as the kill if a mob finishes you off.
 	if last and typeof(last.by) == "Instance" and os.clock() - last.at < Config.CombatTagSeconds then
@@ -98,6 +102,7 @@ function Combat.onDied(victim: Player, at: Vector3?, spawnDrop: ((string, number
 	lastHit[victim] = nil
 	tagUntil[victim] = nil
 	victim:SetAttribute("InCombat", nil)
+	victim:SetAttribute("MobCombatUntil", nil)
 	victim:SetAttribute("CombatUntil", nil)
 	local vLevel = victim:GetAttribute("Level") or 1
 	if last and os.clock() - last.at < 20 then

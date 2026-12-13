@@ -476,4 +476,24 @@ for _, item in Items do
 end
 
 
+-- The starter crate is deterministic. Lucky gear inherits the final Silver stats.
+Items.LUCKY = {}
+for _, key in { "sword", "harvester", "bow", "helmet", "body", "legs", "boots", "shield", "bag" } do
+	local base = "silver_" .. key
+	local id = "lucky_" .. key
+	local item = table.clone(Items[base])
+	item.name = string.gsub(item.name, "Silver", "Lucky")
+	item.modelId = base
+	item.permanent = true
+	item.weight = 0
+	item.tier = "silver"
+	item.description = "Starter Pack exclusive. Silver stats. Permanent, weightless and bound to you. Recharges for 30 seconds after respawn."
+	Items[id] = item
+	table.insert(Items.LUCKY, id)
+end
+Items.starter_crate = { name = "Lucky Starter Crate", kind = "crate", order = 131, weight = 0, bound = true, modelId = "mythic_crate", description = "Guaranteed: 10 Golden Slime and every Lucky tool, armor piece, shield and bag. Empty slots equip automatically." }
+local starterLoot = { { "gold_slime", 10, 10, 1 } }
+for _, id in Items.LUCKY do table.insert(starterLoot, { id, 1, 1, 1 }) end
+Items.CRATES.starter_crate = { rarity = "Lucky", colour = Color3.fromRGB(110, 225, 135), rolls = { 0, 0 }, guaranteed = true, loot = starterLoot }
+
 return Items

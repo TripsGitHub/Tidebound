@@ -148,6 +148,8 @@ end
 local function drawLand(data: Folder)
 	local rows, cols, nrows = readLand(data)
 	surfaceWorld.Size = UDim2.fromOffset(cols * SURFACE_PX, nrows * SURFACE_PX)
+	-- Shared with the place picker (PlacePicker.lua): the land picture and where it sits.
+	Minimap.land = { x0 = x0, z0 = z0, cell = cell, cols = cols, rows = nrows, content = nil :: Content? }
 	local ok = pcall(function()
 		local AssetService = game:GetService("AssetService")
 		local image = AssetService:CreateEditableImage({ Size = Vector2.new(cols, nrows) })
@@ -166,6 +168,7 @@ local function drawLand(data: Folder)
 			end
 		end
 		image:WritePixelsBuffer(Vector2.zero, Vector2.new(cols, nrows), buf)
+		Minimap.land.content = Content.fromObject(image)
 		new("ImageLabel", {
 			Parent = surfaceWorld,
 			Size = UDim2.fromScale(1, 1),

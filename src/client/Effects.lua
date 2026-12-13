@@ -26,7 +26,7 @@ end
 local loadedTracks: { [Humanoid]: AnimationTrack } = {}
 local combo: { [Model]: { at: number, back: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
-function Effects.swing(character: Model)
+function Effects.swing(character: Model, contact: Vector3?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	-- Your own swing is a flat sound; anyone else's comes from where they stand.
 	local me = game:GetService("Players").LocalPlayer.Character == character
@@ -67,7 +67,7 @@ function Effects.swing(character: Model)
 		combo[character] = { at = now, back = back }
 		style = if back then "slashBack" else "slash"
 	end
-	Anim.play(character, style)
+	Anim.play(character, style, contact)
 end
 
 -- Hits ---------------------------------------------------------------------------
@@ -293,22 +293,48 @@ local function hitFx(model: Model)
 	end
 end
 
-function Effects.hit(target: Instance)
-	if not target or not target.Parent or not target:IsA("Model") then
-		return
+local function impact(at: Vector3, material: string, broken: boolean)
+	local cam = workspace.CurrentCamera
+	if not cam or (cam.CFrame.Position - at).Magnitude > 95 or Settings.get("lowDetail") then return end
+	local wood = material == "wood"
+	local stone = material == "stone"
+	if stone then sparks(at, Color3.fromRGB(255,164,62), if broken then 27 else 10) end
+	if not wood and not stone and material ~= "plant" then return end
+	local color = if wood then Color3.fromRGB(202,141,79) elseif stone then Color3.fromRGB(140,136,130) else Color3.fromRGB(108,161,59)
+	dust(at, color)
+	for i = 1, if broken then 14 else 5 do
+		local leaf = material == "plant" or (wood and broken and i%3 == 0)
+		local bit = fxPart({
+			Size = (if leaf then Vector3.new(0.3,0.04,0.49) elseif wood then Vector3.new(0.08,0.1,0.52) else Vector3.new(0.17,0.13,0.22))*(0.7+math.random()),
+			Color = if leaf then Color3.fromRGB(108,170,64) else color:Lerp(Color3.new(), math.random()*0.35),
+			Material = if leaf then Enum.Material.SmoothPlastic elseif wood then Enum.Material.Wood else Enum.Material.Slate,
+			CFrame = CFrame.new(at)*CFrame.Angles(i, i*2, i*3),
+		})
+		bit.Anchored = false
+		bit.AssemblyLinearVelocity = Vector3.new(math.random(-11,11), math.random(8,if broken then 24 else 15), math.random(-11,11))
+		bit.AssemblyAngularVelocity = Vector3.new(i,13,-16)
+		TweenService:Create(bit,TweenInfo.new(0.24,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,0.13),{Transparency=1}):Play()
+		Debris:AddItem(bit,0.4)
 	end
-	local model = target :: Model
-	pcall(hitFx, model)
-	if model:GetAttribute("NodeType") then
-		shake(model)
-		chips(model)
-		flash(model, Color3.new(1, 1, 1))
-	elseif model:GetAttribute("StructureType") then
-		shake(model)
-		chips(model)
-		flash(model, Color3.new(1, 1, 1))
-	else
-		flash(model, Color3.fromRGB(255, 60, 60))
+end
+
+function Effects.hit(target: Instance?, contact: Vector3?, material: string?, broken: boolean?)
+	-- Snapshot survives depletion, including nodes removed before the animation lands.
+	if contact and material then
+		task.wait(0.21)
+		impact(contact, material, broken == true)
+	end
+	if not target or not target.Parent or not target:IsA("Model") then return end
+	local node = target:GetAttribute("NodeType") or target:GetAttribute("StructureType")
+	if not Settings.get("lowDetail") and not broken then
+		if not contact or material == "wood" or material == "slime" then pcall(hitFx, target) end
+		if node then
+			shake(target)
+			if not contact then chips(target) end
+		end
+	end
+	if Settings.get("hitFlash") and not broken then
+		flash(target, if node then Color3.new(1,1,1) else Color3.fromRGB(255,60,60))
 	end
 end
 

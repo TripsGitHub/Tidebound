@@ -23,3 +23,6 @@ Files: `src/client/Minimap.lua` (the map on screen, big map, pings, notes), `src
 - Notes are yours only. The server runs the text through Roblox's filter (cached per player, so re-saving doesn't filter every note again) and saves them with your data (`mapNotes` in Save.lua, under 4,000 characters; player attribute MapNotes, "x;z;text;icon;colour|..."). Old notes saved as "x;z;text" load as a cream pin.
 
 Related: [[World and terrain]], [[Mobile]], [[Tribes and totems]], [[Saving]]
+
+## 2026-12-13
+After Config.RespawnDelay, PlacePicker shows home beds, Clover Island and Random respawn. Island Selector adds all mapped destinations. Random and timeout use the server spawn list. Both guide and pass trips require five uninterrupted seconds, with a countdown using server time. Movement, damage, PvE and PvP interrupt travel.

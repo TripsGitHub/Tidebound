@@ -1036,19 +1036,36 @@ function builders.wood_gate(m)
 end
 
 -- Diving gear: a sea-glass dome with a brass rim.
-function builders.aqua_mask(m)
-	local core = part(m, Vector3.new(1.5, 1.1, 1.5), CFrame.new(), Color3.fromRGB(96, 184, 196), Enum.Material.Glass)
-	part(m, Vector3.new(1.7, 0.22, 1.7), CFrame.new(0, -0.5, 0), Color3.fromRGB(176, 132, 64), Enum.Material.Metal)
-	part(m, Vector3.new(0.9, 0.5, 0.15), CFrame.new(0, 0.05, -0.76), Color3.fromRGB(200, 240, 246), Enum.Material.Glass)
+-- Shared by ground drops, previews and the worn mask. Front is local -Z.
+local function diveGear(m, pearl)
+	local brass = if pearl then Color3.fromRGB(205,187,143) else Color3.fromRGB(172,112,50)
+	local rubber = Color3.fromRGB(29,52,59)
+	local glass = Color3.fromRGB(87,207,218)
+	local function band(size,x,y,z,c)
+		return part(m,size,CFrame.new(x,y,z),c,if c == rubber then Enum.Material.Leather else Enum.Material.Metal)
+	end
+	local core = band(Vector3.new(1.19,0.17,0.12),0,0.04,0.57,rubber)
+	for _, side in {-1,1} do
+		band(Vector3.new(0.11,0.17,1.18),side*0.62,0.04,0,rubber)
+		band(Vector3.new(0.13,0.24,0.18),side*0.64,0.04,-0.29,brass)
+		local x = side*0.285
+		band(Vector3.new(0.58,0.46,0.17),x,0.04,-0.55,rubber)
+		band(Vector3.new(0.54,0.41,0.11),x,0.04,-0.65,brass)
+		local lens = part(m,Vector3.new(0.45,0.32,0.06),CFrame.new(x,0.04,-0.72),glass,Enum.Material.Glass)
+		lens.Transparency = 0.36
+		lens.Reflectance = 0.15
+		band(Vector3.new(0.13,0.025,0.02),x-0.08,0.13,-0.76,Color3.fromRGB(213,255,252))
+	end
+	band(Vector3.new(0.19,0.13,0.18),0,0.04,-0.66,brass)
+	if pearl then
+		part(m,Vector3.new(1.52,0.85,1.5),CFrame.new(0,0.43,0),Color3.fromRGB(225,225,237),Enum.Material.Metal,Enum.PartType.Ball)
+		part(m,Vector3.new(0.14,1.56,1.56),CFrame.new(0,0.33,0)*CFrame.Angles(0,0,math.pi/2),brass,Enum.Material.Metal,Enum.PartType.Cylinder)
+		part(m,Vector3.one*0.28,CFrame.new(0,0.55,-0.71),Color3.fromRGB(237,244,255),Enum.Material.Glass,Enum.PartType.Ball)
+	end
 	return core
 end
-
-function builders.pearl_helm(m)
-	local core = part(m, Vector3.new(1.6, 1.3, 1.6), CFrame.new(), Color3.fromRGB(232, 226, 236), Enum.Material.Glass)
-	part(m, Vector3.new(1.8, 0.25, 1.8), CFrame.new(0, -0.6, 0), Color3.fromRGB(150, 160, 176), Enum.Material.Metal)
-	part(m, Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 0.75, 0), Color3.fromRGB(250, 246, 255), Enum.Material.Glass, Enum.PartType.Ball)
-	return core
-end
+function builders.aqua_mask(m) return diveGear(m,false) end
+function builders.pearl_helm(m) return diveGear(m,true) end
 
 -- Round 7 gear --------------------------------------------------------------------
 
@@ -1359,6 +1376,17 @@ builders.tribe_totem = function(m: Model)
 end
 
 function ItemModels.build(itemId: string): Model
+	local alias = Items[itemId] and Items[itemId].modelId
+	if alias then
+		local model = ItemModels.build(alias)
+		model.Name = itemId
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and (p.Name == "Trim" or p.Name == "Accent") then
+				p.Color = Color3.fromRGB(90, 215, 125)
+			end
+		end
+		return model
+	end
 	local spec = ITEM_MESHES[itemId]
 	local mesh = ArmourModels.build(itemId)
 		or tierTool(itemId)

@@ -1,7 +1,4 @@
--- When you die you drop what you had out: the tool in your hand and the armour you
--- were wearing (not your bag). They fall loose on the ground for anyone to pick up.
--- Everything in your bag stays with you, and so does your Rock. Whoever did the most
--- damage to you gets 5-10 seconds of first pick.
+-- Drop one copy per equipped item, including worn bags. Lucky remains bound.
 local Drops = require(script.Parent.Drops)
 local Inventory = require(script.Parent.Inventory)
 local Harvest = require(script.Parent.Harvest)
@@ -13,13 +10,13 @@ local Death = {}
 -- under the character. Used on death, and when someone leaves while in combat.
 function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?): (Vector3?, number)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local from = if root then root.Position else fallbackAt
+	local from = if root and root.Position.Y >= -410 then root.Position else fallbackAt
 	if not from then
 		return nil, 0
 	end
 	local lost: { string } = {}
 	local held = Inventory.getEquipped(player)
-	if held and held ~= "rock" and held ~= "tribe_totem" then -- the totem comes from the tribe menu, not loot
+	if held and held ~= "tribe_totem" then -- the totem comes from the tribe menu, not loot
 		table.insert(lost, held)
 	end
 	-- Everything brought out during the fight goes too.
@@ -29,8 +26,8 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 		end
 	end
 	Inventory.clearCombatOut(player)
-	for slot, itemId in Inventory.getArmour(player) do
-		if slot ~= "bag" and not table.find(lost, itemId) then
+	for _, itemId in Inventory.getArmour(player) do
+		if not table.find(lost, itemId) then
 			table.insert(lost, itemId)
 		end
 	end
@@ -41,14 +38,11 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 	local at = (if hit then hit.Position else from) + Vector3.new(0, 2, 0)
 	-- Whoever did the most damage gets first pick (see Drops.reserve).
 	local top = character and Drops.topDamager(Harvest.damageBy[character])
-	local dropped = 0
-	for _, itemId in lost do
-		if Inventory.take(player, itemId, 1) then
-			Drops.reserve(Drops.spawn(itemId, 1, at), top)
-			dropped += 1
-		end
+	local lostGear = Inventory.loseGear(player, lost)
+	for _, itemId in lostGear do
+		Drops.reserve(Drops.spawn(itemId, 1, at), top)
 	end
-	return at, dropped
+	return at, #lostGear
 end
 
 -- Leaving the game while combat-tagged counts as dying: everything you have out (the
@@ -69,7 +63,7 @@ function Death.combatLog(player: Player): boolean
 end
 
 function Death.onDied(player: Player, character: Model)
-	local at = Death.dropGear(player, character)
+	local at = Death.dropGear(player, character, character:GetAttribute("LastSafeAt") or character:GetPivot().Position)
 	-- Kill feed, and a Soul for a PvP kill (the killer gets first pick of it).
 	Combat.onDied(player, at, function(itemId: string, amount: number, where: Vector3, killer: Player)
 		Drops.reserve(Drops.spawn(itemId, amount, where), killer)

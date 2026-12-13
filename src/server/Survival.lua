@@ -73,6 +73,8 @@ end
 -- screen with what came out. Anything that doesn't fit in the bag lands on the ground.
 local function openCrate(player: Player, crateId: string)
 	local crate = Items.CRATES[crateId]
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 or player:GetAttribute("DataLoaded") ~= true then return end
 	local now = os.clock()
 	if not crate or (lastEat[player] or 0) + 1.2 > now or not Inventory.take(player, crateId, 1) then
 		return
@@ -90,6 +92,12 @@ local function openCrate(player: Player, crateId: string)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local got: { [string]: number } = {}
 	local order = {}
+	if crate.guaranteed then
+		for _, e in crate.loot do
+			got[e[1]] = e[2]
+			table.insert(order, e[1])
+		end
+	end
 	for _ = 1, math.random(crate.rolls[1], crate.rolls[2]) do
 		local roll = math.random() * total
 		for _, e in loot do
@@ -106,12 +114,13 @@ local function openCrate(player: Player, crateId: string)
 	local shown = {}
 	for _, id in order do
 		local amount = got[id]
-		local added = Inventory.add(player, id, amount)
+		local added = Inventory.add(player, id, amount, crate.guaranteed == true)
 		if added < amount and root then
 			Drops.spawn(id, amount - added, root.Position + Vector3.new(0, 2, 0))
 		end
 		table.insert(shown, { id, amount })
 	end
+	if crate.guaranteed then Inventory.autoEquipLucky(player) end
 	Remotes.CrateOpened:FireClient(player, crateId, shown)
 end
 
@@ -170,15 +179,25 @@ function Survival.start()
 	-- the spawn instead of falling forever.
 	task.spawn(function()
 		while true do
-			task.wait(1)
+			task.wait(0.1)
 			for _, player in Players:GetPlayers() do
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and root.Position.Y < -410 then
+				local character = player.Character
+				local hum = character and character:FindFirstChildOfClass("Humanoid")
+				local root = hum and hum.RootPart
+				if not character or not hum or not root or hum.Health <= 0 then continue end
+				if root.Position.Y < -410 then
+					if player:GetAttribute("InCombat") or (player:GetAttribute("MobCombatUntil") or 0) > workspace:GetServerTimeNow() then
+						hum.Health = 0
+						continue
+					end
 					local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 					local to = if spawn then spawn.Position + Vector3.new(0, 5, 0) else Vector3.new(0, 60, 0)
 					root.AssemblyLinearVelocity = Vector3.zero
 					player.Character:PivotTo(CFrame.new(to))
-					Remotes.Notify:FireClient(player, "You fell out of the world, so you've been put back at the spawn", "warn")
+					Remotes.Notify:FireClient(player, "Returned to shore after falling out of the world", "warn")
+				elseif hum.FloorMaterial ~= Enum.Material.Air then
+					local last = character:GetAttribute("LastSafeAt")
+					if not last or (root.Position - last).Magnitude > 6 then character:SetAttribute("LastSafeAt", root.Position) end
 				end
 			end
 		end
@@ -214,16 +233,6 @@ function Survival.start()
 			local dt = task.wait(1)
 			for _, player in Players:GetPlayers() do
 				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-				-- Slipped under the world (below even the deepest lairs' bedrock): put them
-				-- back on the spawn beach instead of letting them fall forever.
-				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root and root.Position.Y < -430 then
-					local spawn = workspace:FindFirstChild("TideboundSpawn") :: BasePart?
-					if spawn then
-						player.Character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
-						Remotes.Notify:FireClient(player, "You slipped under the world, so you're back on the beach.")
-					end
-				end
 				if humanoid and humanoid.Health > 0 then
 					local before = player:GetAttribute("Hunger") or 0
 					local hunger = math.max(0, before - Config.HungerDrainPerSecond * dt)

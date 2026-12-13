@@ -241,9 +241,10 @@ function builders.Bed(model: Model, cf: CFrame, size: Vector3, owner: Player?)
 	part(model, false, { Name = "Pillow", Size = Vector3.new(size.X - 1.2, 0.5, 1.4), CFrame = cf * CFrame.new(0, -size.Y / 2 + 1.8, size.Z / 2 - 1.2), Color = Color3.fromRGB(240, 232, 214), Material = Enum.Material.Fabric })
 	part(model, false, { Name = "Blanket", Size = Vector3.new(size.X - 0.2, 0.2, size.Z * 0.55), CFrame = cf * CFrame.new(0, -size.Y / 2 + 1.7, -size.Z * 0.18), Color = Color3.fromRGB(150, 82, 56), Material = Enum.Material.Fabric })
 	part(model, false, { Name = "Headboard", Size = Vector3.new(size.X, 2.4, 0.5), CFrame = cf * CFrame.new(0, -size.Y / 2 + 1.2, size.Z / 2 - 0.25), Color = WOOD_DARK, Material = Enum.Material.Wood })
-	-- Sleeping in it sets where you wake up after dying.
+	-- Every bed you own is a home. Using one makes it home (with several, you pick
+	-- which on the map: Travel.useBed); you wake up at home after dying.
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Set spawn here"
+	prompt.ActionText = "Homes"
 	prompt.ObjectText = "Bed"
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -253,8 +254,7 @@ function builders.Bed(model: Model, cf: CFrame, size: Vector3, owner: Player?)
 			Remotes.Notify:FireClient(who, "That bed isn't yours", "warn")
 			return
 		end
-		who:SetAttribute("BedAt", core.Position + Vector3.new(0, 4, 0))
-		Remotes.Notify:FireClient(who, "You'll wake up here when you die", "good")
+		require(script.Parent.Travel).useBed(who, model, core.Position + Vector3.new(0, 4, 0))
 	end)
 	if owner then
 		owner:SetAttribute("BedAt", core.Position + Vector3.new(0, 4, 0))
