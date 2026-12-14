@@ -2059,7 +2059,7 @@ local function defenseFor(vs: string): number
 			total += (item.defense or 0) * (mult or 1)
 		end
 	end
-	return math.min(total, 0.9)
+	return math.min(total, 0.92) -- same cap as Inventory.defense
 end
 local function updateArmour()
 	local mob, plr = defenseFor("mob"), defenseFor("player")

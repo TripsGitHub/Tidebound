@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Items = require(Shared.Items)
 local GearAccess = require(Shared.GearAccess)
 local Recipes = require(Shared.Recipes)
@@ -74,9 +75,11 @@ end
 local function describe(id: string): string
 	local item = Items[id]
 	if item.ranged then
-		return "Shoots for " .. (item.damage or 0) .. ", range " .. (item.range or 0) .. " (uses Arrows)"
+		local pierce = math.floor(Config.pvpPierce(item.damage or 0) * 100 + 0.5)
+		return "Shoots for " .. (item.damage or 0) .. ", range " .. (item.range or 0) .. (if pierce > 0 then ", pierces " .. pierce .. "%" else "") .. " (uses Arrows)"
 	elseif item.kind == "tool" then
-		return "Hits for " .. (item.damage or 0)
+		local pierce = math.floor(Config.pvpPierce(item.damage or 0) * 100 + 0.5)
+		return "Hits for " .. (item.damage or 0) .. (if pierce > 0 then ", pierces " .. pierce .. "% of armour" else "")
 	elseif item.kind == "armour" then
 		if item.bagSize then
 			return "Carry +" .. item.bagSize

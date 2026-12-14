@@ -10,7 +10,7 @@ Files: `src/server/Harvest.lua` (every hit), `src/shared/Reach.lua` (reach share
 - Unarmed damage 5 (Config.UnarmedDamage). Tool numbers: [[Items and tiers]].
 
 ## Damage against players
-- `Config.pvpDamage(d) = min(d, 10 + 0.6*d)`, then times `(1 - defence * 0.6)` (Config.PvpArmourScale), where defence already includes the set's player lean.
+- `Config.pvpHit(d, defence) = pvpDamage(d) * (1 - defence * (1 - pierce))`, with `pvpDamage(d) = min(d, 10 + 0.6*d)` and defence already including the set's player lean (it is exactly the vs-players % the HUD shows). `Config.pvpPierce(d) = clamp((d - 16) * 0.5/55, 0, 0.5)`: Stone Sword 5%, Obsidian Sword 44%, Lunar and above 50%, shown in the weapon's inspect line. Replaced the flat 60% armour scale on 2026-12-14 (a Stone Sword was doing 11 to full Obsidian). Same-tier fights land about where they did (Stone 17, Obsidian 25, Lunar 29 a hit); low weapons into high armour now barely scratch (Stone into Obsidian 4.4, Wood into Lunar 1.8).
 - Example: Lunar Sword 71 -> 52.6 before armour -> about 24.5 into a full Lunar set (89% x 0.6 = 53% off). Lunar Crossbow 94 -> 66.4 -> about 31.
 - Beasts and bosses take the full listed damage.
 - Tribe mates can't hurt each other.

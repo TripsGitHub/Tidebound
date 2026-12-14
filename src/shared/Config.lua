@@ -48,13 +48,25 @@ Config.LootSackLifetime = 300
 -- Combat
 Config.UnarmedDamage = 5
 -- Against players, weapon damage is flattened a little so the best gear can't
--- one-shot (a 71-damage Lunar Sword does 52 before armour), and armour only counts
--- for PvpArmourScale of its value, so a full Lunar set takes about half off rather
--- than nearly all of it. Beasts and bosses still take the full listed damage.
+-- one-shot (a 71-damage Lunar Sword does 52 before armour). Beasts and bosses still
+-- take the full listed damage.
 function Config.pvpDamage(damage: number): number
 	return math.min(damage, 10 + damage * 0.6)
 end
-Config.PvpArmourScale = 0.6
+-- Armour blocks exactly the % it shows against players, but stronger weapons pierce
+-- part of it, so a low-tier blade barely scratches end-game armour while end-game
+-- weapons still beat it. Pierce grows with the weapon's listed damage: none at 16
+-- (Wood Sword), about 5% for a Stone Sword, up to 50% at a Lunar Sword (71) and above.
+Config.PvpPierceFrom = 16
+Config.PvpPiercePerDamage = 0.5 / 55
+Config.PvpPierceMax = 0.5
+function Config.pvpPierce(damage: number): number
+	return math.clamp((damage - Config.PvpPierceFrom) * Config.PvpPiercePerDamage, 0, Config.PvpPierceMax)
+end
+-- Share of a PvP hit that gets through `defense` (the victim's armour vs players).
+function Config.pvpHit(damage: number, defense: number): number
+	return Config.pvpDamage(damage) * (1 - defense * (1 - Config.pvpPierce(damage)))
+end
 Config.SoulCooldown = 30 -- seconds between eating Souls
 -- Food heals over time from a pool, one chunk every 0.5s (Survival.lua): 1.2 a tick is
 -- 2.4 health a second (an empty 100 bar takes about 40 seconds). Same rate in and out
