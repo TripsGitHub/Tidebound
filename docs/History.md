@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Added Owner and Moderator assignments and labeled staff icons to the Islanders tab list. Assigned Owner to 4365579.
+
 2026-12-13 - Version 1.0 adds a first-view changelog and combat replays with gear changes, attack motion, projectile paths and damage events.
 
 2026-12-13 - Added terrain, anchored scenery, nearby player playback and camera controls to moderation replays. Matched Review to the Admin UI.

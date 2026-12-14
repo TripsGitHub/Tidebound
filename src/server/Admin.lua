@@ -43,11 +43,12 @@ local AnimalDefs = require(Shared.Animals)
 
 -- Extra admins for live servers, by UserId (find yours in your profile's URL).
 local ADMINS: { number } = {}
+local StaffRoles = require(Systems.StaffRoles)
 
 local Admin = {}
 
 local function isAdmin(player: Player): boolean
-	if RunService:IsStudio() or table.find(ADMINS, player.UserId) then
+	if StaffRoles[player.UserId] == "Owner" or RunService:IsStudio() or table.find(ADMINS, player.UserId) then
 		return true
 	end
 	if game.CreatorType == Enum.CreatorType.User then
@@ -687,6 +688,7 @@ function Admin.start()
 	end
 	-- Old chat, or typing ;tp instead of /tp.
 	local function hook(player: Player)
+		player:SetAttribute("StaffRole", StaffRoles[player.UserId])
 		player:SetAttribute("Admin", isAdmin(player))
 		player.Chatted:Connect(function(text)
 			if text:sub(1, 1) == ";" or TextChatService.ChatVersion ~= Enum.ChatVersion.TextChatService then

@@ -1,5 +1,7 @@
 # Tribes and totems
 
+The tab list displays the server-assigned StaffRole beside the player name. Owner has a gold star and Moderator has a blue gem. A tribe chief keeps the separate crown beside either label.
+
 Files: `src/server/Tribes.lua` (tribes, tribe respawn, totem action), `src/shared/TotemModel.lua` (totem carving), `src/client/UI.lua` (tribe panel), `src/client/PlayerList.lua` (tab list), `src/server/Building.lua` (totem builder, placement rules, payouts), `src/server/Main.server.lua` (respawn order), `src/shared/Config.lua` (Totem* tuning), `src/shared/Structures.lua`, `src/shared/Recipes.lua`.
 
 ## Tribes (press T)

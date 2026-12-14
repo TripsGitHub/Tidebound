@@ -147,6 +147,37 @@ local function sortRows()
 	resize()
 end
 
+local function staffBadge(row: Frame, role: string?)
+	local badge = row:FindFirstChild("StaffBadge")
+	if badge and badge:GetAttribute("Role") ~= role then
+		badge:Destroy()
+		badge = nil
+	end
+	local name = row:FindFirstChild("Name_") :: TextLabel
+	local chief = row.Crown.Visible
+	local right = if chief then 29 else 5
+	if role ~= "Owner" and role ~= "Moderator" then
+		name.Size = UDim2.new(1, -38 - right, 1, 0)
+		return
+	end
+	local owner = role == "Owner"
+	local width = if owner then 68 else 95
+	name.Size = UDim2.new(1, -42 - right - width, 1, 0)
+	if not badge then
+		local tint = if owner then Color3.fromRGB(255,211,95) else Color3.fromRGB(116,218,255)
+		local tag = UIKit.block({Parent=row, Name="StaffBadge", AnchorPoint=Vector2.new(1,0.5),
+			Size=UDim2.fromOffset(width,20), BackgroundColor3=C.barBack, ZIndex=2})
+		tag:SetAttribute("Role",role)
+		local icon = Glyphs.holder({Parent=tag,Name=if owner then "Star" else "Gem",
+			Position=UDim2.fromOffset(2,1),Size=UDim2.fromOffset(18,18),ZIndex=3})
+		if owner then Glyphs.star(icon,tint) else Glyphs.gem(icon,tint) end
+		UIKit.label({Parent=tag,Name="Role",Text=role,Position=UDim2.fromOffset(19,0),
+			Size=UDim2.new(1,-21,1,0),TextSize=12,TextScaled=false,TextColor3=tint,ZIndex=3})
+		badge = tag
+	end
+	(badge :: Frame).Position = UDim2.new(1,-right,0.5,0)
+end
+
 local function fill(plr: Player)
 	local row = rows[plr]
 	if not row then
@@ -163,6 +194,7 @@ local function fill(plr: Player)
 	row.Stripe.Visible = colour ~= nil
 	row.Stripe.BackgroundColor3 = colour or C.cardDark
 	row.Crown.Visible = colour ~= nil and plr:GetAttribute("TribeChief") == true
+	staffBadge(row,plr:GetAttribute("StaffRole"))
 	sortRows()
 end
 
@@ -183,7 +215,7 @@ local function add(plr: Player)
 		fill(plr)
 	end
 	watching[plr] = {}
-	for _, attr in { "Level", "Tribe", "TribeColor", "TribeChief" } do
+	for _, attr in { "Level", "Tribe", "TribeColor", "TribeChief", "StaffRole" } do
 		table.insert(watching[plr], plr:GetAttributeChangedSignal(attr):Connect(refill))
 	end
 	fill(plr)

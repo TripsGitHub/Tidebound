@@ -8,8 +8,7 @@ local scenes={}
 local Moderation={}
 local Network=require(script.Parent.StaffNetwork)
 local Restitution=require(script.Parent.Restitution)
--- User IDs with review and kick access, without game admin powers.
-local reviewers = {}
+local StaffRoles=require(script.Parent.StaffRoles)
 local studio=Run:IsStudio()
 local store=not studio and game:GetService("MemoryStoreService"):GetSortedMap("TideboundReviewV1")
 local ttl=14*86400
@@ -18,7 +17,7 @@ local reports={}
 local Notify=require(game.ReplicatedStorage.Shared.Remotes).Notify
 local function role(p)
 	if p:GetAttribute("Admin")==true then return "Admin" end
-	if table.find(reviewers,p.UserId) then return "Moderator" end
+	if StaffRoles[p.UserId]=="Moderator" then return "Moderator" end
 end
 
 local function summarize(c)
@@ -155,6 +154,7 @@ local function decide(p,c,action,revision)
 	local last=c.log[#c.log]
 	if c.status:sub(1,8)=="Pending " and os.time()-last[1]<120 then return {error="Another action is pending."} end
 	local actor=p.Name.." #"..p.UserId
+	if StaffRoles[c.uid]=="Owner" and role(p)=="Moderator" then return {error="Protected account."} end
 	if verdicts[action] then
 		if action=="Overturn" and (role(p)~="Admin" or not c.confirmedBy) then return {error="Only admins can reverse a strike."} end
 		if action=="Confirm" and (p.UserId==c.uid or c.status=="Confirm") then return {error="Cannot confirm this case."} end
@@ -174,7 +174,7 @@ local function decide(p,c,action,revision)
 	if not sanctions[action] or (action~="Kick" and role(p)~="Admin") then return {error="Admin access required."} end
 	if studio then return {error="Enforcement disabled in Studio."} end
 	local target=Players:GetPlayerByUserId(c.uid)
-	if c.uid==p.UserId or (target and role(target)) then return {error="Protected account."} end
+	if c.uid==p.UserId or StaffRoles[c.uid] or (target and role(target)) then return {error="Protected account."} end
 	if action~="Unban" and c.status~="Confirm" then return {error="Confirm the evidence first."} end
 	if action=="Kick" and not target then return {error="Player is not in this server."} end
 	local pending=update(c,actor,"Pending "..action)

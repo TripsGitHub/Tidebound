@@ -8,7 +8,7 @@ FightTape records up to 96 recent events per player, including player hits on an
 
 Files: `src/server/Admin.lua` (chat commands), `src/client/AdminMenu.lua` (the menu).
 
-- Who: everyone in a Studio playtest; in live servers only the game's owner (or group owner) and UserIds in `ADMINS`. Miles wants it creator-only.
+- Full admin access goes to the assigned Owner (4365579), the game or group owner, and IDs in `ADMINS`. Studio also grants test access. Only explicit assignments in `src/server/StaffRoles.lua` receive public role badges.
 - Chat commands start with / (or ;): `/cmds`, `/tp <island|cave|deep|ember|route n|player>`, `/bring`, `/where` (prints your position: use it to report crack spots), `/speed [n]`, `/jump [n]`, `/give <item> [n]` (`/give list`), `/level <n>`, `/shells <n>`, `/heal`, `/day`, `/night`, `/time <h>`, `/erupt`, `/meteor`, `/god`, `/invis`, `/kill`, `/kick`, `/respawn [player]`, `/mob <kind> [n]` (`/mob list`), `/cleardrops`, `/wipe <player|UserId>` (needs "confirm").
 - Admin menu: the Admin button or F4. Every island, every command as buttons, free cam, spectating, live player list, admin NPC teleports.
 - `/npcpreview` places all 18 NPC roles nearby, six to a row,, with portrait dialogue. They expire after 180 seconds; `/npcpreview clear` removes them immediately. Uses the same avatar/outfit builder as real NPCs.
@@ -17,7 +17,7 @@ Files: `src/server/Admin.lua` (chat commands), `src/client/AdminMenu.lua` (the m
 Related: [[Workflow]]
 
 ## Review desk
-Open Admin > Review or press F6 after entering the game. Admins have access automatically. Add trusted user IDs to reviewers in server/Moderation.lua for case review and kicks without admin commands. Studio grants admin to all testers and disables enforcement. The server authorizes every request.
+Open Admin > Review or press F6 after entering the game. Admins have access automatically. Add trusted IDs as `[userId] = "Moderator",` in server/StaffRoles.lua for case review and kicks without live admin commands, bans or strike reversals. No moderators are assigned initially. Studio grants admin to all testers and disables enforcement. The server authorizes every request.
 
 - Live lists players in this server. Select one for a snapshot, Spectate to follow, or Save evidence to open a case. Select again to refresh. Spectate depends on character streaming.
 - Cases loads up to 60 recent shared incidents plus local fallback records. Search by player, account or case ID, signal or state. Review + means a local incident arrived.
