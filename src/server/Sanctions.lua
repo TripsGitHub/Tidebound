@@ -1,7 +1,7 @@
 -- Kicks, warnings and bans that last. Every staff action is written to the player's
 -- moderation record (a DataStore keyed by UserId), so history survives the 14-day
 -- review cases and server restarts. Bans are enforced twice: by Roblox's Ban API
--- (Players:BanAsync, enable it in the Creator Dashboard) and by this record, which is
+-- (Players:BanAsync, works in published servers with no setting) and by this record, which is
 -- checked on join, so a ban still holds if the Ban API is off or the call failed.
 -- A ban made while the player is in another server kicks them there too (MessagingService).
 -- Studio keeps records in memory only and never kicks or bans anyone.
