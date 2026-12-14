@@ -15,25 +15,26 @@ local C=kit.Colors
 local ink,panel,plank,sand,gold,leaf,red=C.barBack,C.panelDark,C.plank,C.text,C.star,C.xp,C.bad
 local Ghost=require(script.Parent.GhostReplay)
 local function box(parent,name,x,y,w,h,color,label,callback)
-	local o=Instance.new(if callback then "TextButton" elseif label~=nil then "TextLabel" else "Frame")
+	local props={Parent=parent,Name=name,Size=UDim2.fromOffset(w,h),Position=UDim2.fromOffset(x,y)}
+	if label~=nil then
+		props.Text=label
+		props.TextSize=16
+		props.TextTruncate=Enum.TextTruncate.AtEnd
+		if callback then
+			props.BackgroundColor3=if color==plank then C.button else color
+			return kit.button(props,callback)
+		end
+		props.TextXAlignment=Enum.TextXAlignment.Left
+		return kit.label(props)
+	end
+	local o=Instance.new("Frame")
 	o.Name=name
 	o.Size=UDim2.fromOffset(w,h)
 	o.Position=UDim2.fromOffset(x,y)
 	o.BorderSizePixel=0
 	o.BackgroundColor3=color or ink
 	o.BackgroundTransparency=if color then 0 else 1
-	if label~=nil then
-		o.Text=label
-		o.TextSize=15
-		o.Font=if callback then Enum.Font.GothamBold else Enum.Font.GothamMedium
-		o.TextColor3=sand
-		o.TextStrokeColor3=C.edge
-		o.TextStrokeTransparency=0.18
-		o.TextXAlignment=if callback then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-		o.TextTruncate=Enum.TextTruncate.AtEnd
-	end
 	if color and h>8 then Instance.new("UICorner",o).CornerRadius=UDim.new(0,6) end
-	if callback then o.Activated:Connect(callback) end
 	o.Parent=parent
 	return o
 end
@@ -53,10 +54,10 @@ local function fit()
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
-local handle=box(window,"DragBar",12,6,774,36,plank)
-local title=label(handle,"Title",12,6,150,"STAFF REVIEW")
-title.TextColor3=gold
-local notice=label(handle,"Status",159,6,608,"Drag this bar to move")
+kit.title(window,"Review")
+local handle=box(window,"DragBar",10,-14,773,58,nil)
+handle.ZIndex=4
+local notice=label(handle,"Status",6,37,752,"Drag the title to move")
 local drag,start,center
 handle.Active=true
 handle.InputBegan:Connect(function(a)
@@ -84,33 +85,37 @@ list.Size=UDim2.fromOffset(244,447)
 list.Position=UDim2.fromOffset(14,97)
 list.BackgroundTransparency=1
 list.BorderSizePixel=0
-list.ScrollBarThickness=4
+list.ScrollBarThickness=5
+list.ScrollBarImageColor3=C.wood
 list.Parent=window
-local detail=box(window,"Detail",270,48,626,498,panel)
+local detail=kit.block({Parent=window,Name="Detail",Position=UDim2.fromOffset(270,48),Size=UDim2.fromOffset(626,498),BackgroundColor3=panel})
+local tabs={}
 local page="Queue"
 local previous,updated=nil,-10
 local search=Instance.new("TextBox")
 search.Name="Search"
-search.Position=UDim2.fromOffset(14,94)
+search.Position=UDim2.fromOffset(14,130)
 search.Size=UDim2.fromOffset(234,29)
 search.PlaceholderText="Name, ID, flag or status"
 search.Text=""
 search.TextSize=14
-search.Font=Enum.Font.Gotham
+search.FontFace=kit.FontFace
+search.PlaceholderColor3=C.rim
 search.TextColor3=sand
-search.BackgroundColor3=panel
+search.BackgroundColor3=C.cardDark
 search.ClearTextOnFocus=false
 search.Parent=window
 Instance.new("UICorner",search).CornerRadius=UDim.new(0,5)
 list.Position=UDim2.fromOffset(14,130)
-list.Size=UDim2.fromOffset(244,415)
+list.Position=UDim2.fromOffset(12,166)
+list.Size=UDim2.fromOffset(248,381)
 local function filter()
 	local y=0
 	for _,b in list:GetChildren() do
 		local terms=b:GetAttribute("Search")
 		if terms then
 			b.Visible=terms:find(search.Text:lower(),1,true)~=nil
-			if b.Visible then b.Position=UDim2.fromOffset(0,y) y+=58 end
+			if b.Visible then b.Position=UDim2.fromOffset(3,y+3) y+=60 end
 		end
 	end
 	list.CanvasPosition=Vector2.zero
@@ -166,10 +171,38 @@ local function replay(c)
 	local progress=box(track,"Elapsed",0,0,1,14,gold)
 	local render,viewport
 	if frames[1][15] then
-		render,viewport=Ghost.new(plot,frames)
+		local control
+		render,viewport,control=Ghost.new(plot,frames,c.scene,c.name)
+		local controls=box(detail,"Camera",21,253,332,28,nil)
+		controls.ZIndex=3
+		local focus,above,hide
+		local function identify(name,present)
+			focus.Text=if present then name else name.." (away)"
+		end
+		focus=box(controls,"Focus",0,0,155,26,plank,c.name,function()
+			identify(control("Focus"))
+		end)
+		focus.Visible=c.scene~=nil and #c.scene.tracks>0
+		above=box(controls,"Angle",162,0,75,26,plank,"Above",function()
+			control(above.Text)
+			above.Text=if above.Text=="Above" then "Orbit" else "Above"
+		end)
+		if c.scene then
+			hide=box(controls,"Scenery",244,0,88,26,plank,"Hide land",function()
+				control("Scenery")
+				hide.Text=if hide.Text=="Hide land" then "Show land" else "Hide land"
+			end)
+		end
+		local animate=render
+		render=function(i,t) identify(animate(i,t)) end
+		local caption=label(detail,"Coverage",24,93,234,if c.scene then
+			(#c.scene.tracks.." nearby"..(if c.scene.partial then "   •   Partial scene" else "   •   Scene at capture")) else "Movement only")
+		caption.ZIndex=3
 		local switch
 		switch=box(detail,"ViewMode",270,93,82,25,plank,"Map",function()
 			viewport.Visible=not viewport.Visible
+			controls.Visible=viewport.Visible
+			caption.Visible=viewport.Visible
 			switch.Text=if viewport.Visible then "Map" else "3D"
 		end)
 		switch.ZIndex=4
@@ -352,6 +385,7 @@ load=function(mode)
 	end
 	if not result or not window.Visible then return end
 	page=mode
+	for name,b in tabs do b.BackgroundColor3=if name==mode then C.plank else C.button end
 	list:ClearAllChildren()
 	list.CanvasPosition=Vector2.zero
 	notice.Text=if mode=="Live" then "Live server   /   select a player to inspect" elseif result.shared then "Recent cases   /   14 day retention" else "Local cases only   /   Studio or storage offline"
@@ -392,21 +426,22 @@ load=function(mode)
 	for i,item in result.rows do
 		local text=if item.id then item.name.."   /   "..item.kind.."\n"..item.status.."   •   "..when(item.at)
 			elseif item.job then item.name.."\n"..(if item.here then "This server" else "Server "..item.job:sub(1,8)) else item.name.."\n"..item.speed.." studs/s   •   "..item.flags.." flags"
-		local b=box(list,"Row"..i,0,(i-1)*58,234,52,if item.status=="Open" then leaf else plank,text,function()
+		local b=box(list,"Row"..i,0,(i-1)*58,234,52,if item.status=="Open" then C.plank else C.card,text,function()
 			if item.job and not item.here then show(item) else show(ask(if item.id then "Case" else "Player",item.id or item.uid)) end
 		end)
-		b.TextSize=13
+		b.TextSize=15
 		b:SetAttribute("Search",(text.." "..item.uid.." "..(item.id or "")):lower())
 	end
 	if #result.rows==0 then label(list,"Empty",8,8,220,"No cases yet") end
 	filter()
 end
 for i,mode in {"Queue","Live","Servers","Stats"} do
-	local b=box(window,mode,14+(i-1)*60,48,57,36,if i==1 then leaf else plank,if i==1 then "Cases" else mode,function() load(mode) end)
-	b.TextSize=12
+	local b=box(window,mode,14+(i-1)%2*123,48+math.floor((i-1)/2)*41,116,34,plank,if i==1 then "Cases" else mode,function() load(mode) end)
+	b.TextSize=18
+	tabs[mode]=b
 end
 search.Size=UDim2.fromOffset(163,29)
-local refresh=box(window,"Refresh",182,94,70,29,plank,"Refresh",function() load(page) end)
+local refresh=box(window,"Refresh",184,130,70,29,plank,"Refresh",function() load(page) end)
 refresh.TextSize=13
 local access=false
 local function toggle()
@@ -415,9 +450,10 @@ local function toggle()
 	if window.Visible then
 		if not access then window.Visible=false return end
 		clear()
-		label(detail,"Hint",22,24,575,"Select a case or open Live to inspect current players.").TextColor3=gold
-		label(detail,"Info",22,54,575,"Movement flags are leads. Check lag, travel and knockback before acting.")
-		label(detail,"Help",22,84,575,"Red marks fast samples. Dark samples were exempt. Confirm before action.")
+		kit.title(detail,"Case review",64)
+		label(detail,"Hint",48,114,536,"Choose a case or select a player from Live.").TextSize=21
+		label(detail,"Info",48,156,536,"Drag to orbit. Scroll to zoom. Click a name to follow the next player.")
+		label(detail,"Help",48,188,536,"Check ping, travel and knockback before confirming a strike.")
 		load(page)
 	else clear() end
 end
@@ -425,7 +461,7 @@ local open=Instance.new("BindableEvent")
 open.Name="Open"
 open.Event:Connect(toggle)
 open.Parent=gui
-box(window,"Close",850,8,44,32,red,"X",toggle)
+kit.closeButton({Parent=window,Name="Close",Position=UDim2.fromOffset(854,8),Size=UDim2.fromOffset(40,32)},toggle)
 local function visible()
 	access=player:GetAttribute("ReviewRole")~=nil and player:GetAttribute("Playing")==true and not player.PlayerGui:FindFirstChild("Loading")
 	if not access then window.Visible=false clear() end

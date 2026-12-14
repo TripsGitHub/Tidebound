@@ -3,6 +3,8 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local Guard=require(script.Parent.Guard)
+local Scene=require(script.Parent.ReplayScene)
+local scenes={}
 local Moderation={}
 local Network=require(script.Parent.StaffNetwork)
 local Restitution=require(script.Parent.Restitution)
@@ -32,17 +34,22 @@ local function record(p,kind,n,peak,detail,actor)
 	c.priority=if kind=="Invalid" or kind=="Flood" then "Blocked" elseif c.flags>1 then "Repeated" else "Review"
 	c.log={{c.at,actor or "Server","Opened"}}
 	cases[c.id]=c
+	scenes[c.id]=Guard.scene(p,c.frames)
 	local count,oldest=0,nil
 	for key,v in cases do
 		count+=1
 		if not oldest or v.at<cases[oldest].at then oldest=key end
 	end
-	if count>100 and oldest then cases[oldest]=nil end
+	if count>100 and oldest then cases[oldest]=nil scenes[oldest]=nil end
 	if store then
 		c.saving=true
 		task.spawn(function()
 			local copy=table.clone(c)
 			copy.saving=nil
+			if scenes[c.id] then
+				local success,err=pcall(Scene.save,copy,scenes[c.id],ttl)
+				if not success then warn("[Review] Scene storage unavailable",err) end
+			end
 			local ok,saved=pcall(store.SetAsync,store,c.id,copy,ttl,c.at)
 			c.saving=nil
 			if not ok or not saved then c.localOnly=true warn("[Review] Case held locally",c.id) end
@@ -214,7 +221,9 @@ local function request(p,op,key,action,rev)
 		if op=="Capture" then
 			return record(target,"Staff",1,0,"Manual review",p.Name)
 		end
-		return Guard.snapshot(target)
+		local snapshot=Guard.snapshot(target)
+		snapshot.scene=Guard.scene(target,snapshot.frames)
+		return snapshot
 	end
 	if type(key)~="string" or #key~=36 then return end
 	local c=fetch(key)
@@ -275,6 +284,14 @@ function Moderation.start()
 		limit[op]=now+(if op=="Queue" or op=="Servers" then 4 elseif op=="Join" then 8 elseif op=="Capture" then 5 else 0.3)
 		locks[p]=true
 		local ok,result=pcall(request,p,op,...)
+		if ok and result and result.id and result.frames then
+			result=table.clone(result)
+			result.scene=scenes[result.id]
+			if not result.scene and result.sceneChunks then
+				local loaded,data=pcall(Scene.read,result)
+				if loaded then result.scene=data end
+			end
+		end
 		locks[p]=nil
 		if ok then return result end
 		warn("[Review] request failed",result)

@@ -3,7 +3,9 @@ local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local Guard = {}
 local sessions = {}
+local departed = {}
 local notify
+local pending
 local inventory
 local function session(p)
 	local s = sessions[p]
@@ -50,7 +52,9 @@ function Guard.signal(p,kind,value,detail)
 	if notify and w.n>=thresholds[kind] and now>=(s.nextFlag or 0) then
 		s.flags+=1
 		s.nextFlag=now+30
-		notify(p,kind,w.n,number(w.peak),detail)
+		if pending then
+			table.insert(pending,{p,kind,w.n,number(w.peak),detail})
+		else notify(p,kind,w.n,number(w.peak),detail) end
 	end
 end
 
@@ -167,6 +171,19 @@ local function sample(p,s,now)
 	s.last,s.time=pos,now
 end
 
+function Guard.scene(p,frames)
+	local others={}
+	for player,s in sessions do
+		if player~=p then
+			table.insert(others,{uid=player.UserId,name=player.Name,joined=s.joined,frames=s.frames})
+		end
+	end
+	for uid,s in departed do if uid~=p.UserId then table.insert(others,s) end end
+	local ok,result=pcall(require(script.Parent.ReplayScene).capture,frames,session(p).joined,others)
+	if ok then return result end
+	warn("[Review] Scene unavailable",result)
+end
+
 function Guard.snapshot(p)
 	local s=session(p)
 	return {ledger=require(script.Parent.Ledger).history(p),losses=require(script.Parent.Restitution).evidence(p),uid=p.UserId,name=p.Name,age=p.AccountAge,seconds=math.floor(os.clock()-s.joined),
@@ -176,13 +193,25 @@ end
 function Guard.start(callback)
 	notify=callback
 	inventory=require(script.Parent.Inventory)
-	Players.PlayerRemoving:Connect(function(p) sessions[p]=nil end)
+	Players.PlayerRemoving:Connect(function(p)
+		local s=sessions[p]
+		sessions[p]=nil
+		if not s then return end
+		local uid=p.UserId
+		local recent={uid=uid,name=p.Name,joined=s.joined,frames=s.frames}
+		departed[uid]=recent
+		task.delay(17,function() if departed[uid]==recent then departed[uid]=nil end end)
+	end)
 	local last=0
 	Run.Heartbeat:Connect(function()
 		local now=os.clock()
 		if now-last<0.25 then return end
 		last=now
+		local batch={}
+		pending=batch
 		for _,p in Players:GetPlayers() do sample(p,session(p),now) end
+		pending=nil
+		for _,args in batch do notify(table.unpack(args)) end
 	end)
 end
 return Guard
