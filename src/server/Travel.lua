@@ -116,6 +116,7 @@ local function travel(player: Player, place: Place): boolean
 	end
 	Remotes.RespawnIsland:FireClient(player, { fade = true })
 	hum.Sit = false
+	require(script.Parent.Guard).grace(player,3)
 	character:PivotTo(CFrame.new(place.at))
 	return true
 end
@@ -320,6 +321,7 @@ end
 
 function Travel.start()
 	Remotes.RespawnIsland.OnServerEvent:Connect(function(player, a, b)
+		if not require(script.Parent.Guard).allow(player,"Travel",a,b) then return end
 		if a == "hop" then
 			hop(player)
 			return

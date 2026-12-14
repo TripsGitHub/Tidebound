@@ -30,6 +30,7 @@ local Admin = require(Systems.Admin)
 local Combat = require(Systems.Combat)
 local Tribes = require(Systems.Tribes)
 local Travel = require(Systems.Travel)
+local Guard = require(Systems.Guard)
 
 -- Characters are spawned by hand (see onPlayerAdded), once the world exists and the
 -- player's save has loaded; otherwise they drop in at the map's centre before the
@@ -58,6 +59,7 @@ Save.start()
 Events.start()
 Oxygen.start()
 Admin.start()
+require(Systems.Moderation).start()
 Combat.start()
 Travel.start()
 
@@ -74,6 +76,7 @@ end)
 
 
 local function onCharacterAdded(player: Player, character: Model)
+	Guard.grace(player,10)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Once(function()
 		if player.Character ~= character then return end
@@ -159,13 +162,13 @@ local function onCharacterAdded(player: Player, character: Model)
 
 end
 
--- Where you wake up (your totem, bed or a spawn point round the map) only exists once
--- the whole world is built (WorldReady, set by WorldBuilder's last stage). Pressing
--- Play or Skip loading early holds you on the "islands await" screen until then,
--- instead of dropping you on Clover Island. Never longer than three minutes.
+-- Clover and its ground exist at SpawnReady. Other spawns need the full world.
 local function spawnWhenReady(player: Player)
 	local t = os.clock()
+	local home = not player:GetAttribute("BedAt") and not player:GetAttribute("Tribe") and Quests.pathIndex(player)<=5
 	while not workspace:GetAttribute("WorldReady") and os.clock() - t < 180 do
+		if home and workspace:GetAttribute("SpawnReady") and workspace:FindFirstChild("TideboundSpawn") then break end
+		if not player.Parent then return end
 		task.wait(0.25)
 	end
 	player.ReplicationFocus = nil
@@ -202,6 +205,7 @@ local function onPlayerAdded(player: Player)
 	if not player.Parent then
 		return
 	end
+	player:SetAttribute("PlayReady",true)
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
 	end)
@@ -248,18 +252,19 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Requests from clients. Every handler double-checks what it's given.
-Remotes.Hit.OnServerEvent:Connect(Harvest.onHit)
-Remotes.Craft.OnServerEvent:Connect(Crafting.onCraft)
+Remotes.Hit.OnServerEvent:Connect(Guard.protect("Hit", Harvest.onHit))
+Remotes.Craft.OnServerEvent:Connect(Guard.protect("Craft", Crafting.onCraft))
 Remotes.Eat.OnServerEvent:Connect(function(player, itemId)
+	if not Guard.allow(player,"Eat",itemId) then return end
 	if type(itemId) == "string" and Items[itemId] and Items[itemId].kind == "raft" then
 		Rafts.launch(player, itemId)
 	else
 		Survival.eat(player, itemId)
 	end
 end)
-Remotes.Place.OnServerEvent:Connect(Building.onPlace)
-Remotes.BaseAction.OnServerEvent:Connect(Building.onBaseAction)
-Remotes.Use.OnServerEvent:Connect(require(script.Parent.Use).onUse)
+Remotes.Place.OnServerEvent:Connect(Guard.protect("Place", Building.onPlace))
+Remotes.BaseAction.OnServerEvent:Connect(Guard.protect("BaseAction", Building.onBaseAction))
+Remotes.Use.OnServerEvent:Connect(Guard.protect("Use", require(script.Parent.Use).onUse))
 Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
 	if type(text) == "string" and #text < 800 then
 		player:SetAttribute("HotbarLayout", text)
@@ -278,22 +283,25 @@ Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
 	end
 end)
 Remotes.CancelBuild.OnServerEvent:Connect(Crafting.cancelBuild)
-Remotes.ClaimQuest.OnServerEvent:Connect(Quests.claim)
-Remotes.RewardRequest.OnServerEvent:Connect(Rewards.request)
-Remotes.Buy.OnServerEvent:Connect(Shop.onBuy)
-Remotes.WandererTrade.OnServerEvent:Connect(require(Systems.Wanderers).onTrade)
-Remotes.PickUp.OnServerEvent:Connect(Drops.pickUp)
+Remotes.ClaimQuest.OnServerEvent:Connect(Guard.protect("ClaimQuest", Quests.claim))
+Remotes.RewardRequest.OnServerEvent:Connect(Guard.protect("RewardRequest", Rewards.request))
+Remotes.Buy.OnServerEvent:Connect(Guard.protect("Buy", Shop.onBuy))
+Remotes.WandererTrade.OnServerEvent:Connect(Guard.protect("WandererTrade", require(Systems.Wanderers).onTrade))
+Remotes.PickUp.OnServerEvent:Connect(Guard.protect("PickUp", Drops.pickUp))
 Remotes.ToggleLock.OnServerEvent:Connect(Building.toggleLock)
-Remotes.Drop.OnServerEvent:Connect(Drops.dropFromBag)
+Remotes.Drop.OnServerEvent:Connect(Guard.protect("Drop", Drops.dropFromBag))
 Remotes.EatDrop.OnServerEvent:Connect(function(player, drop)
+	if not Guard.allow(player,"EatDrop",drop) then return end
 	Drops.eat(player, drop, Survival.consume)
 end)
 Remotes.Wear.OnServerEvent:Connect(function(player, itemId)
+	if not Guard.allow(player,"Wear",itemId) then return end
 	if type(itemId) == "string" then
 		Inventory.toggleWear(player, itemId)
 	end
 end)
 Remotes.Equip.OnServerEvent:Connect(function(player, itemId)
+	if not Guard.allow(player,"Equip",itemId) then return end
 	if itemId == nil then
 		Inventory.setEquipped(player, nil)
 	elseif type(itemId) == "string" and Items[itemId] then

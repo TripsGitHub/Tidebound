@@ -168,7 +168,7 @@ function Chests.removePlayer(player: Player)
 	end
 end
 
-Remotes.ChestMove.OnServerEvent:Connect(Chests.onMove)
+Remotes.ChestMove.OnServerEvent:Connect(require(script.Parent.Guard).protect("ChestMove",Chests.onMove))
 game:GetService("Players").PlayerRemoving:Connect(Chests.removePlayer)
 
 return Chests

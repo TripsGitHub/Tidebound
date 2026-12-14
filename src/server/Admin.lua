@@ -75,6 +75,7 @@ end
 local function moveTo(player: Player, position: Vector3)
 	local character = player.Character
 	if character then
+		require(script.Parent.Guard).grace(player,3)
 		character:PivotTo(CFrame.new(position + Vector3.new(0, 4, 0)))
 	end
 end

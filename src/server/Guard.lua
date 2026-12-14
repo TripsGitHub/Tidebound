@@ -1,0 +1,164 @@
+-- Server observations only. Movement evidence never issues a punishment.
+local Players = game:GetService("Players")
+local Run = game:GetService("RunService")
+local Guard = {}
+local sessions = {}
+local notify
+local inventory
+local function session(p)
+	local s = sessions[p]
+	if not s then
+		s = {frames={},windows={},limits={},events={},grace=os.clock()+6,joined=os.clock(),flags=0}
+		sessions[p]=s
+	end
+	return s
+end
+
+function Guard.grace(p,seconds)
+	local s=session(p)
+	s.grace=math.max(s.grace,os.clock()+seconds)
+	if seconds>=10 then s.frames={} end
+	s.last=nil
+	s.air=0
+	s.windows={}
+end
+
+local function finite(n)
+	return n==n and math.abs(n)<math.huge
+end
+
+local function number(n)
+	return math.round(n*10)/10
+end
+
+local thresholds={Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
+function Guard.signal(p,kind,value,detail)
+	if not p.Parent then return end
+	local s=session(p)
+	local now=os.clock()
+	local w=s.windows[kind]
+	if not w or now-w.start>10 then
+		w={start=now,n=0,peak=0}
+		s.windows[kind]=w
+	end
+	w.n+=1
+	w.peak=math.max(w.peak,value)
+	if w.n==1 or w.n==thresholds[kind] then
+		table.insert(s.events,{os.time(),kind,number(value),detail})
+		if #s.events>16 then table.remove(s.events,1) end
+	end
+	if notify and w.n>=thresholds[kind] and now>=(s.nextFlag or 0) then
+		s.flags+=1
+		s.nextFlag=now+30
+		notify(p,kind,w.n,number(w.peak),detail)
+	end
+end
+
+local rates={Hit=14,Use=10,Place=12,PickUp=20,Equip=14}
+function Guard.allow(p,name,...)
+	if not p.Parent then return false end
+	local s=session(p)
+	local now=os.clock()
+	local rate=rates[name] or 8
+	local b=s.limits[name] or {tokens=rate*2,time=now}
+	s.limits[name]=b
+	b.tokens=math.min(rate*2,b.tokens+(now-b.time)*rate)
+	b.time=now
+	if b.tokens<1 then
+		Guard.signal(p,"Flood",rate,name)
+		return false
+	end
+	b.tokens-=1
+	local count=select("#",...)
+	if count>10 then Guard.signal(p,"Invalid",count,name) return false end
+	for i=1,count do
+		local arg=select(i,...)
+		local k=typeof(arg)
+		if (k=="number" and not finite(arg)) or (k=="Vector3" and not finite(arg.Magnitude))
+			or (k=="string" and #arg>256) then
+			Guard.signal(p,"Invalid",1,name)
+			return false
+		end
+	end
+	s.action=name
+	return true
+end
+
+function Guard.protect(name,fn)
+	return function(p,...)
+		if Guard.allow(p,name,...) then return fn(p,...) end
+	end
+end
+
+local function sample(p,s,now)
+	local c=p.Character
+	local root=c and c:FindFirstChild("HumanoidRootPart")
+	local hum=c and c:FindFirstChildOfClass("Humanoid")
+	if not root or not hum or hum.Health<=0 then s.last=nil return end
+	local pos=root.Position
+	if not finite(pos.Magnitude) then Guard.signal(p,"Invalid",1,"position") return end
+	local dt=now-(s.time or now)
+	local delta=pos-(s.last or pos)
+	local flat=Vector3.new(delta.X,0,delta.Z).Magnitude
+	local speed=if dt>0 then flat/dt else 0
+	local state=hum:GetState().Name
+	local ping=math.round(p:GetNetworkPing()*1000)
+	local exempt=now<s.grace or not s.last or dt>0.7 or ping>350 or root.Anchored
+		or hum.SeatPart~=nil or state=="Swimming" or state=="Climbing" or state=="Dead"
+	local allowed=math.max(16,hum.WalkSpeed)
+	local limit=allowed*1.65+7
+	local tool=inventory and inventory.getEquipped(p) or "-"
+	local frame={number(now-s.joined),number(pos.X),number(pos.Y),number(pos.Z),number(speed),
+		number(allowed),number(hum.Health),ping,state,s.action or "-",exempt,p:GetAttribute("InCombat")==true,tool,number(delta.Y/math.max(dt,0.001))}
+	local frames=s.frames
+	if #frames>=64 then table.remove(frames,1) end
+	table.insert(frames,frame)
+	s.action=nil
+	if not exempt and dt>0 then
+		if flat>math.max(72,limit*dt*3) then
+			Guard.signal(p,"Displacement",flat,"studs between samples")
+		elseif speed>limit then
+			Guard.signal(p,"Speed",speed,"horizontal studs/s")
+		end
+		local params=s.params
+		if not params then
+			params=RaycastParams.new()
+			params.RespectCanCollide=true
+			s.params=params
+		end
+		params.FilterDescendantsInstances={c}
+		if flat>3 and flat<45 then
+			local hit=workspace:Raycast(s.last,delta,params)
+			if hit and hit.Instance:IsA("BasePart") and hit.Instance.Anchored and hit.Instance.CanCollide
+				and math.abs(hit.Normal.Y)<0.2 and hit.Distance+2<delta.Magnitude then
+				Guard.signal(p,"Wall",flat,"solid crossing")
+			end
+		end
+		if hum.FloorMaterial==Enum.Material.Air and math.abs(delta.Y/dt)<3
+			and not workspace:Raycast(pos,Vector3.new(0,-11,0),params) then
+			s.air=(s.air or 0)+dt
+			if s.air>3 then Guard.signal(p,"Hover",s.air,"seconds unsupported") end
+		else s.air=0 end
+	else s.air=0 end
+	s.last,s.time=pos,now
+end
+
+function Guard.snapshot(p)
+	local s=session(p)
+	return {uid=p.UserId,name=p.Name,age=p.AccountAge,seconds=math.floor(os.clock()-s.joined),
+		flags=s.flags,frames=table.clone(s.frames),events=table.clone(s.events)}
+end
+
+function Guard.start(callback)
+	notify=callback
+	inventory=require(script.Parent.Inventory)
+	Players.PlayerRemoving:Connect(function(p) sessions[p]=nil end)
+	local last=0
+	Run.Heartbeat:Connect(function()
+		local now=os.clock()
+		if now-last<0.25 then return end
+		last=now
+		for _,p in Players:GetPlayers() do sample(p,session(p),now) end
+	end)
+end
+return Guard

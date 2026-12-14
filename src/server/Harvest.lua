@@ -402,6 +402,10 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 			return
 		end
 	elseif not Reach.ok(root, model, kind, 1.5) then
+		local distance = Reach.nearest(model,root.Position)
+		if distance > Config.HitRange+12 and distance < math.huge then
+			require(script.Parent.Guard).signal(player,"Reach",math.floor(distance),kind)
+		end
 		return
 	end
 

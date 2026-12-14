@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Added Play now, server movement and action flags, player reports and a staff review desk with replays and case history.
+
 2026-12-13 - Smoothed island transitions with timed mist, compact camera moves and staggered survivor poses.
 
 2026-12-13 - Fixed repeating island shots on cold joins and enlarged Skip Cutscene.

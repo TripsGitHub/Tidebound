@@ -31,7 +31,7 @@ local Voyage = require(script.Parent.Voyage)
 local LOGO = Config.TitleLogo or ""
 local ART = Config.LoadingArt or ""
 local STEPS = 15 -- how many stage() calls WorldBuilder makes on a baked map (workspace LoadingIndex)
-local SKIP_AFTER = 6 -- seconds before the Skip loading button shows
+local SKIP_AFTER = 0.15 -- seconds before the Skip loading button shows
 local SAND = Color3.fromRGB(196, 176, 130) -- the HUD's panel tan
 local GREEN = Color3.fromRGB(88, 186, 74)
 local PURPLE = Color3.fromRGB(122, 64, 190)
@@ -205,7 +205,7 @@ local phase = "world" -- world, device, settle
 local deviceDone = 0 -- 0 to 1 through the device steps
 local skipped = false
 
-local skip = new("TextButton", { Parent = card, Name = "Skip", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(124, 36), BackgroundColor3 = Color3.fromRGB(58, 44, 28), BackgroundTransparency = 0.25, AutoButtonColor = false, Text = "Skip loading", FontFace = BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(246, 236, 210), TextStrokeTransparency = 0.4, TextStrokeColor3 = EDGE, Visible = false }, {
+local skip = new("TextButton", { Parent = card, Name = "Skip", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(124, 36), BackgroundColor3 = Color3.fromRGB(58, 44, 28), BackgroundTransparency = 0.25, AutoButtonColor = false, Text = "Play now", FontFace = BOLD, TextSize = 15, TextColor3 = Color3.fromRGB(246, 236, 210), TextStrokeTransparency = 0.4, TextStrokeColor3 = EDGE, Visible = false }, {
 	new("UICorner", { CornerRadius = UDim.new(0, 6) }),
 	new("UIStroke", { Thickness = 2, Color = Color3.fromRGB(214, 190, 150), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 })
@@ -217,7 +217,13 @@ skip.MouseLeave:Connect(function()
 	tween(skipScale, 0.12, { Scale = 1 })
 end)
 skip.Activated:Connect(function()
+	if skipped then return end
 	skipped = true
+	skip.Text = "Joining..."
+	task.spawn(function()
+		while not player:GetAttribute("PlayReady") and not player.Character do task.wait(0.08) end
+		if not player.Character then Remotes.Play:FireServer() end
+	end)
 end)
 task.delay(SKIP_AFTER, function()
 	if skip.Parent and phase ~= "done" then
@@ -373,8 +379,8 @@ local replay = new("TextButton",{Parent=title,Name="Replay",AnchorPoint=Vector2.
 	Position=UDim2.new(0.5,0,0.635,66),Size=UDim2.fromOffset(180,35),BackgroundTransparency=1,
 	FontFace=BOLD,Text="Replay cutscene",TextSize=16,TextColor3=Color3.fromRGB(255,236,195),
 	TextStrokeTransparency=0.1,TextStrokeColor3=EDGE})
-local first = player:GetAttribute("FirstVoyage") ~= false
-title.Visible = not first
+local first = not skipped and player:GetAttribute("FirstVoyage") ~= false
+title.Visible = not first and not skipped
 -- Fade the loading card away to the world.
 loadConn:Disconnect()
 fadeAll(sand, 0.4)
@@ -449,7 +455,7 @@ settings.Activated:Connect(function()
 end)
 
 -- Press Play.
-local pressed = false
+local pressed = skipped
 play.Activated:Connect(function()
 	if pressed or busy then
 		return
@@ -459,10 +465,7 @@ play.Activated:Connect(function()
 	tween(playScale, 0.15, { Scale = 1 })
 	Remotes.Play:FireServer()
 end)
-while not pressed do
-	play.Activated:Wait()
-	task.wait()
-end
+while not pressed and not player.Character do task.wait() end
 
 -------------------------------------------------------------------------------
 -- "The islands await.." then the circle opens onto your character.
@@ -485,6 +488,7 @@ task.spawn(function()
 	-- until your totem, bed or wash-up spot exists, so say why it's taking a moment.
 	local line = if workspace:GetAttribute("WorldReady") then "The islands await.." else "The islands are still forming.."
 	for i = 1, #line do
+		if not await.Parent or player.Character then break end
 		await.Text = string.sub(line, 1, i)
 		task.wait(0.022)
 	end
@@ -493,7 +497,7 @@ end)
 local shownAt = os.clock()
 local character = player.Character or player.CharacterAdded:Wait()
 local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-task.wait(math.max(0.2, 0.9 - (os.clock() - shownAt)))
+if not skipped then task.wait(math.max(0,0.35-(os.clock()-shownAt))) end
 
 -- Hand the camera back behind the character, then open the circle.
 finishVoyage()

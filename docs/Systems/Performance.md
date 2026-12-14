@@ -19,7 +19,7 @@ Files: `default.project.json` (streaming settings), `src/server/WorldBake.lua` (
 ## Loading screen (2026-12-02, after Miles said it finished too early)
 - With streaming the old screen let you through as soon as Clover was grown, so the start screen stuttered while the server kept building and the map kept arriving, and pressing Play early dropped you on Clover Island before your totem or wash-up spots existed.
 - Loading.client.lua shows server progress, warms island views, then checks frame stability. See the Voyage timings below.
-- A Skip loading button shows after 6 s (`SKIP_AFTER`) and goes straight to the start screen.
+- Play now queues entry immediately and bypasses the intro, title and optional island warm-up. The server signals PlayReady after player initialization. Clover entries can use SpawnReady, while bed, tribe and later spawns wait for WorldReady.
 - Main.server.lua `spawnWhenReady`: Play (or the 900 s menu timeout) only spawns you once `WorldReady` is set (3 min cap), so an early Play or Skip still wakes you at your bed, totem or a spawn spot. The after-Play screen says "The islands are still forming.." meanwhile.
 - Teleports on spawn (bed, totem, spawn spots) call `RequestStreamAroundAsync` first so the ground is there.
 
@@ -32,7 +32,7 @@ Related: [[World and terrain]], [[Mobile]], [[Workflow]]
 
 Loading keeps the island art and sun. The stage and percent are above a slim progress track, with Skip in the upper right.
 
-Voyage preloads avatar templates and streams upcoming island views. After SpawnReady, the server signals IslandGrowthReady and IslandTerrainReady. The loader overlaps HUD and island preparation with world building, sharing a 24-second timeout across the two signals. WorldReady still gates spawning. The cadence check accepts steady low frame rates and caps at three seconds. Skip loading bypasses these waits. Audio and the opening locations warm up behind the loading card. Distant shots check tree counts and terrain coverage, falling back to nearby views. Local fog masks streaming edges until Play restores the atmosphere and camera.
+Voyage preloads avatar templates and streams upcoming island views. After SpawnReady, the server signals IslandGrowthReady and IslandTerrainReady. The loader overlaps HUD and island preparation with world building, sharing a 24-second timeout across the two signals. WorldReady still gates non-starter spawns. The cadence check accepts steady low frame rates and caps at three seconds. Skip loading bypasses these waits. Audio and the opening locations warm up behind the loading card. Distant shots check tree counts and terrain coverage, falling back to nearby views. Local fog masks streaming edges until Play restores the atmosphere and camera.
 
 After forest growth, mobile touch devices without keyboards and low-detail clients request three nearby regions. Other clients also request Frost. Allow up to four seconds to check loaded terrain and vegetation, fetch sample assets per node type and render both ends of qualified pans behind the card. The render callback only checks cached live parts. The tour omits incomplete islands and uses the beach if none qualify. After a skipped load or eviction, the title retries off the render path. Streaming can still evict scenery on constrained devices.
 

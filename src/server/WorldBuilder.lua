@@ -2610,6 +2610,7 @@ function WorldBuilder.build(bakeOnly: boolean?)
 				local char = player.Character
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if char and hum and hum.Health > 0 then
+					require(script.Parent.Guard).grace(player,3)
 					char:PivotTo(CFrame.new(target))
 				end
 			end)

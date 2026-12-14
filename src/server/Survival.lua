@@ -193,6 +193,7 @@ function Survival.start()
 					local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 					local to = if spawn then spawn.Position + Vector3.new(0, 5, 0) else Vector3.new(0, 60, 0)
 					root.AssemblyLinearVelocity = Vector3.zero
+					require(script.Parent.Guard).grace(player,3)
 					player.Character:PivotTo(CFrame.new(to))
 					Remotes.Notify:FireClient(player, "Returned to shore after falling out of the world", "warn")
 				elseif hum.FloorMaterial ~= Enum.Material.Air then

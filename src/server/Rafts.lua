@@ -212,7 +212,7 @@ function Rafts.removePlayer(player: Player)
 end
 
 function Rafts.start()
-	Remotes.Launch.OnServerEvent:Connect(Rafts.launch)
+	Remotes.Launch.OnServerEvent:Connect(require(script.Parent.Guard).protect("Launch",Rafts.launch))
 end
 
 return Rafts
