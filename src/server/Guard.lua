@@ -77,7 +77,7 @@ local function strike(p,s,kind)
 	end
 end
 
-local thresholds={Aura=6,Inventory=1,Trading=1,Supply=1,Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
+local thresholds={Aura=6,Wall=3,Inventory=1,Trading=1,Supply=1,Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3}
 function Guard.signal(p,kind,value,detail)
 	if not p.Parent then return end
 	local s=session(p)
@@ -177,6 +177,40 @@ local function inWater(pos)
 	return false
 end
 
+-- Noclip. Is the core of the body inside a solid anchored part or solid terrain?
+-- The box is smaller than the root, so brushing a wall or tree isn't "inside".
+local overlap=OverlapParams.new()
+overlap.RespectCanCollide=true
+local function solidAt(c,cf)
+	overlap.FilterDescendantsInstances={c}
+	for _,part in workspace:GetPartBoundsInBox(cf,Vector3.new(1,1.4,0.5),overlap) do
+		if part:IsA("BasePart") and part.Anchored and part.CanCollide and part~=workspace.Terrain then return part end
+	end
+	local pos=cf.Position
+	local ok,materials,occupancy=pcall(workspace.Terrain.ReadVoxels,workspace.Terrain,
+		Region3.new(pos-Vector3.new(0.5,0.5,0.5),pos+Vector3.new(0.5,0.5,0.5)):ExpandToGrid(4),4)
+	if ok and materials.Size.X>0 then
+		local m=materials[1][1][1]
+		if m~=Enum.Material.Air and m~=Enum.Material.Water and occupancy[1][1][1]>0.95 then return workspace.Terrain end
+	end
+	return nil
+end
+
+-- Did the body pass through a solid part between two samples? Rays both ways, so a
+-- start point that is already inside a wall (where a one-way ray sees nothing) still counts.
+local function crossed(from,to,params)
+	local delta=to-from
+	if delta.Magnitude<0.5 then return nil end
+	for _,ray in {{from,delta},{to,-delta}} do
+		local hit=workspace:Raycast(ray[1],ray[2],params)
+		if hit and hit.Instance~=workspace.Terrain and hit.Instance:IsA("BasePart") and hit.Instance.Anchored
+			and hit.Instance.CanCollide and hit.Distance+0.6<delta.Magnitude then
+			return hit.Instance
+		end
+	end
+	return nil
+end
+
 local function sample(p,s,now)
 	local c=p.Character
 	local root=c and c:FindFirstChild("HumanoidRootPart")
@@ -241,14 +275,18 @@ local function sample(p,s,now)
 			s.params=params
 		end
 		params.FilterDescendantsInstances={c}
-		if flat>3 and flat<45 then
-			local hit=workspace:Raycast(s.last,delta,params)
-			if hit and hit.Instance:IsA("BasePart") and hit.Instance.Anchored and hit.Instance.CanCollide
-				and math.abs(hit.Normal.Y)<0.2 and hit.Distance+2<delta.Magnitude then
-				Guard.signal(p,"Wall",flat,"solid crossing")
-				moved=moved or setback(p,s,c,root)
-			end
+		-- Noclip: moved through a solid, or moved into one. Being built over while
+		-- standing still only pushes you out (no signal).
+		local through=delta.Magnitude<45 and crossed(s.last,pos,params)
+		local inside=solidAt(c,root.CFrame)
+		if through then
+			Guard.signal(p,"Wall",delta.Magnitude,"passed through "..through.Name)
+			if setback(p,s,c,root) then moved=true strike(p,s,"Wall") end
+		elseif inside then
+			if delta.Magnitude>=0.5 then Guard.signal(p,"Wall",delta.Magnitude,"inside "..inside.Name) end
+			if setback(p,s,c,root) and delta.Magnitude>=0.5 then moved=true strike(p,s,"Wall") elseif s.safe then moved=true end
 		end
+		s.inside=inside~=nil
 		-- Unsupported: nothing solid (or water) under the feet on the server, and not
 		-- falling. FloorMaterial is ignored: it comes from the client, and a client-made
 		-- platform (float/platform hacks) only exists there. Jumps hang for under a second.
@@ -265,7 +303,7 @@ local function sample(p,s,now)
 	if moved then s.time=now return end
 	-- A trusted spot: standing on something, at a believable pace, not exempt.
 	-- Ground is checked on the server, so a client-made platform never counts.
-	if not exempt and speed<=limit and s.params
+	if not exempt and speed<=limit and s.params and not s.inside
 		and workspace:Raycast(pos,Vector3.new(0,-(hum.HipHeight+root.Size.Y/2+2.5),0),s.params) then
 		s.safe=pos
 	elseif exempt and (now<s.grace or root.Anchored or hum.SeatPart) then

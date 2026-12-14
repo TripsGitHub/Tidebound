@@ -234,7 +234,13 @@ local persisted: { [number]: boolean } = {} -- UserId -> their data loads and sa
 local lastWrite: { [number]: number } = {}
 local soon: { [Player]: boolean } = {}
 
+-- Testing the anti-dupe gate: admins can make their own saves fail (/failsave).
+Save.forceFail = {} :: { [number]: boolean }
+
 function Save.cleared(userId: number, since: number): boolean
+	if Save.forceFail[userId] then
+		return false
+	end
 	if not store or not persisted[userId] then
 		return true -- nothing of theirs is saved, so nothing can come back
 	end
@@ -275,6 +281,10 @@ function Save.save(player: Player, release: boolean?, state: { [string]: any }?)
 		data = snapshot(player) or data
 	end
 	lastWrite[player.UserId] = os.clock()
+	if Save.forceFail[player.UserId] then
+		warn("[Save] /failsave is on for " .. player.Name .. ": this save is treated as failed")
+		return false
+	end
 	saving[player] = true
 	local jobId = if game.JobId ~= "" then game.JobId else "studio"
 	local lostLock = false

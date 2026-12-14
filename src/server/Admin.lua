@@ -497,6 +497,20 @@ commands.unban = function(player, args)
 	tell(player, msg, if ok then "good" else "warn")
 end
 
+-- Test the anti-dupe gate: your saves fail until you turn it off. Drop something and
+-- have another player try to pick it up: they can't until /failsave off and a save.
+commands.failsave = function(player, args)
+	local Save = require(Systems.Save)
+	local on = (args[1] or "on"):lower() ~= "off"
+	Save.forceFail[player.UserId] = if on then true else nil
+	if on then
+		tell(player, "Your saves now fail. Drops and chest deposits stay locked to others. /failsave off to stop.", "warn")
+	else
+		Save.soon(player)
+		tell(player, "Saves back on. Your drops unlock for others after the next save (about 6s).")
+	end
+end
+
 commands.history = function(player, args)
 	local Sanctions = require(Systems.Sanctions)
 	local uid, name = Sanctions.resolve(args[1])

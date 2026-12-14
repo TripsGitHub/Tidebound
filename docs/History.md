@@ -149,3 +149,4 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - 2026-12-14: Staff tags: Owner and Moderator shown in front of the line over the nameplate and as [Owner] / [Moderator] in chat (client/ChatTags.client.lua) ([[Admin]]).
 - 2026-12-14: Anticheat now kicks and bans on its own (kick, 1d, 7d, permanent ladder after 3 movement strikes in 60s), flying and platform hacks judged by server raycasts, 30-second staff warning notice, kicks and bans work in Studio test servers ([[Admin]]).
 - 2026-12-14: Anti-exploit pass: kill aura checks on player hits (HitCheck.lua), swim and small speed hacks detected, save lock never handed to a stale load, drops and chest deposits settle until the giver has saved (anti-dupe) ([[Admin]]).
+- 2026-12-14: Noclip detection (passing through or standing inside solids, setback and strike), /failsave admin command to test the anti-dupe gate ([[Admin]]).
