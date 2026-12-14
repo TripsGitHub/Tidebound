@@ -14,6 +14,7 @@ local kit=require(script.Parent.UIKit)
 local C=kit.Colors
 local ink,panel,plank,sand,gold,leaf,red=C.barBack,C.panelDark,C.plank,C.text,C.star,C.xp,C.bad
 local Ghost=require(script.Parent.GhostReplay)
+local Fight=require(script.Parent.FightReplay)
 local function box(parent,name,x,y,w,h,color,label,callback)
 	local props={Parent=parent,Name=name,Size=UDim2.fromOffset(w,h),Position=UDim2.fromOffset(x,y)}
 	if label~=nil then
@@ -172,17 +173,28 @@ local function replay(c)
 	local render,viewport
 	if frames[1][15] then
 		local control
-		render,viewport,control=Ghost.new(plot,frames,c.scene,c.name)
+		render,viewport,control=Ghost.new(plot,frames,c.scene,c.name,c.uid)
 		local controls=box(detail,"Camera",21,253,332,28,nil)
 		controls.ZIndex=3
 		local focus,above,hide
-		local function identify(name,present)
+		local function identify(name,present,gear)
 			focus.Text=if present then name else name.." (away)"
+			if gear and present then focus:SetAttribute("Gear",gear) end
 		end
 		focus=box(controls,"Focus",0,0,155,26,plank,c.name,function()
 			identify(control("Focus"))
 		end)
-		focus.Visible=c.scene~=nil and #c.scene.tracks>0
+		focus.Visible=c.scene~=nil and (#c.scene.tracks>0 or c.scene.gear~=nil)
+		local info=label(detail,"Loadout",23,121,325,"")
+		info.ZIndex=5
+		info.BackgroundTransparency=0.1
+		info.BackgroundColor3=C.cardDark
+		info.Size=UDim2.fromOffset(325,65)
+		info.TextWrapped=true
+		info.Visible=false
+		focus.MouseEnter:Connect(function() info.Visible=true end)
+		focus.MouseLeave:Connect(function() info.Visible=false end)
+		focus:GetAttributeChangedSignal("Gear"):Connect(function() info.Text=focus:GetAttribute("Gear") end)
 		above=box(controls,"Angle",162,0,75,26,plank,"Above",function()
 			control(above.Text)
 			above.Text=if above.Text=="Above" then "Orbit" else "Above"
@@ -207,12 +219,19 @@ local function replay(c)
 		end)
 		switch.ZIndex=4
 	end
+	local duration=frames[n][1]-frames[1][1]
+	for _,e in (c.scene and c.scene.fight) or {} do
+		local tickMark=box(track,"Event",0,0,3,14,if e.kind=="Hit" then red else sand)
+		tickMark.Position=UDim2.fromScale(e.time/math.max(duration,0.001),0)
+		tickMark.ZIndex=2
+	end
 	local function draw(i,alpha)
 		local f=frames[i]
 		if render then render(i,alpha or 0) end
 		local x,y=coords(f)
 		cursor.Position=UDim2.fromOffset(x-5,y-5)
-		progress.Size=UDim2.fromScale(i/n,1)
+		local elapsed=f[1]-frames[1][1]+(alpha or 0)*((frames[i+1] or f)[1]-f[1])
+		progress.Size=UDim2.fromScale(elapsed/math.max(duration,0.001),1)
 		stats[1].Text=string.format("%.1f s   /   %s",f[1]-frames[n][1],f[9])
 		stats[2].Text=string.format("%.1f studs/s   •   walk %.1f",f[5],f[6])
 		stats[3].Text=string.format("XYZ   %.1f   %.1f   %.1f",f[2],f[3],f[4])
@@ -265,6 +284,13 @@ local function replay(c)
 		draw(index,math.clamp((time-a)/math.max(0.01,b-a),0,1))
 		if index==n then pause() end
 	end)
+	return function(time)
+		pause()
+		index=1
+		while index<n and frames[index+1][1]-frames[1][1]<=time do index+=1 end
+		local f=frames[index]
+		draw(index,math.clamp((time-(f[1]-frames[1][1]))/math.max(0.001,(frames[index+1] or f)[1]-f[1]),0,1))
+	end
 end
 
 local function clear()
@@ -294,7 +320,7 @@ show=function(c)
 	label(detail,"Player",16,9,595,c.name.."    #"..c.uid.."    /    "..c.age.." days old    /    "..c.seconds.."s in session").TextColor3=gold
 	label(detail,"Signal",16,34,595,if id then string.format("%s   •   %s   •   %d observations   •   peak %s   •   %s",c.status,c.kind,c.n,c.peak,c.detail) else "Live snapshot   /   "..c.flags.." flags this session")
 	label(detail,"Origin",16,57,595,if id then when(c.at).."   /   "..c.server else "Select the player again to refresh their last 16 seconds.")
-	replay(c)
+	local jump=replay(c)
 	local history=Instance.new("ScrollingFrame")
 	history.Name="History"
 	history.BackgroundTransparency=1
@@ -307,6 +333,25 @@ show=function(c)
 	local function row(text)
 		label(history,"Entry",0,lines*23,586,text)
 		lines+=1
+	end
+	if jump and c.scene and c.scene.fight then
+		for i=#c.scene.fight,1,-1 do
+			local e=c.scene.fight[i]
+			local entry=Instance.new("TextButton",history)
+			entry.Name="CombatEvent"
+			entry.BackgroundTransparency=1
+			entry.Position=UDim2.fromOffset(0,lines*23)
+			entry.Size=UDim2.fromOffset(585,23)
+			entry.TextXAlignment=Enum.TextXAlignment.Left
+			entry.FontFace=kit.FontFace
+			entry.TextSize=14
+			entry.TextColor3=if e.damage then gold else sand
+			entry.TextStrokeTransparency=0.25
+			entry.TextTruncate=Enum.TextTruncate.AtEnd
+			entry.Text=string.format("%.2fs   %s",e.time,Fight.describe(e))
+			entry.Activated:Connect(function() jump(e.time) end)
+			lines+=1
+		end
 	end
 	if id then
 		row("Case   "..id)

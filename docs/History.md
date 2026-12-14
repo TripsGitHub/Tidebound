@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Version 1.0 adds a first-view changelog and combat replays with gear changes, attack motion, projectile paths and damage events.
+
 2026-12-13 - Added terrain, anchored scenery, nearby player playback and camera controls to moderation replays. Matched Review to the Admin UI.
 
 2026-12-13 - Added 3D ghost playback, inventory reconciliation, verified loss compensation, strikes, appeals, review statistics and public-server navigation to Admin.

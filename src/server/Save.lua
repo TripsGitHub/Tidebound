@@ -87,6 +87,7 @@ local function snapshot(player: Player): { [string]: any }?
 	local prog = Progression.export(player)
 	return {
 		v = VERSION,
+		readUpdate = player:GetAttribute("ReadUpdate") or 0,
 		items = inv.items,
 		reviewReceipts=require(script.Parent.Restitution).export(player),
 		armour = inv.armour,
@@ -167,6 +168,7 @@ function Save.load(player: Player): boolean
 	end
 	player:SetAttribute("FirstVoyage", not (type(data) == "table" and data.v ~= nil))
 	if type(data) == "table" and data.v then
+		if type(data.readUpdate)=="number" then player:SetAttribute("ReadUpdate",data.readUpdate) end
 		Progression.load(player, data)
 		Inventory.load(player, data)
 		Quests.load(player, data.quests)
@@ -300,6 +302,12 @@ function Save.reset(userId: number, player: Player?): (boolean, string)
 end
 
 function Save.start()
+	local release=require(Shared.UpdateNotes)
+	Remotes.ReadUpdate.OnServerEvent:Connect(function(player,number)
+		if number==release.number and player:GetAttribute("DataLoaded") and (player:GetAttribute("ReadUpdate") or 0)<number then
+			player:SetAttribute("ReadUpdate",number)
+		end
+	end)
 	-- Autosave, spread out so every player isn't saved in the same second.
 	task.spawn(function()
 		while true do

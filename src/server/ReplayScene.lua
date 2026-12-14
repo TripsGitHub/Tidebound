@@ -12,7 +12,7 @@ local function position(f) return V(f[2],f[3],f[4]) end
 
 local function witnesses(frames,start,others)
 	local tracks={}
-	for _,s in others do
+	for source,s in others do
 		local points,nearest={},math.huge
 		local j=1
 		for i,f in frames do
@@ -23,11 +23,11 @@ local function witnesses(frames,start,others)
 				local d=(position(f)-position(g)).Magnitude
 				if d<=72 then
 					nearest=math.min(nearest,d)
-					table.insert(points,{i,g[2],g[3],g[4],g[15],g[7],g[13]})
+					table.insert(points,{i,g[2],g[3],g[4],g[15],g[7],g[13],j})
 				end
 			end
 		end
-		if #points>0 then table.insert(tracks,{name=s.name,uid=s.uid,points=points,d=nearest}) end
+		if #points>0 then table.insert(tracks,{name=s.name,uid=s.uid,points=points,d=nearest,source=source}) end
 	end
 	table.sort(tracks,function(a,b) return a.d<b.d end)
 	while #tracks>6 do table.remove(tracks) end

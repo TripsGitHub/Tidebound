@@ -54,6 +54,7 @@ local NAMES = {
 	"StoreWear", -- (cosmeticId) wear / take off a cosmetic you own
 	"WandererTrade", -- (traderModel, "buy" | "sell" | "swap", index, item) trade with a trader (Wanderers.lua)
 	"Play", -- () pressed Play on the start screen: spawn me (Main.server.lua)
+	"ReadUpdate",
 	"TribeAction", -- (action, a?, b?, c?) create(name, colour, {max, open})/invite/accept/decline/request/admit/leave/kick/chief/settings({open?, max?}) (Tribes.lua)
 }
 

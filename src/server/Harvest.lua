@@ -18,6 +18,7 @@ local function tierRank(id: string): number
 	return TIER_RANK[id] or 0
 end
 local Inventory = require(script.Parent.Inventory)
+local Tape = require(script.Parent.FightTape)
 local Progression = require(script.Parent.Progression)
 local Drops = require(script.Parent.Drops)
 local Animals = require(script.Parent.Animals)
@@ -233,7 +234,7 @@ end
 -- character -> { [Player]: damage } from other players, cleared when it's removed.
 Harvest.damageBy = setmetatable({}, { __mode = "k" }) :: { [Model]: { [Player]: number } }
 
-local function hitPlayer(attacker: Player, victimCharacter: Model, item)
+local function hitPlayer(attacker: Player, victimCharacter: Model, item, itemId, contact)
 	local victim = Players:GetPlayerFromCharacter(victimCharacter)
 	local humanoid = victimCharacter:FindFirstChildOfClass("Humanoid")
 	if not victim or not humanoid or humanoid.Health <= 0 or victim == attacker then
@@ -251,7 +252,9 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item)
 	end
 	local defense = Inventory.defense(victim, "player") * Config.PvpArmourScale
 	local dealt = Config.pvpDamage(item.damage or Config.UnarmedDamage) * (1 - defense)
+	local before=humanoid.Health
 	humanoid:TakeDamage(dealt)
+	Tape.hit(attacker,victim,itemId,contact or victimCharacter:GetPivot().Position,before,humanoid.Health)
 	Combat.playerHit(attacker, victim, Inventory.getEquipped(attacker))
 	-- Tally who hurt whom, for loot priority when they die (see Death.lua).
 	local tally = Harvest.damageBy[victimCharacter] or {}
@@ -322,6 +325,7 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 		end
 	end
 	local speed = item.arrowSpeed or 140
+	Tape.attack(player,itemId,to,from,speed)
 	Remotes.Arrow:FireAllClients(character, from, to, kind ~= nil, speed, hit == nil)
 	if not kind or not model then
 		return
@@ -332,7 +336,9 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 			return
 		end
 		if kind == "animal" then
+			local hp=model:GetAttribute("HP") or 0
 			Animals.damage(model, item.damage, player)
+			Tape.hit(player,nil,itemId,to,hp,model:GetAttribute("HP") or hp,model.Name)
 			Remotes.Marker:FireClient(player, model:GetBoundingBox().Position, item.damage, "hit", itemId)
 			Remotes.HitFeedback:FireAllClients(model)
 		elseif kind == "node" then
@@ -343,7 +349,7 @@ local function shoot(player: Player, itemId: string, item, target: unknown, aim:
 				Remotes.Marker:FireClient(player, at, item.damage, "hit", itemId)
 			end
 		else
-			hitPlayer(player, model, item)
+			hitPlayer(player, model, item, itemId, to)
 		end
 	end)
 end
@@ -415,6 +421,7 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 		local distance, surface = Reach.nearest(model, aim)
 		if distance < 0.6 then contact = surface end
 	end
+	Tape.attack(player,itemId,contact)
 	Remotes.Swing:FireAllClients(character, contact)
 	if kind == "node" then
 		hitNode(player, model, item, root.Position, contact)
@@ -425,11 +432,13 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 		end
 	elseif kind == "animal" then
 		local at = model:GetBoundingBox().Position
+		local hp=model:GetAttribute("HP") or 0
 		Animals.damage(model, item.damage or Config.UnarmedDamage, player)
+		Tape.hit(player,nil,itemId,at,hp,model:GetAttribute("HP") or hp,model.Name)
 		Remotes.Marker:FireClient(player, at, item.damage or Config.UnarmedDamage, "hit", Inventory.getEquipped(player))
 		Remotes.HitFeedback:FireAllClients(model)
 	else
-		hitPlayer(player, model, item)
+		hitPlayer(player, model, item, itemId, contact)
 	end
 end
 

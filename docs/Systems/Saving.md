@@ -1,5 +1,7 @@
 # Saving
 
+The title changelog records the highest opened UpdateNotes.number as readUpdate in the normal profile snapshot. ReadUpdate accepts only the current release number after DataLoaded. Increment the number for each release. Studio shop tests and servers without saving cannot remember views across visits.
+
 - 2026-12-05: Load progression before inventory, allowing equipment to be checked against the restored level. Over-level saved equipment is retained as inventory but not held/worn.
 
 - 2026-12-05: Commerce state (Shell unlocks, starter grant flag, receipt IDs) now participates in save snapshots and loading. Studio shop tests skip live player load/lock/save entirely, including autosaves and leaving; test inventory and progress are discarded when Play stops.

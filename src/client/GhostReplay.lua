@@ -31,7 +31,7 @@ local function decode(root,str)
 	end
 	return pose
 end
-function Ghost.new(parent,frames,scene,subject)
+function Ghost.new(parent,frames,scene,subject,uid)
 	local view=Instance.new("ViewportFrame")
 	view.Name="Ghost"
 	view.Size=UDim2.fromScale(1,1)
@@ -53,7 +53,7 @@ function Ghost.new(parent,frames,scene,subject)
 	local origin=V(frames[1][2],frames[1][3],frames[1][4])
 	local scenery=Instance.new("Folder",world)
 	scenery.Name="Location"
-	local actors={{name=subject,body=body,face=face,samples=samples}}
+	local actors={{name=subject,uid=uid,body=body,face=face,samples=samples,gear=scene and scene.gear}}
 	if scene then
 		for _,g in scene.ground do
 			local p=part(scenery,g[5],V(4,g[4],4),Color3.fromHex(scene.colors[g[5]]),if g[5]=="Water" then 0.73 else 0)
@@ -68,13 +68,14 @@ function Ghost.new(parent,frames,scene,subject)
 		end
 		local palette={rgb(243,118,73),rgb(168,125,235),rgb(249,194,57),rgb(103,185,83),rgb(238,118,181),rgb(95,130,246)}
 		for k,track in scene.tracks do
-			local actor={name=track.name,body={},samples={},face=face:Clone()}
+			local actor={name=track.name,uid=track.uid,body={},samples={},face=face:Clone(),gear=track.gear}
 			actor.face.Parent=world
 			for j,name in names do
 				actor.body[j]=part(world,track.name.." "..name,sizes[j],palette[k],1)
 			end
 			for _,q in track.points do
 				actor.samples[q[1]]=decode(V(q[2],q[3],q[4])-origin,q[5])
+				actor.samples[q[1]].held=q[7]
 			end
 			table.insert(actors,actor)
 		end
@@ -82,6 +83,7 @@ function Ghost.new(parent,frames,scene,subject)
 	for i,f in frames do
 		local root=V(f[2],f[3],f[4])-origin
 		samples[i]=decode(root,f[15])
+		samples[i].held=f[13]
 		local foot=root-V(0,f[16] or 3,0)
 		if not scene and f[17]~="Air" and i%2==1 then
 			part(world,"Ground sample",V(4,0.08,4),rgb(91,126,129),0.38).CFrame=P(foot)
@@ -118,12 +120,17 @@ function Ghost.new(parent,frames,scene,subject)
 		actor.tag=tag
 	end
 	view:GetPropertyChangedSignal("Visible"):Connect(function() tags.Visible=view.Visible end)
+	local combat,project
+	if scene and scene.fight then
+		combat,project=require(script.Parent.FightReplay).new(world,tags,actors,scene,origin,part)
+	end
 	local function aim()
 		local dir=V(math.sin(yaw)*math.cos(pitch),math.sin(pitch),math.cos(yaw)*math.cos(pitch))
 		cam.CFrame=CFrame.lookAt(target+dir*distance,target)
 		-- Viewport cameras don't share the screen camera's aspect ratio.
 		local size=view.AbsoluteSize
 		local aspect=size.Y/math.max(size.X,1)
+		if project then project(cam,aspect) end
 		for k,actor in actors do
 			local head=actor.body[1]
 			local v=cam.CFrame:PointToObjectSpace(head.Position+V(0,0.8,0))
@@ -168,8 +175,10 @@ function Ghost.new(parent,frames,scene,subject)
 			actor.face.Transparency=if a and a[1] then 0 else 1
 			actor.face.CFrame=actor.body[1].CFrame*P(0,0,-0.55)
 		end
+		local time=frames[i][1]-frames[1][1]+t*((frames[i+1] or frames[i])[1]-frames[i][1])
+		if combat then combat(i,time) end
 		aim()
-		return actors[focus].name,actors[focus].samples[i]~=nil
+		return actors[focus].name,actors[focus].samples[i]~=nil,actors[focus].description
 	end
 	local function control(action)
 		if action=="Focus" then focus=focus%#actors+1

@@ -1,5 +1,11 @@
 # Admin
 
+### Combat playback
+
+New cases and Live snapshots show held tools and worn armor for each recorded player. Click the name to change focus and hover for the loadout. Pale timeline ticks are accepted swings or shots. Red ticks are damage. Click a combat log entry to pause at that event. Hit entries show the target, health lost and remaining HP. Shots use the item at launch even if the player equips something else before impact.
+
+FightTape records up to 96 recent events per player, including player hits on animals. The log uses server events and measured HP changes. Arm motion between poses, projectile travel and impact positions are reconstructions. Only tracked players have rigs. Older recordings have no combat metadata.
+
 Files: `src/server/Admin.lua` (chat commands), `src/client/AdminMenu.lua` (the menu).
 
 - Who: everyone in a Studio playtest; in live servers only the game's owner (or group owner) and UserIds in `ADMINS`. Miles wants it creator-only.

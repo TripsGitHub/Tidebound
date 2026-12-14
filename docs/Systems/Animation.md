@@ -1,5 +1,11 @@
 # Animation
 
+### Version 1.0
+
+Loading offers Changelog beside Replay cutscene. ChangeLog opens once after the first voyage or title arrival, with an after-spawn fallback for Play now. Edit shared/UpdateNotes.lua for new notes, version text and release number. Keep the separate Release module for trader and item availability.
+
+Appearance and FightReplay share GearFit for grip angles, armor, shields and bags. The review viewport reconstructs swings and shots from accepted actions on top of the sampled poses.
+
 Files: `src/client/Anim.lua` (all player animation, code-driven, no uploaded assets), `src/client/Effects.lua` (swing trails, hit shakes, the relic whoosh), creature motion in `src/server/Animals.lua`.
 
 ## How it works

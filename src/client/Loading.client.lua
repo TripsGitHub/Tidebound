@@ -456,6 +456,14 @@ end)
 
 -- Press Play.
 local pressed = skipped
+local changeLog=require(script.Parent.ChangeLog)
+if not skipped then
+	changeLog.title(title,replay,function()
+		if pressed or busy or not title.Visible then return false end
+		busy=true
+		return true
+	end,function() busy=false end)
+end
 play.Activated:Connect(function()
 	if pressed or busy then
 		return
@@ -526,3 +534,4 @@ end
 tween(await, 0.25, { TextTransparency = 1, TextStrokeTransparency = 1 })
 tween(iris, 0.6, { Size = UDim2.fromOffset(diag * 1.05, diag * 1.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
 gui:Destroy()
+changeLog.afterSpawn()

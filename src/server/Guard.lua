@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local Guard = {}
+local Tape=require(script.Parent.FightTape)
 local sessions = {}
 local departed = {}
 local notify
@@ -138,6 +139,7 @@ local function sample(p,s,now)
 	local tool=inventory and inventory.getEquipped(p) or "-"
 	local frame={number(now-s.joined),number(pos.X),number(pos.Y),number(pos.Z),number(speed),
 		number(allowed),number(hum.Health),ping,state,s.action or "-",exempt,p:GetAttribute("InCombat")==true,tool,number(delta.Y/math.max(dt,0.001)),pose(c,pos),number(hum.HipHeight+root.Size.Y/2),hum.FloorMaterial.Name}
+	Tape.sample(frame,inventory.getArmour(p))
 	local frames=s.frames
 	if #frames>=64 then table.remove(frames,1) end
 	table.insert(frames,frame)
@@ -180,7 +182,11 @@ function Guard.scene(p,frames)
 	end
 	for uid,s in departed do if uid~=p.UserId then table.insert(others,s) end end
 	local ok,result=pcall(require(script.Parent.ReplayScene).capture,frames,session(p).joined,others)
-	if ok then return result end
+	if ok then
+		local attached,err=pcall(Tape.attach,result,p,frames,session(p).joined,others)
+		if not attached then warn("[Review] Combat unavailable",err) end
+		return result
+	end
 	warn("[Review] Scene unavailable",result)
 end
 
