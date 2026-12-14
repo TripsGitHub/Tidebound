@@ -63,3 +63,5 @@ Voyage uses eased island passes with a short covered cut. Two staged frames prec
 The castaway watches the sky darken and braces. A forked bolt hits the bow at 3.04 s, the deck pitches and the castaway slips into the blackout. Compact mode reduces spray.
 
 Title pans rotate to the next available island after the intro. No intro route repeats an island.
+
+The 14.05-second voyage keeps its storm strike and wake-up cues. The castaway leads with the head and follows with the torso, arms and wrists. On shore, the hands release at different times and the knees settle as the survivor stands. Island pans travel in one direction with a mist dissolve.

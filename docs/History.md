@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Smoothed island transitions with timed mist, compact camera moves and staggered survivor poses.
+
 2026-12-13 - Fixed repeating island shots on cold joins and enlarged Skip Cutscene.
 
 2026-12-13 - Overlapped island preparation with world building, indexed forest placement and animated the lightning strike that wrecks the raft.

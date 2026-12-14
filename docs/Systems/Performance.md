@@ -39,3 +39,5 @@ After forest growth, mobile touch devices without keyboards and low-detail clien
 WorldBuilder.populate uses a per-island grid of 36-stud cells for spacing queries. Each candidate still uses full 3D distance in the relevant cells. Small clusters use the original list.
 
 Loading rechecks island availability after IslandTerrainReady and allows up to three seconds for retries behind the card. A late stream no longer forces the same beach view on every cut.
+
+The island dissolve reuses the existing cover with one gradient. Compact mode reduces camera travel, omits bank and allows a wider covered interval. The first frame after a late island cut stays covered without extending the audio clock.

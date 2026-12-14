@@ -414,10 +414,12 @@ local function nextTitle(last)
 	return nil
 end
 
+-- Keep motion in the same direction on both sides of a cut. A shallow
+-- speed ramp carries the eye through it without a stop or an FOV snap.
 local function vista(camera,i,u,fast)
+	local glide = u+0.034*sin(2*pi*u)
 	if not i then
-		-- Sweep along the shore instead of resetting a static beach closeup.
-		local a = if fast then -0.82+1.78*u else 0.92*sin(u*2*pi-1.57)
+		local a = if fast then -0.82+1.78*glide else 0.92*sin(u*2*pi-1.57)
 		local eye = beach+V(28+18*cos(a),15+11*cos(a),60*sin(a))
 		local focus = beach+V(-30,5,23*sin(a))
 		camera.CFrame = CFrame.lookAt(eye,focus)
@@ -425,15 +427,17 @@ local function vista(camera,i,u,fast)
 		return
 	end
 	local v = views[i]
-	u = u*0.58+smooth(u)*0.42
-	local sweep = if fast then 0.34 else 0.44
-	local a = v[4]+(if fast then 0.82 else 0)+u*sweep*(if i%2==0 then -1 else 1)
-	local radius = v[2]*(if fast then 0.91-0.23*u else 1.03-0.19*u)
+	local sweep = if fast then (if compact then 0.24 else 0.32) else 0.44
+	local a = v[4]+(if fast then 0.82 else 0)-glide*sweep
+	local arc = sin(pi*u)
+	local radius = v[2]*(if fast then 0.91-0.17*glide else 1.03-0.19*glide)
+	local height = v[3]*(if fast then 1.04-0.25*glide-0.055*arc else 1.1-0.2*glide)
 	local target = v[1]
-	local eye = target+V(sin(a)*radius,v[3]*(if fast then 1.08-0.33*u else 1.1-0.2*u),cos(a)*radius)
-	camera.CFrame = CFrame.lookAt(eye,target)
+	local eye = target+V(sin(a)*radius,height,cos(a)*radius)
+	local bank = if fast and not compact then 0.014*arc else 0
+	camera.CFrame = CFrame.lookAt(eye,target)*A(0,0,bank)
 	camera.Focus = P(target)
-	camera.FieldOfView = if fast then 64-12*u else 54-4*u
+	camera.FieldOfView = if fast then 60-4*arc else 54-4*glide
 end
 
 function Voyage.prime(cancelled)
@@ -489,6 +493,27 @@ function Voyage.new(gui)
 	layer.BackgroundTransparency = 1
 	local shade = frame(layer,"Dissolve",UDim2.fromScale(1,1),UDim2.fromScale(0,0),rgb(6,18,29),1)
 	shade.BackgroundTransparency = 1
+	-- A single gradient on the existing cover, no extra scene or blur pass.
+	local haze = Instance.new("UIGradient")
+	haze.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0,rgb(75,128,150)),
+		ColorSequenceKeypoint.new(0.48,rgb(173,202,205)),
+		ColorSequenceKeypoint.new(0.76,rgb(141,183,195)),
+		ColorSequenceKeypoint.new(1,rgb(91,139,164))})
+	haze.Rotation,haze.Enabled,haze.Parent = 26,false,shade
+	local function dissolve(seconds,ending)
+		local width = if compact then 0.245 else 0.205
+		local cover = if compact then 0.046 else 0.032
+		local distance = math.abs(seconds)
+		haze.Enabled = not ending and distance<width
+		if haze.Enabled then
+			haze.Offset = Vector2.new(seconds*1.85,0)
+			shade.BackgroundColor3 = Color3.new(1,1,1)
+		elseif ending then
+			shade.BackgroundColor3 = rgb(6,18,29)
+		end
+		shade.BackgroundTransparency = smooth((distance-cover)/(width-cover))
+	end
 	local bars = frame(layer,"Letterbox",UDim2.fromScale(1,1),UDim2.fromScale(0,0),rgb(0,0,0),2)
 	bars.BackgroundTransparency = 1
 	for _,y in {0,0.935} do frame(bars,"Matte",UDim2.fromScale(1,0.065),UDim2.fromScale(0,y),rgb(5,12,18),1) end
@@ -536,6 +561,10 @@ function Voyage.new(gui)
 	local duration = 4.65
 	local shotTime = duration
 	local coastStart = 0
+	local entered = 0
+	local function scanAt(t)
+		return 25*smooth((t-0.12)/0.76)-52*smooth((t-1.12)/0.86)+24*smooth((t-2.31)/0.64)
+	end
 	local function scene(t)
 		Audio.score(t)
 		if t > 3.6 and not survivor and templates.survivor then
@@ -559,18 +588,25 @@ function Voyage.new(gui)
 			if traveller then
 				-- Scan the horizon, follow the gathering storm up, duck, then
 				-- counterbalance the deck as it drops beneath the survivor.
-				local scan = 24*smooth(t/0.92)-45*smooth((t-1)/1.1)+18*brace
+				local scan = scanAt(t)
+				local balance = sin(t*3.1-0.36)*(1-fall)
+				local flinch = smooth((t-3.04)/0.13)*(1-smooth((t-3.17)/0.36))
+				local breath = sin(t*3.4)*2.1
 				local shield = smooth((t-0.46)/0.75)*(1-smooth((t-2.08)/0.57))
 				local crouch = brace*(1-recoil)
-				traveller.pose("Neck",4+26*storm-42*brace+19*recoil,scan,4*sin(t*2)-14*fall)
-				traveller.pose("Waist",-21*crouch+18*recoil,scan*0.4,-12*recoil+26*fall)
+				traveller.pose("Neck",4+23*storm-36*brace+19*recoil-10*flinch,scan,4*sin(t*2)-14*fall+4*flinch)
+				traveller.pose("Waist",breath-21*crouch+18*recoil,scanAt(t-0.17)*0.45,-4*balance-12*recoil+26*fall)
 				for _,s in {-1,1} do
 					local side = if s==1 then "Right" else "Left"
 					local lift = if s==1 then shield else 0
-					traveller.pose(side.."Shoulder",10+78*lift+51*crouch+recoil*(37-19*s),-17*lift,s*(9+19*lift+23*brace+41*fall))
-					traveller.pose(side.."Elbow",9+62*lift+39*crouch+12*recoil,0,0)
-					traveller.pose(side.."Hip",32*crouch+recoil*(21+s*17),0,s*(5+8*brace))
-					traveller.pose(side.."Knee",-56*crouch-recoil*(29+s*14),0,0)
+					local catch = smooth((t-3.07-0.055*s)/0.29)
+					local bend = 5+4*s*balance+24*crouch
+					traveller.pose(side.."Shoulder",10+78*lift+51*crouch+catch*(36-18*s)+breath,-17*lift+7*s*flinch,s*(10+19*lift+23*brace+37*fall)+5*balance)
+					traveller.pose(side.."Elbow",10+63*lift+39*crouch+12*catch+20*flinch,0,0)
+					traveller.pose(side.."Wrist",-16*lift+12*flinch-11*fall,5*s*lift,s*(5*balance-9*fall))
+					traveller.pose(side.."Hip",bend+7*crouch+recoil*(21+s*17),0,s*(5+8*brace))
+					traveller.pose(side.."Knee",-2*bend-recoil*(29+s*14),0,0)
+					traveller.pose(side.."Ankle",bend+9*recoil,0,3*balance)
 				end
 				plant(traveller,boat*P(1.6*fall,0,0.8*fall),A(-0.07*brace,0,-0.56*fall))
 				focus = traveller.root.Position+V(0,1.25-0.82*u,0)
@@ -579,7 +615,7 @@ function Voyage.new(gui)
 			local a = -0.42+u*1.96
 			local dist = 5.6+u*10+2.8*brace-3*fall
 			local eye = sea+V(sin(a)*dist,4.9+u*3.6,-cos(a)*dist)
-			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus)*A(0,0,0.055*recoil-0.14*fall),P(focus)
+			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus)*A(0,0,(0.055*recoil-0.14*fall)*(if compact then 0.6 else 1)),P(focus)
 			camera.FieldOfView = 40+12*u+4*recoil
 			grade.Brightness,grade.Saturation = -0.15*storm+0.32*flash,-0.45*storm
 			grade.TintColor=Color3.new(1-0.26*storm,1-0.12*storm,1)
@@ -599,20 +635,28 @@ function Voyage.new(gui)
 			local v = t-4.4
 			local prop = smooth((v-0.25)/1.1)
 			local rise = smooth((v-1.32)/1.55)
+			local inhale = sin(v*3.35-0.5)
+			local settle = smooth((v-2.54)/0.34)*(1-smooth((v-2.88)/0.46))
+			local look = 27*smooth((v-0.36)/0.9)-56*smooth((v-1.52)/1.11)+32*smooth((v-2.92)/0.92)
 			local kneel = prop*(1-rise)
 			local reveal = smooth((v-2.65)/2.35)
 			local base = P(shore)*A(0,pi/2,0)
 			if survivor then
-				survivor.pose("Neck",24*(1-rise)+7*sin(v*2),31*sin(v*1.65)*prop,-9*kneel)
-				survivor.pose("Waist",-16*kneel,12*sin(v*1.5)*prop,5*kneel)
+				survivor.pose("Neck",19*(1-rise)+6*inhale-7*settle,look,-9*kneel+3*inhale)
+				survivor.pose("Waist",-16*kneel+3*inhale-6*settle,11*sin((v-0.17)*1.65)*prop,7*kneel-3*settle)
 				for _,s in {-1,1} do
 					local side = if s==1 then "Right" else "Left"
-					local push = smooth((v-0.9-0.2*s)/1.5)
-					survivor.pose(side.."Shoulder",72*(1-push)+9*push,0,s*(9+22*(1-rise)))
-					survivor.pose(side.."Elbow",12+56*(1-prop)+24*kneel,0,0)
-					survivor.pose(side.."Hip",(if s==1 then 94 else 32)*kneel,0,s*6*kneel)
-					survivor.pose(side.."Knee",-(if s==1 then 91 else 113)*kneel,0,0)
-					survivor.pose(side.."Ankle",17*kneel,0,0)
+					local push = smooth((v-0.94-0.19*s)/1.46)
+					local reach = smooth((v-0.2-0.1*s)/0.78)*(1-push)
+					local release = smooth((v-1.48-0.15*s)/1.15)
+					local weight = (5+2*inhale+8*settle)*rise
+					local swing = sin((v-1.48)*3.1+s*0.45)*rise*(1-smooth((v-2.72)/1.3))
+					survivor.pose(side.."Shoulder",72*(1-push)+9*push+14*swing+2*inhale,-9*s*reach,s*(9+22*(1-rise)+12*settle))
+					survivor.pose(side.."Elbow",11+56*(1-prop)+18*kneel+9*swing,0,0)
+					survivor.pose(side.."Wrist",-34*reach+8*swing,0,6*s*reach)
+					survivor.pose(side.."Hip",(if s==1 then 94 else 32)*kneel+weight,0,s*(6*kneel+3*release))
+					survivor.pose(side.."Knee",-(if s==1 then 91 else 113)*kneel-2*weight,0,0)
+					survivor.pose(side.."Ankle",17*kneel+weight,0,0)
 				end
 				plant(survivor,base,A(-1.48*(1-prop)-0.37*kneel,0,0),true)
 			end
@@ -622,7 +666,11 @@ function Voyage.new(gui)
 			camera.CFrame,camera.Focus = CFrame.lookAt(eye,focus),P(focus)
 			camera.FieldOfView = 44+17*reveal
 			grade.Brightness,grade.Saturation = 0,0.08
-			shade.BackgroundTransparency = smooth(v/0.57)*(1-smooth((v-4.86)/0.14))
+			if v<4.7 then
+				shade.BackgroundTransparency = smooth(v/0.57)
+			else
+				dissolve(v-5,false)
+			end
 		else
 			if index==0 then
 				montage=itinerary()
@@ -632,6 +680,7 @@ function Voyage.new(gui)
 			local i = if #montage==0 then math.max(1,index) else math.min(#montage,1+math.floor(beat))
 			if index~=i then
 				index=i
+				entered=t
 				shot=montage[i]
 				if not available(shot) then
 					-- If streaming evicted the next view, finish on one coastal pass.
@@ -643,7 +692,15 @@ function Voyage.new(gui)
 			local u = if shot then math.clamp(beat-i+1,0,1)
 				else math.clamp((t-9.4-coastStart)/(duration-coastStart),0,1)
 			vista(camera,shot,u,true)
-			shade.BackgroundTransparency = smooth((math.min(u,1-u)-0.024)*13)
+			local span = if shot then shotTime else duration-coastStart
+			local seconds = if u<0.5 then u*span else (u-1)*span
+			-- A late frame can skip the middle of the dissolve. Still hide the
+			-- actual camera relocation, then rejoin the score within this shot.
+			if u<0.5 then
+				local age = t-entered
+				seconds=math.min(seconds,age*(1+2*smooth(age/0.18)))
+			end
+			dissolve(seconds,u>=0.5 and (not shot or index==#montage))
 		end
 	end
 	local ready = false
@@ -711,6 +768,7 @@ function Voyage.new(gui)
 		if raft then raft:Destroy() end
 		if stage then stage:Destroy() end
 		if grade then grade:Destroy() end
+		haze.Enabled = false
 		layer.ZIndex,bars.Visible = -1,false
 		shade.BackgroundColor3,shade.BackgroundTransparency = rgb(6,18,29),0
 		clock,index,playing = os.clock(),0,false
