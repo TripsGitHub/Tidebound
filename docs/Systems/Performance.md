@@ -37,3 +37,5 @@ Voyage preloads avatar templates and streams upcoming island views. After SpawnR
 After forest growth, mobile touch devices without keyboards and low-detail clients request three nearby regions. Other clients also request Frost. Allow up to four seconds to check loaded terrain and vegetation, fetch sample assets per node type and render both ends of qualified pans behind the card. The render callback only checks cached live parts. The tour omits incomplete islands and uses the beach if none qualify. After a skipped load or eviction, the title retries off the render path. Streaming can still evict scenery on constrained devices.
 
 WorldBuilder.populate uses a per-island grid of 36-stud cells for spacing queries. Each candidate still uses full 3D distance in the relevant cells. Small clusters use the original list.
+
+Loading rechecks island availability after IslandTerrainReady and allows up to three seconds for retries behind the card. A late stream no longer forces the same beach view on every cut.

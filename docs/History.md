@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Fixed repeating island shots on cold joins and enlarged Skip Cutscene.
+
 2026-12-13 - Overlapped island preparation with world building, indexed forest placement and animated the lightning strike that wrecks the raft.
 
 2026-12-13 - Warmed island camera views behind the loading card, moved streaming and terrain checks off the cinematic render path and added a fallback tour.

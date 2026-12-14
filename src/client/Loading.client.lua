@@ -294,6 +294,16 @@ if not skipped then
 	Voyage.prime(function() return skipped or os.clock()>=deadline end)
 end
 milestone("IslandTerrainReady")
+-- The first pass can race terrain replication on a cold join. Recheck while
+-- the loading card is still opaque, before the camera clock starts.
+if not skipped and not Voyage.tourReady() then
+	local deadline = os.clock()+3
+	repeat
+		Voyage.prime(function() return skipped or os.clock()>=deadline end)
+		if skipped or Voyage.tourReady() then break end
+		task.wait(0.18)
+	until os.clock()>=deadline
+end
 phase = "device"
 deviceDone = 0.5
 waitFor(function() return player:GetAttribute("DataLoaded") == true end, 6)

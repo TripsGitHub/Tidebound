@@ -386,20 +386,42 @@ local function available(i)
 	return true
 end
 
-local function choose(preferred,last)
-	if preferred~=last and available(preferred) then return preferred end
+function Voyage.tourReady()
+	local count=0
 	for _,i in order do
+		if available(i) and landReady(i) then count+=1 end
+	end
+	return count>=3
+end
+
+-- Each location gets one slot. Stretch the existing pans instead of replaying
+-- them when the device only has one or two islands resident.
+local function itinerary()
+	local route={}
+	for _,i in {2,4,3,1} do
+		if available(i) then table.insert(route,i) end
+		if #route==3 then break end
+	end
+	return route
+end
+
+local function nextTitle(last)
+	local cursor=table.find(order,last) or 0
+	for step=1,#order do
+		local i=order[(cursor+step-1)%#order+1]
 		if i~=last and available(i) then return i end
 	end
-	return if available(last) then last else nil
+	return nil
 end
 
 local function vista(camera,i,u,fast)
 	if not i then
-		-- Skip-loading and severe streaming pressure can leave no distant views.
-		local focus = beach+V(-9,3,0)
-		camera.CFrame = CFrame.lookAt(beach+V(6,6,12-5*u),focus)
-		camera.Focus,camera.FieldOfView = P(focus),52
+		-- Sweep along the shore instead of resetting a static beach closeup.
+		local a = if fast then -0.82+1.78*u else 0.92*sin(u*2*pi-1.57)
+		local eye = beach+V(28+18*cos(a),15+11*cos(a),60*sin(a))
+		local focus = beach+V(-30,5,23*sin(a))
+		camera.CFrame = CFrame.lookAt(eye,focus)
+		camera.Focus,camera.FieldOfView = P(focus),55
 		return
 	end
 	local v = views[i]
@@ -471,8 +493,8 @@ function Voyage.new(gui)
 	bars.BackgroundTransparency = 1
 	for _,y in {0,0.935} do frame(bars,"Matte",UDim2.fromScale(1,0.065),UDim2.fromScale(0,y),rgb(5,12,18),1) end
 	local skip = Instance.new("TextButton")
-	skip.Name,skip.Text,skip.Font,skip.TextSize = "SkipCutscene","Skip cutscene",Enum.Font.GothamBold,15
-	skip.Size,skip.Position,skip.AnchorPoint = UDim2.fromOffset(148,38),UDim2.new(1,-20,0.91,0),Vector2.new(1,1)
+	skip.Name,skip.Text,skip.Font,skip.TextSize = "SkipCutscene","Skip cutscene",Enum.Font.GothamBold,17
+	skip.Size,skip.Position,skip.AnchorPoint = UDim2.fromOffset(166,46),UDim2.new(1,-20,0.91,0),Vector2.new(1,1)
 	skip.BackgroundColor3,skip.BackgroundTransparency,skip.TextColor3 = rgb(58,44,28),0.18,rgb(255,242,205)
 	skip.Parent = bars
 	Instance.new("UICorner",skip).CornerRadius = UDim.new(0,10)
@@ -510,8 +532,10 @@ function Voyage.new(gui)
 	end)
 	local stage,traveller,survivor,raft,strike,grade
 	local shore,shot = beach,nil
-	local montage = {2,4,3}
-	local shotTime = 1.55
+	local montage = {}
+	local duration = 4.65
+	local shotTime = duration
+	local coastStart = 0
 	local function scene(t)
 		Audio.score(t)
 		if t > 3.6 and not survivor and templates.survivor then
@@ -600,13 +624,24 @@ function Voyage.new(gui)
 			grade.Brightness,grade.Saturation = 0,0.08
 			shade.BackgroundTransparency = smooth(v/0.57)*(1-smooth((v-4.86)/0.14))
 		else
+			if index==0 then
+				montage=itinerary()
+				shotTime=duration/math.max(1,#montage)
+			end
 			local beat = (t-9.4)/shotTime
-			local i = math.min(#montage,1+math.floor(beat))
-			local u = math.clamp(beat-i+1,0,1)
+			local i = if #montage==0 then math.max(1,index) else math.min(#montage,1+math.floor(beat))
 			if index~=i then
 				index=i
-				shot=choose(montage[i],shot)
+				shot=montage[i]
+				if not available(shot) then
+					-- If streaming evicted the next view, finish on one coastal pass.
+					shot=nil
+					coastStart=(i-1)*shotTime
+					table.clear(montage)
+				end
 			end
+			local u = if shot then math.clamp(beat-i+1,0,1)
+				else math.clamp((t-9.4-coastStart)/(duration-coastStart),0,1)
 			vista(camera,shot,u,true)
 			shade.BackgroundTransparency = smooth((math.min(u,1-u)-0.024)*13)
 		end
@@ -622,14 +657,14 @@ function Voyage.new(gui)
 			return
 		end
 		local t = os.clock()-clock
-		local i = math.floor(t/7.5)%#views+1
+		local i = math.floor(t/7.5)+1
 		local u = (t%7.5)/7.5
 		if i~=index then
 			index=i
-			shot = choose(i,shot)
+			shot = nextTitle(shot)
 		end
-		vista(camera,shot,u)
-		shade.BackgroundTransparency = smooth((math.min(u,1-u)-0.024)*13)
+		vista(camera,shot,if shot then u else t/15)
+		shade.BackgroundTransparency = smooth(math.min(u,1-u)*16)
 	end)
 	local function play()
 		if playing then return end
@@ -663,8 +698,8 @@ function Voyage.new(gui)
 			run.RenderStepped:Wait()
 			if stop then return end
 			Audio.voyage(true)
-			clock,index,ready,shot = os.clock(),0,true,nil
-			while not stop and os.clock()-clock<9.4+#montage*shotTime do
+			clock,index,ready,shot,coastStart = os.clock(),0,true,nil,0
+			while not stop and os.clock()-clock<9.4+duration do
 				task.wait()
 			end
 		end)
