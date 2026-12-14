@@ -148,7 +148,9 @@ local function update(c,actor,status)
 end
 
 local verdicts={Watch=true,Dismiss=true,Confirm=true,Reopen=true,Overturn=true}
-local sanctions={Kick=true,Ban24h=true,BanAlts24h=true,Unban=true}
+local Sanctions=require(script.Parent.Sanctions)
+-- Ban lengths the desk offers. Moderators may only Warn and Kick.
+local banLengths={Ban24h=86400,BanAlts24h=86400,Ban3d=3*86400,Ban7d=7*86400,Ban30d=30*86400,BanPerm=-1}
 local function decide(p,c,action,revision)
 	if not c or c.saving or c.rev~=revision then return {error="Case changed. Refresh before acting."} end
 	local last=c.log[#c.log]
@@ -171,39 +173,74 @@ local function decide(p,c,action,revision)
 		end
 		return changed
 	end
-	if not sanctions[action] or (action~="Kick" and role(p)~="Admin") then return {error="Admin access required."} end
-	if studio then return {error="Enforcement disabled in Studio."} end
+	local staffOnly=action=="Kick" or action=="Warn"
+	if not (staffOnly or banLengths[action] or action=="Unban") then return {error="Unknown action."} end
+	if not staffOnly and role(p)~="Admin" then return {error="Admin access required."} end
 	local target=Players:GetPlayerByUserId(c.uid)
-	if c.uid==p.UserId or StaffRoles[c.uid] or (target and role(target)) then return {error="Protected account."} end
-	if action~="Unban" and c.status~="Confirm" then return {error="Confirm the evidence first."} end
+	if c.uid==p.UserId or Sanctions.protected(c.uid) then return {error="Protected account."} end
+	if action~="Unban" and action~="Warn" and c.status~="Confirm" then return {error="Confirm the evidence first."} end
 	if action=="Kick" and not target then return {error="Player is not in this server."} end
 	local pending=update(c,actor,"Pending "..action)
 	if not pending then return {error="Could not reserve case. Refresh."} end
-	local ok=pcall(function()
-		if action=="Kick" then
-			target:Kick("Removed after staff review. Case "..c.id)
-		elseif action=="Unban" then
-			Players:UnbanAsync({UserIds={c.uid},ApplyToUniverse=true})
-		else
-			Players:BanAsync({UserIds={c.uid},Duration=86400,ApplyToUniverse=true,
-				ExcludeAltAccounts=action~="BanAlts24h",ApplyDeviceBlock=false,
-				DisplayReason="Unfair play confirmed by staff. Case "..c.id,
-				PrivateReason=actor.." reviewed "..c.kind.." case "..c.id})
-		end
+	local reason=if c.kind=="Report" then "Reported for "..tostring(c.detail) else "Unfair play ("..tostring(c.kind)..")"
+	local ok,applied,message=pcall(function()
+		if action=="Kick" then return Sanctions.kick(actor,target,"Removed after staff review",c.id)
+		elseif action=="Warn" then return Sanctions.warn(actor,c.uid,c.name,reason,c.id)
+		elseif action=="Unban" then return Sanctions.unban(actor,c.uid,c.name,"Lifted after review of case "..c.id)
+		else return Sanctions.ban(actor,c.uid,c.name,banLengths[action],reason,c.id,action=="BanAlts24h") end
 	end)
-	local outcome=if ok then action else "Failed "..action
+	local outcome=if ok and applied then action else "Failed "..action
 	local done=update(pending,actor,outcome)
 	if not done then
-		warn("[Review]",c.id,actor,outcome)
+		warn("[Review]",c.id,actor,outcome,message)
 		return {error=outcome.." / log update failed. Verify before retrying."}
+	end
+	if not (ok and applied) then
+		done=table.clone(done)
+		done.error=tostring(message)
 	end
 	return done
 end
 
-local function request(p,op,key,action,rev)
+-- Direct actions from the Admin menu's Moderation page (no case needed).
+local function direct(p,uid,action,reason,length)
+	if type(uid)~="number" or type(action)~="string" then return {error="Pick a player."} end
+	if type(reason)~="string" then reason=nil end
+	local actor=p.Name.." #"..p.UserId
+	local target=Players:GetPlayerByUserId(uid)
+	local name=target and target.Name
+	if uid==p.UserId then return {error="Not on yourself."} end
+	local ok,message
+	if action=="Warn" then ok,message=Sanctions.warn(actor,uid,name,reason)
+	elseif action=="Kick" then
+		if not target then return {error="Player is not in this server."} end
+		ok,message=Sanctions.kick(actor,target,reason)
+	elseif role(p)~="Admin" then return {error="Admin access required."}
+	elseif action=="Ban" then
+		local seconds=Sanctions.Durations[length] or Sanctions.parseDuration(length)
+		if not seconds then return {error="Pick a ban length."} end
+		ok,message=Sanctions.ban(actor,uid,name,seconds,reason)
+	elseif action=="Unban" then ok,message=Sanctions.unban(actor,uid,name,reason)
+	else return {error="Unknown action."} end
+	if not ok then return {error=message} end
+	return {done=message,history=Sanctions.history(uid)}
+end
+
+local function request(p,op,key,action,rev,...)
 	if not role(p) then return nil end
 	if op=="Queue" then return queue() end
 	if op=="Servers" then return Network.list() end
+	if op=="Recent" then return {rows=Sanctions.recent()} end
+	if op=="History" then
+		local uid,name=key,nil
+		if type(key)=="string" then uid,name=Sanctions.resolve(key) end
+		if type(uid)~="number" then return {error="Player not found."} end
+		local rec=table.clone(Sanctions.history(uid))
+		rec.name=name or rec.name
+		rec.summary=Sanctions.summary(rec)
+		return rec
+	end
+	if op=="Sanction" then return direct(p,key,action,rev,select(1,...)) end
 	if op=="Join" then return Network.join(p,key,action,role) end
 	if op=="Live" then
 		local list={}
@@ -223,11 +260,17 @@ local function request(p,op,key,action,rev)
 		end
 		local snapshot=Guard.snapshot(target)
 		snapshot.scene=Guard.scene(target,snapshot.frames)
+		snapshot.record=Sanctions.summary(Sanctions.history(target.UserId))
 		return snapshot
 	end
 	if type(key)~="string" or #key~=36 then return end
 	local c=fetch(key)
-	if op=="Case" then return c or {error="Case expired or unavailable."} end
+	if op=="Case" then
+		if not c then return {error="Case expired or unavailable."} end
+		local copy=table.clone(c)
+		copy.record=Sanctions.summary(Sanctions.history(c.uid))
+		return copy
+	end
 	if op=="Act" and type(action)=="string" and role(p) then return decide(p,c,action,rev) end
 end
 
@@ -270,18 +313,20 @@ local function appeal()
 	cmd.Parent=game:GetService("TextChatService")
 end
 
+local ops={Queue=true,Servers=true,Join=true,Live=true,Case=true,Player=true,Act=true,Capture=true,History=true,Recent=true,Sanction=true}
 function Moderation.start()
+	Sanctions.start()
 	local remote=Instance.new("RemoteFunction")
 	remote.Name="TideboundReview"
 	remote.OnServerInvoke=function(p,op,...)
 		if not role(p) or locks[p] then return end
-		if op~="Queue" and op~="Servers" and op~="Join" and op~="Live" and op~="Case" and op~="Player" and op~="Act" and op~="Capture" then return end
+		if not ops[op] then return end
 		local now=os.clock()
 		local limit=limits[p] or {}
 		limits[p]=limit
 		if now<(limit[op] or 0) then return {error="Please wait before refreshing."} end
 		if type(op)~="string" or #op>12 then return end
-		limit[op]=now+(if op=="Queue" or op=="Servers" then 4 elseif op=="Join" then 8 elseif op=="Capture" then 5 else 0.3)
+		limit[op]=now+(if op=="Queue" or op=="Servers" or op=="Recent" then 4 elseif op=="Join" then 8 elseif op=="Capture" or op=="Sanction" then 2 else 0.3)
 		locks[p]=true
 		local ok,result=pcall(request,p,op,...)
 		if ok and result and result.id and result.frames then

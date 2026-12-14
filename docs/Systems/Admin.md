@@ -34,3 +34,15 @@ Drag the wood header to move the desk or use Size for a smaller view. Servers li
 Stats counts confirmations, reversals, pending appeals and active strikes in the loaded queue. A reversal rate cannot establish a moderator's actual error rate. Players use /strikes for up to three recent active strikes and /appeal case-id lag, mistake or other for review. Use Reverse strike to remove a strike after review. Unban remains separate. An in-game appeal is unavailable while a player cannot join.
 
 Check inventory history and verified loot before confirming. Confirmation authorizes 25 Shells per qualifying loss for up to four losses recorded in the previous 120 seconds. Only items actually removed at death and picked up by the credited PvP killer qualify. IgnoreSpace grants and legitimate trades can also produce spikes, so corroborate flags.
+
+## Sanctions and anticheat setbacks
+Files: `src/server/Sanctions.lua` (records, kicks, warnings, bans), `src/server/Guard.lua` (movement and remote checks), Admin > Moderation page in `src/client/AdminMenu.lua`.
+
+- Every warn, kick, ban and unban is saved to the player's moderation record (DataStore `TideboundModeration1`, key `u<UserId>`, last 40 entries) and to a shared list of the last 60 staff actions. Records outlive the 14-day review cases.
+- Bans are enforced twice: Roblox's Ban API (`Players:BanAsync`, enable it in the Creator Dashboard) and a join check against the record, so a ban still holds if the Ban API is off or fails. A ban kicks the player in any server they are in (MessagingService topic `TideboundSanctions1`).
+- Ban lengths: 1h to 365 days, or permanent. Staff, the owner and anyone with a review role are protected. Studio records actions in memory and never kicks or bans.
+- Chat: `/warn <player|UserId> [reason]`, `/kick <player> [reason]`, `/ban <player|UserId> <30m|12h|3d|2w|perm> [reason]`, `/unban <UserId|name> [reason]`, `/history <player|UserId>`. A shortened name only matches when exactly one player in the server fits it (3 letters minimum).
+- Admin > Moderation: type a name or UserId (or pick someone online), Look up to see their saved record, then Warn, Kick, 1d, 3d, 7d, 30d, Perm or Unban (press twice within 5 seconds). The reason box is shown to the player. Moderators see this page and Review only, with Warn and Kick.
+- Review desk sanctions on a case: Warn, Kick, 24h, 7d, 30d, Perm, 24h+alts, Unban. Bans still need the case confirmed. Case and Live views show the player's saved record next to their name.
+- Movement setbacks (`Guard.SETBACK`, on by default): a teleport-sized jump between samples, walking through a solid anchored wall, or more than 6 seconds unsupported in the air puts the character back on the last spot where they stood at a believable pace. This is a correction, not a punishment, and the signal still opens a case. Server teleports must call `Guard.grace` first (Admin, Travel, Survival, WorldBuilder and spawning already do).
+- Every client-to-server remote is rate limited through `Guard.protect` or `Guard.allow` (per-action rates in Guard.lua). AdminRun from a player without admin is recorded as an Invalid signal.

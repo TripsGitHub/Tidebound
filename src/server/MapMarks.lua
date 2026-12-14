@@ -100,8 +100,8 @@ local function onNotes(player: Player, text: unknown)
 end
 
 function MapMarks.start()
-	Remotes.MapPing.OnServerEvent:Connect(onPing)
-	Remotes.MapNotes.OnServerEvent:Connect(onNotes)
+	Remotes.MapPing.OnServerEvent:Connect(require(script.Parent.Guard).protect("MapPing", onPing))
+	Remotes.MapNotes.OnServerEvent:Connect(require(script.Parent.Guard).protect("MapNotes", onNotes))
 	Players.PlayerRemoving:Connect(function(player)
 		lastPing[player] = nil
 		filtered[player] = nil

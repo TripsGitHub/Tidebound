@@ -304,6 +304,7 @@ end
 function Save.start()
 	local release=require(Shared.UpdateNotes)
 	Remotes.ReadUpdate.OnServerEvent:Connect(function(player,number)
+		if not require(script.Parent.Guard).allow(player,"ReadUpdate") then return end
 		if number==release.number and player:GetAttribute("DataLoaded") and (player:GetAttribute("ReadUpdate") or 0)<number then
 			player:SetAttribute("ReadUpdate",number)
 		end

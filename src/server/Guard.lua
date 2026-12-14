@@ -1,7 +1,12 @@
--- Server observations only. Movement evidence never issues a punishment.
+-- Server observations. Movement evidence never issues a punishment; staff decide
+-- sanctions. Impossible moves (teleports, walking through solid walls, long flights)
+-- are undone instead: the character is put back where it last stood legitimately.
+-- Set Guard.SETBACK = false to go back to recording only.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local Guard = {}
+Guard.SETBACK = true
+local HOVER_SETBACK = 6 -- seconds unsupported in the air before a flyer is put down
 local Tape=require(script.Parent.FightTape)
 local sessions = {}
 local departed = {}
@@ -22,8 +27,20 @@ function Guard.grace(p,seconds)
 	s.grace=math.max(s.grace,os.clock()+seconds)
 	if seconds>=10 then s.frames={} end
 	s.last=nil
+	s.safe=nil
 	s.air=0
 	s.windows={}
+end
+
+-- Put the character back on its last trusted spot. Returns true if it moved them.
+local function setback(p,s,c,root)
+	if not Guard.SETBACK or not s.safe or not root.Parent then return false end
+	if os.clock()<(s.nextSetback or 0) then return false end
+	s.nextSetback=os.clock()+0.5
+	root.AssemblyLinearVelocity=Vector3.zero
+	c:PivotTo(CFrame.new(s.safe)*root.CFrame.Rotation)
+	s.last,s.air=s.safe,0
+	return true
 end
 
 local function finite(n)
@@ -59,7 +76,9 @@ function Guard.signal(p,kind,value,detail)
 	end
 end
 
-local rates={Hit=14,Use=10,Place=12,PickUp=20,Equip=14}
+-- Requests per second each action may average (bursts up to twice that). Anything
+-- not listed gets 8. Chatty UI saves get less: nothing sends them that often.
+local rates={Hit=14,Use=10,Place=12,PickUp=20,Equip=14,HotbarLayout=6,SaveSettings=4,MapNotes=4,MapPing=3,TribeAction=4,Play=2,ReadUpdate=1,StoreBuy=3,Travel=3}
 function Guard.allow(p,name,...)
 	if not p.Parent then return false end
 	local s=session(p)
@@ -144,9 +163,11 @@ local function sample(p,s,now)
 	if #frames>=64 then table.remove(frames,1) end
 	table.insert(frames,frame)
 	s.action=nil
+	local moved=false
 	if not exempt and dt>0 then
 		if flat>math.max(72,limit*dt*3) then
 			Guard.signal(p,"Displacement",flat,"studs between samples")
+			moved=setback(p,s,c,root)
 		elseif speed>limit then
 			Guard.signal(p,"Speed",speed,"horizontal studs/s")
 		end
@@ -162,14 +183,23 @@ local function sample(p,s,now)
 			if hit and hit.Instance:IsA("BasePart") and hit.Instance.Anchored and hit.Instance.CanCollide
 				and math.abs(hit.Normal.Y)<0.2 and hit.Distance+2<delta.Magnitude then
 				Guard.signal(p,"Wall",flat,"solid crossing")
+				moved=moved or setback(p,s,c,root)
 			end
 		end
 		if hum.FloorMaterial==Enum.Material.Air and math.abs(delta.Y/dt)<3
 			and not workspace:Raycast(pos,Vector3.new(0,-11,0),params) then
 			s.air=(s.air or 0)+dt
 			if s.air>3 then Guard.signal(p,"Hover",s.air,"seconds unsupported") end
+			if s.air>HOVER_SETBACK then moved=moved or setback(p,s,c,root) end
 		else s.air=0 end
 	else s.air=0 end
+	if moved then s.time=now return end
+	-- A trusted spot: standing on something, at a believable pace, not exempt.
+	if not exempt and hum.FloorMaterial~=Enum.Material.Air and speed<=limit then
+		s.safe=pos
+	elseif exempt and (now<s.grace or root.Anchored or hum.SeatPart) then
+		s.safe=nil
+	end
 	s.last,s.time=pos,now
 end
 

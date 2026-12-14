@@ -17,7 +17,10 @@
 --   /erupt  /meteor            start the Ember eruption or a meteor shower now
 --   /god                       can't be hurt (toggle)
 --   /invis                     invisible to everyone else (toggle)
---   /kill <player>  /kick <player>  /respawn [player]
+--   /kill <player>  /respawn [player]
+--   /kick <player> [reason]    /warn <player|UserId> [reason]
+--   /ban <player|UserId> <30m|12h|3d|2w|perm> [reason]   /unban <UserId|name>
+--   /history <player|UserId>   saved warnings, kicks and bans (Sanctions.lua)
 --   /mob <kind> [n]            spawn a herd of animals next to you (/mob list)
 --   /cleardrops                remove every loose drop on the ground
 --   /wipe <player|UserId>      reset someone's progress for good (asks you to add
@@ -169,7 +172,7 @@ commands.npcpreview = function(player, args)
 end
 
 commands.cmds = function(player)
-	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor /wipe /npcpreview [clear]")
+	tell(player, "/tp /bring /where /speed /jump /give /level /shells /heal /day /night /time /erupt /meteor /wipe /npcpreview [clear]   Moderation: /warn /kick /ban /unban /history")
 end
 
 commands.tp = function(player, args)
@@ -440,13 +443,73 @@ commands.wipe = function(player, args)
 	end)
 end
 
+-- Moderation: every one of these is saved to the player's record (Sanctions.lua).
+local function actor(player: Player): string
+	return player.Name .. " #" .. player.UserId
+end
+
+local function reasonFrom(args: { string }, from: number): string?
+	local words = table.move(args, from, #args, 1, {})
+	return if #words > 0 then table.concat(words, " ") else nil
+end
+
 commands.kick = function(player, args)
 	local target = findPlayer(args[1] or "")
 	if target and target ~= player then
-		target:Kick("Kicked by an admin")
-		tell(player, "Kicked " .. target.Name)
+		local ok, msg = require(Systems.Sanctions).kick(actor(player), target, reasonFrom(args, 2))
+		tell(player, msg, if ok then "good" else "warn")
 	else
-		tell(player, "Usage: /kick <player>", "warn")
+		tell(player, "Usage: /kick <player> [reason]", "warn")
+	end
+end
+
+commands.warn = function(player, args)
+	local Sanctions = require(Systems.Sanctions)
+	local uid, name = Sanctions.resolve(args[1])
+	if not uid or uid == player.UserId then
+		tell(player, "Usage: /warn <player|UserId> [reason]", "warn")
+		return
+	end
+	local ok, msg = Sanctions.warn(actor(player), uid, name, reasonFrom(args, 2))
+	tell(player, msg, if ok then "good" else "warn")
+end
+
+commands.ban = function(player, args)
+	local Sanctions = require(Systems.Sanctions)
+	local seconds = Sanctions.parseDuration(args[2])
+	local uid, name = Sanctions.resolve(args[1])
+	if not uid or not seconds or uid == player.UserId then
+		tell(player, "Usage: /ban <player|UserId> <30m|12h|3d|2w|perm> [reason]", "warn")
+		return
+	end
+	local ok, msg = Sanctions.ban(actor(player), uid, name, seconds, reasonFrom(args, 3))
+	tell(player, msg, if ok then "good" else "warn")
+end
+
+commands.unban = function(player, args)
+	local Sanctions = require(Systems.Sanctions)
+	local uid, name = Sanctions.resolve(args[1])
+	if not uid then
+		tell(player, "Usage: /unban <UserId|username> [reason]", "warn")
+		return
+	end
+	local ok, msg = Sanctions.unban(actor(player), uid, name, reasonFrom(args, 2))
+	tell(player, msg, if ok then "good" else "warn")
+end
+
+commands.history = function(player, args)
+	local Sanctions = require(Systems.Sanctions)
+	local uid, name = Sanctions.resolve(args[1])
+	if not uid then
+		tell(player, "Usage: /history <player|UserId>", "warn")
+		return
+	end
+	local rec = Sanctions.history(uid)
+	tell(player, (name or tostring(uid)) .. ": " .. Sanctions.summary(rec))
+	local log = rec.log or {}
+	for i = #log, math.max(1, #log - 4), -1 do
+		local e = log[i]
+		tell(player, ("%s  %s%s  by %s: %s"):format(os.date("!%m-%d", e.at), e.kind, if e.length then " " .. e.length else "", tostring(e.by), tostring(e.reason)))
 	end
 end
 
@@ -649,6 +712,10 @@ function Admin.start()
 	-- The admin menu: commands typed into it, and the state it shows.
 	Remotes.AdminRun.OnServerEvent:Connect(function(player, text)
 		if type(text) ~= "string" or #text > 200 or not isAdmin(player) then
+			-- The admin menu only exists for admins: anyone else sending this is a modified client.
+			if not isAdmin(player) then
+				require(Systems.Guard).signal(player, "Invalid", 3, "Admin remote without access")
+			end
 			return
 		end
 		if text == "__state" then
