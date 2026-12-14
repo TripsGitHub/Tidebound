@@ -147,6 +147,7 @@ function Chests.onMove(player: Player, model: unknown, itemId: unknown, dir: unk
 			return
 		elseif Inventory.take(player, itemId, n) then
 			box[itemId] = (box[itemId] or 0) + n
+			require(script.Parent.Ledger).transfer(player,itemId,-n,"Deposit")
 		end
 	elseif dir == "take" then
 		local n = box[itemId] or 0
@@ -156,6 +157,7 @@ function Chests.onMove(player: Player, model: unknown, itemId: unknown, dir: unk
 				Remotes.Notify:FireClient(player, "Your bag is full", "warn")
 			end
 			box[itemId] = if n - added > 0 then n - added else nil
+			if added>0 then require(script.Parent.Ledger).transfer(player,itemId,added,"Withdraw") end
 		end
 	end
 	viewers[m][player] = true

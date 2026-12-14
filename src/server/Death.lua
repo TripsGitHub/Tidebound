@@ -8,11 +8,11 @@ local Death = {}
 
 -- Drop the held tool (not the Rock) and worn armour (not the bag) on the ground
 -- under the character. Used on death, and when someone leaves while in combat.
-function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?): (Vector3?, number)
+function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?): (Vector3?, number, {Model})
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local from = if root and root.Position.Y >= -410 then root.Position else fallbackAt
 	if not from then
-		return nil, 0
+		return nil, 0, {}
 	end
 	local lost: { string } = {}
 	local held = Inventory.getEquipped(player)
@@ -39,10 +39,13 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 	-- Whoever did the most damage gets first pick (see Drops.reserve).
 	local top = character and Drops.topDamager(Harvest.damageBy[character])
 	local lostGear = Inventory.loseGear(player, lost)
+	local models={}
 	for _, itemId in lostGear do
-		Drops.reserve(Drops.spawn(itemId, 1, at), top)
+		local model=Drops.spawn(itemId,1,at)
+		if model then table.insert(models,model) end
+		Drops.reserve(model, top)
 	end
-	return at, #lostGear
+	return at, #lostGear, models
 end
 
 -- Leaving the game while combat-tagged counts as dying: everything you have out (the
@@ -63,11 +66,12 @@ function Death.combatLog(player: Player): boolean
 end
 
 function Death.onDied(player: Player, character: Model)
-	local at = Death.dropGear(player, character, character:GetAttribute("LastSafeAt") or character:GetPivot().Position)
+	local at,_,models = Death.dropGear(player, character, character:GetAttribute("LastSafeAt") or character:GetPivot().Position)
 	-- Kill feed, and a Soul for a PvP kill (the killer gets first pick of it).
-	Combat.onDied(player, at, function(itemId: string, amount: number, where: Vector3, killer: Player)
+	local attacker=Combat.onDied(player, at, function(itemId: string, amount: number, where: Vector3, killer: Player)
 		Drops.reserve(Drops.spawn(itemId, amount, where), killer)
 	end)
+	require(script.Parent.Restitution).track(player,attacker,models)
 end
 
 return Death

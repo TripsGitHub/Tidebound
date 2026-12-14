@@ -486,6 +486,10 @@ local function build(root: ScreenGui)
 	local body = UIKit.block({ Parent = panel, Position = UDim2.fromOffset(140, 30), Size = UDim2.new(1, -152, 1, -42), BackgroundColor3 = C.panelDark })
 	new("UIPadding", { Parent = body, PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
 	local builders = { { "Islands", buildIslands }, { "Places", buildPlaces }, { "Players", buildPlayers }, { "Commands", buildCommands }, { "Items", buildItems }, { "Camera", buildCamera } }
+	if not player:GetAttribute("Admin") then
+		builders={}
+		label({Parent=body,Size=UDim2.fromScale(1,1),Text="Open Review to inspect players and cases.",TextSize=18})
+	end
 	for i, b in builders do
 		local page = new("Frame", { Parent = body, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
 		pages[b[1]] = page
@@ -494,6 +498,16 @@ local function build(root: ScreenGui)
 			show(b[1])
 		end)
 	end
+	local review=button({Parent=tabs,Name="Review",LayoutOrder=10,Text="Review",Size=UDim2.new(1,0,0,38),TextSize=18,TextScaled=false,BackgroundColor3=C.plank},function()
+		local desk=player.PlayerGui:FindFirstChild("CaseDesk")
+		local open=desk and desk:FindFirstChild("Open")
+		if open and open:IsA("BindableEvent") then
+			panel.Visible=false
+			open:Fire()
+		end
+	end)
+	player:GetAttributeChangedSignal("ReviewAlert"):Connect(function() review.Text="Review +" end)
+	review.Activated:Connect(function() review.Text="Review" end)
 	-- The Admin button, just above the minimap (clear of the chat window).
 	button({ Parent = root, Name = "AdminButton", Text = "Admin", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -238), Size = UDim2.fromOffset(84, 30), BackgroundColor3 = C.plank, TextSize = 16, TextScaled = false }, function()
 		AdminMenu.toggle()
@@ -505,19 +519,20 @@ function AdminMenu.toggle()
 		return
 	end
 	panel.Visible = not panel.Visible
-	if panel.Visible then
+	if panel.Visible and player:GetAttribute("Admin") then
 		show(current)
 	end
 end
 
 function AdminMenu.init(root: ScreenGui)
 	local function ready()
-		if player:GetAttribute("Admin") and not panel then
+		if (player:GetAttribute("Admin") or player:GetAttribute("ReviewRole")) and not panel then
 			build(root)
 		end
 	end
 	ready()
 	player:GetAttributeChangedSignal("Admin"):Connect(ready)
+	player:GetAttributeChangedSignal("ReviewRole"):Connect(ready)
 	Remotes.AdminState.OnClientEvent:Connect(function(s)
 		state = s
 		if panel and panel.Visible and refreshers[current] and current ~= "Items" then

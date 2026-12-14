@@ -612,6 +612,9 @@ function Wanderers.onTrade(player: Player, model: unknown, side: unknown, index:
 		Inventory.add(player, offer.item, offer.amount)
 		Remotes.Notify:FireClient(player, "Traded " .. giveAmount .. " " .. giveName .. " for " .. offer.amount .. " " .. name, "good")
 	end
+	local ledger=require(script.Parent.Ledger)
+	if side~="buy" and side~="sell" then ledger.transfer(player,offer.give,-offer.giveAmount,"Barter") end
+	ledger.transfer(player,offer.item,if side=="sell" then -offer.amount else offer.amount,"Trader")
 	markUsed(player, entry, key)
 end
 

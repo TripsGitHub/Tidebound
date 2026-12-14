@@ -1,5 +1,7 @@
 # History
 
+2026-12-13 - Added 3D ghost playback, inventory reconciliation, verified loss compensation, strikes, appeals, review statistics and public-server navigation to Admin.
+
 2026-12-13 - Added Play now, server movement and action flags, player reports and a staff review desk with replays and case history.
 
 2026-12-13 - Smoothed island transitions with timed mist, compact camera moves and staggered survivor poses.

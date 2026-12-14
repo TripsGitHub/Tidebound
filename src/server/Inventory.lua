@@ -16,10 +16,12 @@ type PlayerData = {
 }
 
 local Inventory = {}
+local Ledger=require(script.Parent.Ledger)
 local data: { [Player]: PlayerData } = {}
 
 function Inventory.init(player: Player)
 	data[player] = { items = {}, equipped = nil, armour = {} }
+	Ledger.reset(player,{})
 	player:GetAttributeChangedSignal("Level"):Connect(function()
 		Inventory.validateGear(player)
 	end)
@@ -64,6 +66,7 @@ end
 function Inventory.sync(player: Player)
 	local d = data[player]
 	if d then
+		Ledger.check(player,d.items)
 		Remotes.Inventory:FireClient(player, d.items, d.equipped, d.armour, Inventory.bagSize(player))
 		player:SetAttribute("BagUsed", Inventory.used(player))
 		player:SetAttribute("BagSize", Inventory.bagSize(player))
@@ -95,14 +98,18 @@ end
 function Inventory.add(player: Player, itemId: string, amount: number, ignoreSpace: boolean?): number
 	local d = data[player]
 	assert(Items[itemId], "Unknown item " .. tostring(itemId))
-	if not d or amount <= 0 then
+	if not d or not Ledger.valid(player,itemId,amount) then
 		return 0
 	end
+	Ledger.check(player,d.items)
 	local weight = Items[itemId].weight or 1
 	local n = if ignoreSpace or weight == 0 then amount else math.min(amount, math.floor(Inventory.space(player) / weight + 1e-6))
 	if Items[itemId].permanent then n = math.min(n, 1 - (d.items[itemId] or 0)) end
+	-- Overweight bags have no free slots. Never report a negative transfer.
+	if n<=0 then return 0 end
 	if n > 0 then
 		d.items[itemId] = (d.items[itemId] or 0) + n
+		Ledger.change(player,itemId,n,"Credit")
 		Inventory.sync(player)
 	end
 	return n
@@ -119,7 +126,12 @@ end
 
 function Inventory.takeAll(player: Player, cost: { [string]: number }): boolean
 	local d = data[player]
-	if not d or not Inventory.hasAll(player, cost) then
+	if not d then return false end
+	Ledger.check(player,d.items)
+	for id,n in cost do
+		if not Items[id] or not Ledger.valid(player,id,n) then return false end
+	end
+	if not Inventory.hasAll(player, cost) then
 		return false
 	end
 	for itemId in cost do
@@ -127,6 +139,7 @@ function Inventory.takeAll(player: Player, cost: { [string]: number }): boolean
 	end
 	for itemId, amount in cost do
 		local left = d.items[itemId] - amount
+		Ledger.change(player,itemId,-amount,"Debit")
 		d.items[itemId] = if left > 0 then left else nil
 		if left <= 0 then
 			if d.equipped == itemId then
@@ -189,6 +202,7 @@ function Inventory.clearExcept(player: Player, keep: { [string]: boolean })
 		end
 	end
 	d.items = newItems
+	Ledger.reset(player,newItems)
 	for slot, itemId in d.armour do
 		if not newItems[itemId] then
 			d.armour[slot] = nil
@@ -333,6 +347,7 @@ function Inventory.export(player: Player): { items: { [string]: number }, armour
 	if not d then
 		return nil
 	end
+	Ledger.check(player,d.items)
 	return { items = table.clone(d.items), armour = table.clone(d.armour), equipped = d.equipped }
 end
 
@@ -363,7 +378,15 @@ function Inventory.load(player: Player, saved: { [string]: any })
 			end
 		end
 	end
+	for id,n in items do
+		if not Ledger.valid(player,id,n) then items[id]=nil
+		elseif Items[id].permanent and n>1 then
+			items[id]=1
+			require(script.Parent.Guard).signal(player,"Inventory",n,"Duplicate permanent "..id)
+		end
+	end
 	d.items = items
+	Ledger.reset(player,items)
 	d.armour = armour
 	d.equipped = if type(saved.equipped) == "string" and items[saved.equipped] and GearAccess.canEquip(saved.equipped, player:GetAttribute("Level") or 1) then saved.equipped else nil
 	Inventory.sync(player)
@@ -426,10 +449,12 @@ function Inventory.loseGear(player: Player, ids: {string}): {string}
 	local d = data[player]
 	local lost = {}
 	if not d then return lost end
+	Ledger.check(player,d.items)
 	for _, id in ids do
 		local n = d.items[id] or 0
 		if n > 0 and Items[id] and Items[id].slot ~= "bag" and not Items[id].permanent then
 			d.items[id] = if n > 1 then n - 1 else nil
+			Ledger.change(player,id,-1,"Death")
 			table.insert(lost, id)
 		end
 	end

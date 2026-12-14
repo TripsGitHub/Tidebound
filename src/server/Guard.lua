@@ -31,7 +31,7 @@ local function number(n)
 	return math.round(n*10)/10
 end
 
-local thresholds={Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
+local thresholds={Inventory=1,Trading=1,Supply=1,Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
 function Guard.signal(p,kind,value,detail)
 	if not p.Parent then return end
 	local s=session(p)
@@ -90,6 +90,30 @@ function Guard.protect(name,fn)
 	end
 end
 
+-- Six printable bytes per limb. Position is relative to the recorded root.
+local limbs={"Head","UpperTorso","LowerTorso"}
+for _,side in {"Left","Right"} do
+	for _,name in {"UpperArm","LowerArm","Hand","UpperLeg","LowerLeg","Foot"} do
+		table.insert(limbs,side..name)
+	end
+end
+local function pack(n,scale)
+	return math.clamp(math.round(n*scale)+80,35,125)
+end
+local function pose(c,origin)
+	local chunks={}
+	for i,name in limbs do
+		local part=c:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			local cf=part.CFrame
+			local pos=cf.Position-origin
+			local a,b,d=cf:ToOrientation()
+			chunks[i]=string.char(pack(pos.X,10),pack(pos.Y,10),pack(pos.Z,10),pack(a,14),pack(b,14),pack(d,14))
+		else chunks[i]="!!!!!!" end
+	end
+	return table.concat(chunks)
+end
+
 local function sample(p,s,now)
 	local c=p.Character
 	local root=c and c:FindFirstChild("HumanoidRootPart")
@@ -109,7 +133,7 @@ local function sample(p,s,now)
 	local limit=allowed*1.65+7
 	local tool=inventory and inventory.getEquipped(p) or "-"
 	local frame={number(now-s.joined),number(pos.X),number(pos.Y),number(pos.Z),number(speed),
-		number(allowed),number(hum.Health),ping,state,s.action or "-",exempt,p:GetAttribute("InCombat")==true,tool,number(delta.Y/math.max(dt,0.001))}
+		number(allowed),number(hum.Health),ping,state,s.action or "-",exempt,p:GetAttribute("InCombat")==true,tool,number(delta.Y/math.max(dt,0.001)),pose(c,pos),number(hum.HipHeight+root.Size.Y/2),hum.FloorMaterial.Name}
 	local frames=s.frames
 	if #frames>=64 then table.remove(frames,1) end
 	table.insert(frames,frame)
@@ -145,7 +169,7 @@ end
 
 function Guard.snapshot(p)
 	local s=session(p)
-	return {uid=p.UserId,name=p.Name,age=p.AccountAge,seconds=math.floor(os.clock()-s.joined),
+	return {ledger=require(script.Parent.Ledger).history(p),losses=require(script.Parent.Restitution).evidence(p),uid=p.UserId,name=p.Name,age=p.AccountAge,seconds=math.floor(os.clock()-s.joined),
 		flags=s.flags,frames=table.clone(s.frames),events=table.clone(s.events)}
 end
 

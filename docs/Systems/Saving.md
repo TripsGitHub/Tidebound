@@ -18,3 +18,5 @@ Files: `src/server/Save.lua`, `src/server/Building.lua` (Building.export / load 
 
 Related: [[Building and gates]], [[Admin]]
 - `mapNotes`: your map notes, "x;z;text|..." (filtered), see [[Map]].
+
+Restitution credits are keyed by loss ID, valid for 30 days and delivered on notification or profile load. Receipts travel with the saved Shell balance. The system stores awards separately from the case queue. Studio uses a local test inbox.

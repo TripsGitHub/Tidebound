@@ -4,6 +4,8 @@ local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local Guard=require(script.Parent.Guard)
 local Moderation={}
+local Network=require(script.Parent.StaffNetwork)
+local Restitution=require(script.Parent.Restitution)
 -- User IDs with review and kick access, without game admin powers.
 local reviewers = {}
 local studio=Run:IsStudio()
@@ -18,7 +20,7 @@ local function role(p)
 end
 
 local function summarize(c)
-	return {id=c.id,name=c.name,uid=c.uid,kind=c.kind,status=c.status,at=c.at,peak=c.peak,priority=c.priority}
+	return {id=c.id,name=c.name,uid=c.uid,kind=c.kind,status=c.status,at=c.at,peak=c.peak,priority=c.priority,confirmedBy=c.confirmedBy,overturned=c.overturned}
 end
 
 local function record(p,kind,n,peak,detail,actor)
@@ -118,6 +120,12 @@ local function update(c,actor,status)
 		nextCase.log=table.clone(old.log)
 		table.insert(nextCase.log,{os.time(),actor,status})
 		if #nextCase.log>24 then table.remove(nextCase.log,1) end
+		if status=="Confirm" then
+			nextCase.confirmedBy=if old.overturned then actor else old.confirmedBy or actor
+			nextCase.overturned=false
+		elseif status=="Overturn" then
+			nextCase.overturned=true
+		end
 		nextCase.status,nextCase.rev,nextCase.token=status,old.rev+1,token
 		return nextCase,old.at
 	end
@@ -133,7 +141,7 @@ local function update(c,actor,status)
 	end
 end
 
-local verdicts={Watch=true,Dismiss=true,Confirm=true,Reopen=true}
+local verdicts={Watch=true,Dismiss=true,Confirm=true,Reopen=true,Overturn=true}
 local sanctions={Kick=true,Ban24h=true,BanAlts24h=true,Unban=true}
 local function decide(p,c,action,revision)
 	if not c or c.saving or c.rev~=revision then return {error="Case changed. Refresh before acting."} end
@@ -141,7 +149,20 @@ local function decide(p,c,action,revision)
 	if c.status:sub(1,8)=="Pending " and os.time()-last[1]<120 then return {error="Another action is pending."} end
 	local actor=p.Name.." #"..p.UserId
 	if verdicts[action] then
-		return update(c,actor,action) or {error="Refresh this case."}
+		if action=="Overturn" and (role(p)~="Admin" or not c.confirmedBy) then return {error="Only admins can reverse a strike."} end
+		if action=="Confirm" and (p.UserId==c.uid or c.status=="Confirm") then return {error="Cannot confirm this case."} end
+		local changed=update(c,actor,action)
+		if not changed then return {error="Refresh this case."} end
+		if action=="Confirm" then
+			local target=Players:GetPlayerByUserId(c.uid)
+			if target then Notify:FireClient(target,"Strike recorded. Appeal with /appeal "..c.id.." mistake","warn") end
+		end
+		if action=="Confirm" and c.losses and #c.losses>0 then
+			if not Restitution.approve(changed) then
+				return {error="Confirmed. Award write failed. Reopen and confirm to retry."}
+			end
+		end
+		return changed
 	end
 	if not sanctions[action] or (action~="Kick" and role(p)~="Admin") then return {error="Admin access required."} end
 	if studio then return {error="Enforcement disabled in Studio."} end
@@ -175,6 +196,8 @@ end
 local function request(p,op,key,action,rev)
 	if not role(p) then return nil end
 	if op=="Queue" then return queue() end
+	if op=="Servers" then return Network.list() end
+	if op=="Join" then return Network.join(p,key,action,role) end
 	if op=="Live" then
 		local list={}
 		for _,v in Players:GetPlayers() do
@@ -199,18 +222,57 @@ local function request(p,op,key,action,rev)
 	if op=="Act" and type(action)=="string" and role(p) then return decide(p,c,action,rev) end
 end
 
+local function appeal()
+	local lookup=Instance.new("TextChatCommand")
+	lookup.Name,lookup.PrimaryAlias="ReviewStrikes","/strikes"
+	lookup.Triggered:Connect(function(source)
+		local p=source and Players:GetPlayerByUserId(source.UserId)
+		if not p or (reports[p] or 0)>os.clock() then return end
+		reports[p]=os.clock()+15
+		local count=0
+		for _,row in queue().rows do
+			if row.uid==p.UserId and row.confirmedBy and not row.overturned then
+				count+=1
+				Notify:FireClient(p,row.status.."   "..row.id.."   /appeal case-id mistake","warn")
+				if count>=3 then break end
+			end
+		end
+		if count==0 then Notify:FireClient(p,"No active strikes in the recent review queue.","good") end
+	end)
+	lookup.Parent=game:GetService("TextChatService")
+	local cmd=Instance.new("TextChatCommand")
+	cmd.Name,cmd.PrimaryAlias="CaseAppeal","/appeal"
+	cmd.Triggered:Connect(function(source,text)
+		local p=source and Players:GetPlayerByUserId(source.UserId)
+		if not p or (reports[p] or 0)>os.clock() then return end
+		reports[p]=os.clock()+10
+		local id,reason=text:lower():match("^%S+%s+([%x%-]+)%s+(%a+)%s*$")
+		local c=id and #id==36 and fetch(id)
+		if not c or c.uid~=p.UserId or c.status:sub(1,8)=="Pending " or not c.confirmedBy or c.overturned or c.status=="Appeal" or not ({lag=true,mistake=true,other=true})[reason] then
+			Notify:FireClient(p,"Use /appeal case-id lag, mistake or other for your own strike.","warn")
+			return
+		end
+		local changed=update(c,"Appeal from "..p.Name.." / "..reason,"Appeal")
+		if changed then
+			Notify:FireClient(p,"Appeal submitted for human review.","good")
+			for _,staff in Players:GetPlayers() do if role(staff) then staff:SetAttribute("ReviewAlert","appeal"..id) end end
+		end
+	end)
+	cmd.Parent=game:GetService("TextChatService")
+end
+
 function Moderation.start()
 	local remote=Instance.new("RemoteFunction")
 	remote.Name="TideboundReview"
 	remote.OnServerInvoke=function(p,op,...)
 		if not role(p) or locks[p] then return end
-		if op~="Queue" and op~="Live" and op~="Case" and op~="Player" and op~="Act" and op~="Capture" then return end
+		if op~="Queue" and op~="Servers" and op~="Join" and op~="Live" and op~="Case" and op~="Player" and op~="Act" and op~="Capture" then return end
 		local now=os.clock()
 		local limit=limits[p] or {}
 		limits[p]=limit
 		if now<(limit[op] or 0) then return {error="Please wait before refreshing."} end
 		if type(op)~="string" or #op>12 then return end
-		limit[op]=now+(if op=="Queue" then 4 elseif op=="Capture" then 5 else 0.3)
+		limit[op]=now+(if op=="Queue" or op=="Servers" then 4 elseif op=="Join" then 8 elseif op=="Capture" then 5 else 0.3)
 		locks[p]=true
 		local ok,result=pcall(request,p,op,...)
 		locks[p]=nil
@@ -229,5 +291,6 @@ function Moderation.start()
 	Players.PlayerRemoving:Connect(function(p) limits[p],locks[p],reports[p]=nil,nil,nil end)
 	Guard.start(record)
 	bindReports()
+	appeal()
 end
 return Moderation

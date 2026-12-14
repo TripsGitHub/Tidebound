@@ -28,3 +28,5 @@ Related: [[Combat and PvP]], [[Mobile]]
 Ordinary drops sleep under engine physics. Left drag uses a camera-facing plane and releases back to gravity. Souls still float. A starter rock is granted only on first spawn of a session if missing. After death no spare is automatically equipped.
 
 Death preserves the worn bag, capacity and bag contents. Other worn equipment follows [[Combat and PvP]].
+
+Ledger tracks expected counts independently from the live item table. It reconciles at inventory boundaries, rejects invalid quantities, caps permanent gear and tracks chest and trader movement. Supply bursts and rapid reversals are review signals. The latest 24 entries appear in Review.

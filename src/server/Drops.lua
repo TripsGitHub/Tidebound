@@ -372,6 +372,7 @@ local function validDrop(player: Player, drop: unknown): Model?
 	return model
 end
 
+local picking=setmetatable({},{__mode="k"})
 function Drops.pickUp(player: Player, drop: unknown)
 	local model = validDrop(player, drop)
 	if not model or reservedFor(player, model) then
@@ -379,17 +380,26 @@ function Drops.pickUp(player: Player, drop: unknown)
 	end
 	local itemId = model:GetAttribute("ItemId") :: string
 	local amount = model:GetAttribute("Amount") :: number
+	if picking[model] then
+		require(script.Parent.Guard).signal(player,"Inventory",1,"Contested pickup")
+		return
+	end
+	picking[model]=true
 	local added = Inventory.add(player, itemId, amount)
 	if added <= 0 then
+		picking[model]=nil
 		Remotes.Notify:FireClient(player, "Bag too full!", "warn")
 		return
 	end
+	require(script.Parent.Restitution).pickup(player,model)
+	require(script.Parent.Ledger).note(player,"Pickup",itemId,added,Inventory.count(player,itemId))
 	Remotes.PickedUp:FireClient(player, itemId, added)
 	if onPickedUp then
 		onPickedUp(player, itemId, added)
 	end
 	if added < amount then
 		model:SetAttribute("Amount", amount - added)
+		picking[model]=nil
 		Remotes.Notify:FireClient(player, "Bag too full!", "warn")
 	else
 		model:Destroy()

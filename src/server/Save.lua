@@ -88,6 +88,7 @@ local function snapshot(player: Player): { [string]: any }?
 	return {
 		v = VERSION,
 		items = inv.items,
+		reviewReceipts=require(script.Parent.Restitution).export(player),
 		armour = inv.armour,
 		equipped = inv.equipped,
 		level = prog.level,
@@ -201,6 +202,7 @@ function Save.load(player: Player): boolean
 		end
 	end
 	loaded[player] = true
+	require(script.Parent.Restitution).load(player,if type(data)=="table" then data.reviewReceipts else nil)
 	player:SetAttribute("DataLoaded", true)
 	return true
 end
