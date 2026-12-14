@@ -53,19 +53,16 @@ Config.UnarmedDamage = 5
 function Config.pvpDamage(damage: number): number
 	return math.min(damage, 10 + damage * 0.6)
 end
--- Armour blocks exactly the % it shows against players, but stronger weapons pierce
--- part of it, so a low-tier blade barely scratches end-game armour while end-game
--- weapons still beat it. Pierce grows with the weapon's listed damage: none at 16
--- (Wood Sword), about 5% for a Stone Sword, up to 50% at a Lunar Sword (71) and above.
-Config.PvpPierceFrom = 16
-Config.PvpPiercePerDamage = 0.5 / 55
-Config.PvpPierceMax = 0.5
-function Config.pvpPierce(damage: number): number
-	return math.clamp((damage - Config.PvpPierceFrom) * Config.PvpPiercePerDamage, 0, Config.PvpPierceMax)
+-- Armour blocks exactly the % it shows against players. Weapons don't get past it
+-- unless they have piercing as a mechanic: an item's `pierce` (0..1, set in Items.lua)
+-- is the share of the victim's armour that weapon ignores. None have it yet.
+function Config.pvpPierce(item): number
+	return math.clamp(if type(item) == "table" then item.pierce or 0 else 0, 0, 1)
 end
--- Share of a PvP hit that gets through `defense` (the victim's armour vs players).
-function Config.pvpHit(damage: number, defense: number): number
-	return Config.pvpDamage(damage) * (1 - defense * (1 - Config.pvpPierce(damage)))
+-- Damage a PvP hit deals through `defense` (the victim's armour vs players).
+function Config.pvpHit(item, defense: number): number
+	local damage = if type(item) == "table" then item.damage or Config.UnarmedDamage else Config.UnarmedDamage
+	return Config.pvpDamage(damage) * (1 - defense * (1 - Config.pvpPierce(item)))
 end
 Config.SoulCooldown = 30 -- seconds between eating Souls
 -- Food heals over time from a pool, one chunk every 0.5s (Survival.lua): 1.2 a tick is

@@ -75,10 +75,10 @@ end
 local function describe(id: string): string
 	local item = Items[id]
 	if item.ranged then
-		local pierce = math.floor(Config.pvpPierce(item.damage or 0) * 100 + 0.5)
+		local pierce = math.floor(Config.pvpPierce(item) * 100 + 0.5)
 		return "Shoots for " .. (item.damage or 0) .. ", range " .. (item.range or 0) .. (if pierce > 0 then ", pierces " .. pierce .. "%" else "") .. " (uses Arrows)"
 	elseif item.kind == "tool" then
-		local pierce = math.floor(Config.pvpPierce(item.damage or 0) * 100 + 0.5)
+		local pierce = math.floor(Config.pvpPierce(item) * 100 + 0.5)
 		return "Hits for " .. (item.damage or 0) .. (if pierce > 0 then ", pierces " .. pierce .. "% of armour" else "")
 	elseif item.kind == "armour" then
 		if item.bagSize then

@@ -250,7 +250,7 @@ local function hitPlayer(attacker: Player, victimCharacter: Model, item, itemId,
 		end
 		return
 	end
-	local dealt = Config.pvpHit(item.damage or Config.UnarmedDamage, Inventory.defense(victim, "player"))
+	local dealt = Config.pvpHit(item, Inventory.defense(victim, "player"))
 	local before=humanoid.Health
 	humanoid:TakeDamage(dealt)
 	Tape.hit(attacker,victim,itemId,contact or victimCharacter:GetPivot().Position,before,humanoid.Health)
