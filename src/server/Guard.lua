@@ -1,7 +1,12 @@
--- Server observations only. Movement evidence never issues a punishment.
+-- Server observations. Movement evidence never issues a punishment; staff decide
+-- sanctions. Impossible moves (teleports, walking through solid walls, long flights)
+-- are undone instead: the character is put back where it last stood legitimately.
+-- Set Guard.SETBACK = false to go back to recording only.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local Guard = {}
+Guard.SETBACK = true
+local HOVER_SETBACK = 6 -- seconds unsupported in the air before a flyer is put down
 local Tape=require(script.Parent.FightTape)
 local sessions = {}
 local departed = {}
@@ -22,8 +27,20 @@ function Guard.grace(p,seconds)
 	s.grace=math.max(s.grace,os.clock()+seconds)
 	if seconds>=10 then s.frames={} end
 	s.last=nil
+	s.safe=nil
 	s.air=0
 	s.windows={}
+end
+
+-- Put the character back on its last trusted spot. Returns true if it moved them.
+local function setback(p,s,c,root)
+	if not Guard.SETBACK or not s.safe or not root.Parent then return false end
+	if os.clock()<(s.nextSetback or 0) then return false end
+	s.nextSetback=os.clock()+0.5
+	root.AssemblyLinearVelocity=Vector3.zero
+	c:PivotTo(CFrame.new(s.safe)*root.CFrame.Rotation)
+	s.last,s.air=s.safe,0
+	return true
 end
 
 local function finite(n)
@@ -32,6 +49,31 @@ end
 
 local function number(n)
 	return math.round(n*10)/10
+end
+
+-- Automatic enforcement. Each movement signal that fills its window (and each time a
+-- flyer has to be put down) is a strike; AUTO_STRIKES strikes inside AUTO_WINDOW
+-- seconds hands the player to Moderation, which kicks or bans them (Sanctions.auto).
+-- Set Guard.AUTO = false to go back to staff-only decisions.
+Guard.AUTO = true
+local AUTO_KINDS={Speed=true,Hover=true,Displacement=true,Wall=true}
+local AUTO_STRIKES,AUTO_WINDOW=3,60
+local punish
+local function strike(p,s,kind)
+	if not Guard.AUTO or not punish or s.punished then return end
+	local now=os.clock()
+	local list=s.strikes or {}
+	s.strikes=list
+	table.insert(list,{now,kind})
+	while list[1] and now-list[1][1]>AUTO_WINDOW do table.remove(list,1) end
+	if #list>=AUTO_STRIKES then
+		s.punished=true
+		local seen,names={},{}
+		for _,v in list do
+			if not seen[v[2]] then seen[v[2]]=true table.insert(names,v[2]) end
+		end
+		task.spawn(punish,p,table.concat(names,", "),#list)
+	end
 end
 
 local thresholds={Inventory=1,Trading=1,Supply=1,Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
@@ -50,6 +92,7 @@ function Guard.signal(p,kind,value,detail)
 		table.insert(s.events,{os.time(),kind,number(value),detail})
 		if #s.events>16 then table.remove(s.events,1) end
 	end
+	if w.n==thresholds[kind] and AUTO_KINDS[kind] then strike(p,s,kind) end
 	if notify and w.n>=thresholds[kind] and now>=(s.nextFlag or 0) then
 		s.flags+=1
 		s.nextFlag=now+30
@@ -59,7 +102,9 @@ function Guard.signal(p,kind,value,detail)
 	end
 end
 
-local rates={Hit=14,Use=10,Place=12,PickUp=20,Equip=14}
+-- Requests per second each action may average (bursts up to twice that). Anything
+-- not listed gets 8. Chatty UI saves get less: nothing sends them that often.
+local rates={Hit=14,Use=10,Place=12,PickUp=20,Equip=14,HotbarLayout=6,SaveSettings=4,MapNotes=4,MapPing=3,TribeAction=4,Play=2,ReadUpdate=1,StoreBuy=3,Travel=3}
 function Guard.allow(p,name,...)
 	if not p.Parent then return false end
 	local s=session(p)
@@ -144,9 +189,11 @@ local function sample(p,s,now)
 	if #frames>=64 then table.remove(frames,1) end
 	table.insert(frames,frame)
 	s.action=nil
+	local moved=false
 	if not exempt and dt>0 then
 		if flat>math.max(72,limit*dt*3) then
 			Guard.signal(p,"Displacement",flat,"studs between samples")
+			moved=setback(p,s,c,root)
 		elseif speed>limit then
 			Guard.signal(p,"Speed",speed,"horizontal studs/s")
 		end
@@ -162,14 +209,30 @@ local function sample(p,s,now)
 			if hit and hit.Instance:IsA("BasePart") and hit.Instance.Anchored and hit.Instance.CanCollide
 				and math.abs(hit.Normal.Y)<0.2 and hit.Distance+2<delta.Magnitude then
 				Guard.signal(p,"Wall",flat,"solid crossing")
+				moved=moved or setback(p,s,c,root)
 			end
 		end
-		if hum.FloorMaterial==Enum.Material.Air and math.abs(delta.Y/dt)<3
-			and not workspace:Raycast(pos,Vector3.new(0,-11,0),params) then
+		-- Unsupported: nothing solid (or water) under the feet on the server, and not
+		-- falling. FloorMaterial is ignored: it comes from the client, and a client-made
+		-- platform (float/platform hacks) only exists there. Jumps hang for under a second.
+		if delta.Y/dt>-8 and not workspace:Raycast(pos,Vector3.new(0,-11,0),params) then
 			s.air=(s.air or 0)+dt
 			if s.air>3 then Guard.signal(p,"Hover",s.air,"seconds unsupported") end
+			if s.air>HOVER_SETBACK and setback(p,s,c,root) then
+				moved=true
+				strike(p,s,"Hover")
+			end
 		else s.air=0 end
 	else s.air=0 end
+	if moved then s.time=now return end
+	-- A trusted spot: standing on something, at a believable pace, not exempt.
+	-- Ground is checked on the server, so a client-made platform never counts.
+	if not exempt and speed<=limit and s.params
+		and workspace:Raycast(pos,Vector3.new(0,-(hum.HipHeight+root.Size.Y/2+2.5),0),s.params) then
+		s.safe=pos
+	elseif exempt and (now<s.grace or root.Anchored or hum.SeatPart) then
+		s.safe=nil
+	end
 	s.last,s.time=pos,now
 end
 
@@ -196,8 +259,9 @@ function Guard.snapshot(p)
 		flags=s.flags,frames=table.clone(s.frames),events=table.clone(s.events)}
 end
 
-function Guard.start(callback)
+function Guard.start(callback,onPunish)
 	notify=callback
+	punish=onPunish
 	inventory=require(script.Parent.Inventory)
 	Players.PlayerRemoving:Connect(function(p)
 		local s=sessions[p]

@@ -8,6 +8,8 @@
 --             go to, bring, spectate, kill or kick them
 --   Commands  heal, god mode, invisible, time of day, events, speed, mobs, caves...
 --   Items     search any item and give yourself some
+--   Moderation look anyone up, see their saved record, warn, kick or ban (moderators
+--             see this page and Review only)
 --   Camera    free cam (WASD, Q/E down/up, right mouse to look, Shift faster) and
 --             see-everyone outlines with names through walls
 local Players = game:GetService("Players")
@@ -35,6 +37,10 @@ local current = "Islands"
 local refreshers: { [string]: () -> () } = {}
 
 local function run(text: string)
+	-- Moderators have the menu too, but not admin commands (the server flags those).
+	if not player:GetAttribute("Admin") then
+		return
+	end
 	Remotes.AdminRun:FireServer(text)
 end
 
@@ -254,6 +260,146 @@ local function buildPlayers(page: Frame)
 					confirmReset(p.name, p.display, true)
 				end, C.bad)
 			end
+		end
+	end
+end
+
+-- Moderation -----------------------------------------------------------------------
+-- Look anyone up (online, a username or a UserId), see their saved record, and warn,
+-- kick or ban them. Moderators get Warn and Kick; bans need an admin. The server
+-- checks every action again (server/Moderation.lua, server/Sanctions.lua).
+
+local function review(...): any
+	local remote = ReplicatedStorage:FindFirstChild("TideboundReview")
+	if not remote then
+		return { error = "Moderation unavailable" }
+	end
+	local ok, result = pcall((remote :: RemoteFunction).InvokeServer, remote, ...)
+	if not ok then
+		return { error = "Request failed" }
+	end
+	return result or { error = "No access" }
+end
+
+local function buildModeration(page: Frame)
+	local box = function(props)
+		props.BackgroundColor3 = C.cardDark
+		props.TextColor3 = C.text
+		props.PlaceholderColor3 = C.rim
+		props.FontFace = UIKit.FontFace
+		props.TextSize = 16
+		props.ClearTextOnFocus = false
+		props.Text = ""
+		return new("TextBox", props, { corner(6) })
+	end
+	local who = box({ Parent = page, PlaceholderText = "Player, username or UserId", Size = UDim2.new(0.5, -66, 0, 30) })
+	local reason = box({ Parent = page, PlaceholderText = "Reason (shown to the player)", Position = UDim2.new(0.5, -60, 0, 0), Size = UDim2.new(0.5, -60, 0, 30) })
+	local status = label({ Parent = page, Text = "Pick a player below or type a name, then Look up.", Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, TextScaled = false })
+	local actions = new("Frame", { Parent = page, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1 })
+	new("UIListLayout", { Parent = actions, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4) })
+	local holder = new("Frame", { Parent = page, Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 1, -98), BackgroundTransparency = 1 })
+	local list = scroller(holder)
+	local selected: number? = nil
+	local selectedName = ""
+	local armed, armedUntil = nil, 0
+
+	local function clear()
+		for _, c in list:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+	end
+	local function line(text: string, order: number, colour: Color3?)
+		local l = label({ Parent = list, LayoutOrder = order, Text = text, Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextScaled = false })
+		if colour then
+			l.TextColor3 = colour
+		end
+	end
+	local function showLog(rows: { any }, order: number, withName: boolean)
+		for i, e in rows do
+			local name = if withName then tostring(e.name or e.uid) .. "  " else ""
+			line(("%s  %s%s%s  by %s: %s"):format(os.date("%m-%d %H:%M", e.at or 0), name, tostring(e.kind), if e.length then " " .. e.length else "", tostring(e.by), tostring(e.reason or "")), order + i, if e.kind == "Ban" then C.bad else nil)
+		end
+	end
+
+	local function lookup(key: any)
+		local rec = review("History", key)
+		if rec.error then
+			status.Text = rec.error
+			return
+		end
+		selected, selectedName = rec.uid, tostring(rec.name or rec.uid)
+		who.Text = selectedName
+		status.Text = selectedName .. "  #" .. tostring(rec.uid) .. ":  " .. tostring(rec.summary)
+		clear()
+		heading(list, "Saved record (newest last)", 0)
+		if #(rec.log or {}) == 0 then
+			line("Nothing on record.", 1)
+		end
+		showLog(rec.log or {}, 0, false)
+	end
+
+	local function act(text: string, action: string, length: string?, danger: boolean)
+		button({ Parent = actions, Text = text, Size = UDim2.fromOffset(if #text > 4 then 66 else 52, 32), BackgroundColor3 = if danger then C.bad else C.button, TextSize = 14, TextScaled = false }, function()
+			if not selected then
+				status.Text = "Look up a player first."
+				return
+			end
+			local tag = action .. tostring(length)
+			if armed ~= tag or os.clock() > armedUntil then
+				armed, armedUntil = tag, os.clock() + 5
+				status.Text = "Press " .. text .. " again within 5s to apply to " .. selectedName
+				return
+			end
+			armed = nil
+			local result = review("Sanction", selected, action, reason.Text, length)
+			if result.error then
+				status.Text = result.error
+				return
+			end
+			reason.Text = ""
+			lookup(selected)
+			status.Text = tostring(result.done)
+		end)
+	end
+	button({ Parent = actions, Text = "Look up", Size = UDim2.fromOffset(70, 32), BackgroundColor3 = C.plank, TextSize = 14, TextScaled = false }, function()
+		if who.Text ~= "" then
+			lookup(who.Text)
+		end
+	end)
+	act("Warn", "Warn", nil, false)
+	act("Kick", "Kick", nil, true)
+	if player:GetAttribute("Admin") then
+		for _, len in { "1d", "3d", "7d", "30d" } do
+			act(len, "Ban", len, true)
+		end
+		act("Perm", "Ban", "perm", true)
+		act("Unban", "Unban", nil, false)
+	end
+
+	refreshers.Moderation = function()
+		clear()
+		heading(list, "Online now (pick one)", 0)
+		local order = 0
+		local row = flowRow(list, 1)
+		for _, p in Players:GetPlayers() do
+			if p ~= player then
+				order += 1
+				smallButton(row, p.Name, function()
+					lookup(p.UserId)
+				end, C.cardDark, order)
+			end
+		end
+		if order == 0 then
+			line("Nobody else is here.", 1)
+		end
+		local recent = review("Recent")
+		heading(list, "Recent staff actions", 500)
+		if recent.error then
+			line(recent.error, 501)
+		else
+			showLog(recent.rows or {}, 501, true)
 		end
 	end
 end
@@ -486,9 +632,11 @@ local function build(root: ScreenGui)
 	local body = UIKit.block({ Parent = panel, Position = UDim2.fromOffset(140, 30), Size = UDim2.new(1, -152, 1, -42), BackgroundColor3 = C.panelDark })
 	new("UIPadding", { Parent = body, PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) })
 	local builders = { { "Islands", buildIslands }, { "Places", buildPlaces }, { "Players", buildPlayers }, { "Commands", buildCommands }, { "Items", buildItems }, { "Camera", buildCamera } }
+	table.insert(builders, 4, { "Moderation", buildModeration })
 	if not player:GetAttribute("Admin") then
-		builders={}
-		label({Parent=body,Size=UDim2.fromScale(1,1),Text="Open Review to inspect players and cases.",TextSize=18})
+		-- Moderators: case review and the Moderation page only.
+		builders = { { "Moderation", buildModeration } }
+		current = "Moderation"
 	end
 	for i, b in builders do
 		local page = new("Frame", { Parent = body, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
@@ -519,7 +667,7 @@ function AdminMenu.toggle()
 		return
 	end
 	panel.Visible = not panel.Visible
-	if panel.Visible and player:GetAttribute("Admin") then
+	if panel.Visible then
 		show(current)
 	end
 end

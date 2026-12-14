@@ -189,9 +189,20 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		tokenRim.Thickness = 2.5
 		name.TextColor3 = s.name
 		local tribe, title = plr:GetAttribute("Tribe"), plr:GetAttribute("Title")
-		over.Text = if tribe and title then "[" .. tribe .. "] " .. title elseif tribe then "[" .. tribe .. "]" else (title or "")
+		local line = if tribe and title then "[" .. tribe .. "] " .. title elseif tribe then "[" .. tribe .. "]" else (title or "")
 		local tc = plr:GetAttribute("TribeColor")
 		over.TextColor3 = if tribe and typeof(tc) == "Color3" then tc:Lerp(Color3.new(1, 1, 1), 0.25) else rgb(250, 214, 90)
+		-- Staff (server/StaffRoles.lua) get their role in front, in its own colour.
+		local role = plr:GetAttribute("StaffRole")
+		if role == "Owner" or role == "Moderator" then
+			local escaped = line:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+			local colour = if role == "Owner" then "#FFC83C" else "#6EC8FF"
+			over.RichText = true
+			over.Text = '<font color="' .. colour .. '">' .. role .. "</font>" .. (if line ~= "" then "  " .. escaped else "")
+		else
+			over.RichText = false
+			over.Text = line
+		end
 	end
 	local function refresh()
 		level.Text = tostring(plr:GetAttribute("Level") or 1)
@@ -333,6 +344,7 @@ local function attach(plr: any, character: Model, displayName: string?, npc: boo
 		plr:GetAttributeChangedSignal("Level"):Connect(refresh),
 		plr:GetAttributeChangedSignal("Nameplate"):Connect(restyle),
 		plr:GetAttributeChangedSignal("Title"):Connect(restyle),
+		plr:GetAttributeChangedSignal("StaffRole"):Connect(restyle),
 		plr:GetAttributeChangedSignal("Tribe"):Connect(restyle),
 		plr:GetAttributeChangedSignal("TribeColor"):Connect(restyle),
 		plank:GetPropertyChangedSignal("AbsoluteSize"):Connect(place),
