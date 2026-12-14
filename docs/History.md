@@ -145,3 +145,5 @@ Newest first. Dates are Miles's time (America/Chicago). Full detail: `git log` o
 - 2026-12-02: scripts/publish.ps1 publishes the saved place through Open Cloud, no Studio UI needed ([[Workflow]]).
 - 2026-12-03: Surface music trimmed to calm island pieces (epic and kalimba tracks out). Intense music no longer plays for idle bosses, far-off eruptions or the eruption warning ([[Audio]]).
 - 2026-12-03: Rewards panel redesigned: Daily and Playtime tabs, claimable playtime milestones, Supply Crate on day 7 and at 30 minutes, claim celebration (rays, sparks, shells fly to the counter, item pop) and ready dots on the menu ([[Rewards]]).
+- 2026-12-14: PvP armour now blocks exactly the % shown; stronger weapons pierce up to 50% of it instead of a flat 60% armour scale for everyone ([[Combat and PvP]]).
+- 2026-12-14: Armour piercing is opt-in: only weapons given a `pierce` stat ignore part of a player's armour ([[Combat and PvP]]).

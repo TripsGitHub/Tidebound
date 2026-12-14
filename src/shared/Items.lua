@@ -9,6 +9,8 @@
 -- gather: how much each hit gathers from each material (missing = can't)
 -- damage: damage to players, animals and structures
 -- defense: armour damage reduction (0.05 = 5%)
+-- pierce: share of a player's armour this weapon ignores (0.25 = 25%); only for
+--   weapons with piercing as a mechanic. Leave it out otherwise.
 -- bagSize: for bags, how many items you can carry
 -- weight: bag space one takes (default 1)
 -- swing: "slash" for weapons (a sideways sweep); tools without it chop overhead
