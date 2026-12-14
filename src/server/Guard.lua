@@ -28,6 +28,7 @@ function Guard.grace(p,seconds)
 	if seconds>=10 then s.frames={} end
 	s.last=nil
 	s.safe=nil
+	s.trail=nil
 	s.air=0
 	s.windows={}
 end
@@ -56,7 +57,7 @@ end
 -- seconds hands the player to Moderation, which kicks or bans them (Sanctions.auto).
 -- Set Guard.AUTO = false to go back to staff-only decisions.
 Guard.AUTO = true
-local AUTO_KINDS={Speed=true,Hover=true,Displacement=true,Wall=true}
+local AUTO_KINDS={Speed=true,Hover=true,Displacement=true,Wall=true,Aura=true}
 local AUTO_STRIKES,AUTO_WINDOW=3,60
 local punish
 local function strike(p,s,kind)
@@ -76,7 +77,7 @@ local function strike(p,s,kind)
 	end
 end
 
-local thresholds={Inventory=1,Trading=1,Supply=1,Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
+local thresholds={Aura=6,Inventory=1,Trading=1,Supply=1,Speed=6, Hover=6, Displacement=2, Reach=5, Flood=8, Invalid=3, Wall=4}
 function Guard.signal(p,kind,value,detail)
 	if not p.Parent then return end
 	local s=session(p)
@@ -164,6 +165,18 @@ local function pose(c,origin)
 	return table.concat(chunks)
 end
 
+-- Is there terrain water around this point? (Rays that start inside water don't hit it.)
+local function inWater(pos)
+	local region=Region3.new(pos-Vector3.new(3,4,3),pos+Vector3.new(3,2,3)):ExpandToGrid(4)
+	local ok,materials=pcall(workspace.Terrain.ReadVoxels,workspace.Terrain,region,4)
+	if not ok then return false end
+	local size=materials.Size
+	for x=1,size.X do for y=1,size.Y do for z=1,size.Z do
+		if materials[x][y][z]==Enum.Material.Water then return true end
+	end end end
+	return false
+end
+
 local function sample(p,s,now)
 	local c=p.Character
 	local root=c and c:FindFirstChild("HumanoidRootPart")
@@ -177,8 +190,11 @@ local function sample(p,s,now)
 	local speed=if dt>0 then flat/dt else 0
 	local state=hum:GetState().Name
 	local ping=math.round(p:GetNetworkPing()*1000)
+	-- The humanoid state comes from the client, so Swimming and Climbing are not
+	-- exemptions any more (swim hacks just claimed Swimming). Swimming really in water
+	-- is checked like walking; Climbing only skips the hover check, next to a wall.
 	local exempt=now<s.grace or not s.last or dt>0.7 or ping>350 or root.Anchored
-		or hum.SeatPart~=nil or state=="Swimming" or state=="Climbing" or state=="Dead"
+		or hum.SeatPart~=nil or state=="Dead"
 	local allowed=math.max(16,hum.WalkSpeed)
 	local limit=allowed*1.65+7
 	local tool=inventory and inventory.getEquipped(p) or "-"
@@ -196,6 +212,27 @@ local function sample(p,s,now)
 			moved=setback(p,s,c,root)
 		elseif speed>limit then
 			Guard.signal(p,"Speed",speed,"horizontal studs/s")
+		end
+		-- Small, steady speed boosts: the average over the last 3 seconds. Knockback and
+		-- lag spikes are short, so they barely move a 3-second average.
+		local trail=s.trail or {}
+		s.trail=trail
+		table.insert(trail,{now,pos})
+		while trail[1] and now-trail[1][1]>3 do table.remove(trail,1) end
+		local first=trail[1]
+		local span=now-first[1]
+		if span>=2.5 then
+			local d=pos-first[2]
+			local avg=0
+			for i=2,#trail do
+				local a,b=trail[i-1][2],trail[i][2]
+				avg+=Vector3.new(b.X-a.X,0,b.Z-a.Z).Magnitude
+			end
+			avg/=span
+			local cap=allowed*(if p:GetAttribute("InCombat") then 1.35 else 1.2)+1.5
+			if avg>cap and Vector3.new(d.X,0,d.Z).Magnitude>cap*span*0.8 then
+				Guard.signal(p,"Speed",avg,"sustained 3s average")
+			end
 		end
 		local params=s.params
 		if not params then
@@ -215,7 +252,8 @@ local function sample(p,s,now)
 		-- Unsupported: nothing solid (or water) under the feet on the server, and not
 		-- falling. FloorMaterial is ignored: it comes from the client, and a client-made
 		-- platform (float/platform hacks) only exists there. Jumps hang for under a second.
-		if delta.Y/dt>-8 and not workspace:Raycast(pos,Vector3.new(0,-11,0),params) then
+		local climbing=state=="Climbing" and workspace:Raycast(pos,root.CFrame.LookVector*3,params)
+		if delta.Y/dt>-8 and not climbing and not workspace:Raycast(pos,Vector3.new(0,-11,0),params) and not inWater(pos) then
 			s.air=(s.air or 0)+dt
 			if s.air>3 then Guard.signal(p,"Hover",s.air,"seconds unsupported") end
 			if s.air>HOVER_SETBACK and setback(p,s,c,root) then
@@ -223,7 +261,7 @@ local function sample(p,s,now)
 				strike(p,s,"Hover")
 			end
 		else s.air=0 end
-	else s.air=0 end
+	else s.air=0 s.trail=nil end
 	if moved then s.time=now return end
 	-- A trusted spot: standing on something, at a believable pace, not exempt.
 	-- Ground is checked on the server, so a client-made platform never counts.

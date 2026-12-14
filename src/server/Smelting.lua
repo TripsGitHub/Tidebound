@@ -128,8 +128,12 @@ local function step(f: Fire, dt: number)
 						line = { id = id, owners = {}, progress = 0, fill = fill, text = text }
 						table.insert(f.lines, line :: Line)
 					end
+					local l = line :: any
+					l.given = l.given or {}
 					for _ = 1, amount do
-						table.insert((line :: Line).owners, drop:GetAttribute("DroppedBy") or 0)
+						table.insert(l.owners, drop:GetAttribute("DroppedBy") or 0)
+						-- Anti-dupe: the output stays settling while the input was (Drops.markGiven).
+						table.insert(l.given, { drop:GetAttribute("GivenBy") or false, drop:GetAttribute("GivenAt") or 0 })
 					end
 					drop:Destroy()
 				end
@@ -146,6 +150,7 @@ local function step(f: Fire, dt: number)
 			if line.progress >= 1 then
 				line.progress = 0
 				local ownerId = table.remove(line.owners, 1)
+				local given = (line :: any).given and table.remove((line :: any).given, 1)
 				-- XP for smelting, more for rarer ore, to whoever dropped it in.
 				local owner = ownerId and ownerId ~= 0 and game:GetService("Players"):GetPlayerByUserId(ownerId)
 				local xp = Config.SmeltXp[line.id]
@@ -155,7 +160,11 @@ local function step(f: Fire, dt: number)
 					Quests.record(owner, "smelt", line.id, 1)
 				end
 				local a = math.random() * math.pi * 2
-				Drops.spawn(r.out, 1, pos + Vector3.new(math.cos(a) * 3.5, 2, math.sin(a) * 3.5), Vector3.new(math.cos(a), 0.5, math.sin(a)))
+				local out = Drops.spawn(r.out, 1, pos + Vector3.new(math.cos(a) * 3.5, 2, math.sin(a) * 3.5), Vector3.new(math.cos(a), 0.5, math.sin(a)))
+				if out and given and given[1] then
+					out:SetAttribute("GivenBy", given[1])
+					out:SetAttribute("GivenAt", given[2])
+				end
 				if #line.owners == 0 then
 					line.fill.Parent:Destroy()
 					table.remove(f.lines, i)

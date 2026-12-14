@@ -334,6 +334,31 @@ function Drops.topDamager(tally: { [Player]: number }?): Player?
 	return best
 end
 
+-- A drop that came out of someone's bag (dropped, or lost at death) can only be
+-- taken by anyone else once that player's save after the drop has gone through
+-- (Save.cleared). Stops drop-and-rejoin duping when their saves fail.
+function Drops.markGiven(model: Model?, giver: Player)
+	if not model then
+		return
+	end
+	model:SetAttribute("GivenBy", giver.UserId)
+	model:SetAttribute("GivenAt", os.clock())
+	require(script.Parent.Save).soon(giver)
+end
+
+local function settling(player: Player, model: Model): boolean
+	local giver = model:GetAttribute("GivenBy")
+	if type(giver) ~= "number" or giver == player.UserId then
+		return false
+	end
+	if require(script.Parent.Save).cleared(giver, model:GetAttribute("GivenAt") or 0) then
+		model:SetAttribute("GivenBy", nil)
+		return false
+	end
+	Remotes.Notify:FireClient(player, "Still settling... try again in a few seconds", "warn")
+	return true
+end
+
 local function reservedFor(player: Player, model: Model): boolean
 	local owner = model:GetAttribute("OwnerId")
 	local untilT = model:GetAttribute("OwnerUntil")
@@ -375,7 +400,7 @@ end
 local picking=setmetatable({},{__mode="k"})
 function Drops.pickUp(player: Player, drop: unknown)
 	local model = validDrop(player, drop)
-	if not model or reservedFor(player, model) then
+	if not model or reservedFor(player, model) or settling(player, model) then
 		return
 	end
 	local itemId = model:GetAttribute("ItemId") :: string
@@ -409,7 +434,7 @@ end
 -- Eat food straight off the ground.
 function Drops.eat(player: Player, drop: unknown, eatFn: (Player, string) -> boolean)
 	local model = validDrop(player, drop)
-	if not model or reservedFor(player, model) then
+	if not model or reservedFor(player, model) or settling(player, model) then
 		return
 	end
 	local itemId = model:GetAttribute("ItemId") :: string
@@ -449,6 +474,7 @@ function Drops.dropFromBag(player: Player, itemId: unknown)
 		local model = Drops.spawn(itemId, 1, root.Position + root.CFrame.LookVector * 3 + side, root.CFrame.LookVector)
 		if model then
 			model:SetAttribute("DroppedBy", player.UserId) -- smelting XP goes to whoever dropped it in
+			Drops.markGiven(model, player)
 		end
 	end
 end

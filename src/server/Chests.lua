@@ -129,6 +129,27 @@ function Chests.export(model: Model): { [string]: number }?
 	return copy
 end
 
+-- Anti-dupe (see Drops.markGiven): items put in someone else's chest can't be taken
+-- out by anyone but the giver until the giver's save after the deposit succeeds.
+local given: { [Model]: { { uid: number, at: number, id: string, n: number } } } = setmetatable({}, { __mode = "k" }) :: any
+local function settlingCount(m: Model, taker: Player, itemId: string): number
+	local list = given[m]
+	if not list then
+		return 0
+	end
+	local Save = require(script.Parent.Save)
+	local held = 0
+	for i = #list, 1, -1 do
+		local g = list[i]
+		if Save.cleared(g.uid, g.at) then
+			table.remove(list, i)
+		elseif g.id == itemId and g.uid ~= taker.UserId then
+			held += g.n
+		end
+	end
+	return held
+end
+
 function Chests.onMove(player: Player, model: unknown, itemId: unknown, dir: unknown)
 	if typeof(model) ~= "Instance" or not (model :: Instance):IsA("Model") or type(itemId) ~= "string" or not Items[itemId] then
 		return
@@ -148,16 +169,29 @@ function Chests.onMove(player: Player, model: unknown, itemId: unknown, dir: unk
 		elseif Inventory.take(player, itemId, n) then
 			box[itemId] = (box[itemId] or 0) + n
 			require(script.Parent.Ledger).transfer(player,itemId,-n,"Deposit")
+			if m:GetAttribute("OwnerId") ~= player.UserId then
+				given[m] = given[m] or {}
+				table.insert(given[m], { uid = player.UserId, at = os.clock(), id = itemId, n = n })
+				require(script.Parent.Save).soon(player)
+			end
 		end
 	elseif dir == "take" then
-		local n = box[itemId] or 0
+		local held = settlingCount(m, player, itemId)
+		local n = math.max(0, (box[itemId] or 0) - held)
+		if held > 0 and n == 0 then
+			Remotes.Notify:FireClient(player, "Still settling... try again in a few seconds", "warn")
+		end
 		if n > 0 then
 			local added = Inventory.add(player, itemId, n)
 			if added <= 0 then
 				Remotes.Notify:FireClient(player, "Your bag is full", "warn")
 			end
-			box[itemId] = if n - added > 0 then n - added else nil
+			local left = (box[itemId] or 0) - math.max(added, 0)
+			box[itemId] = if left > 0 then left else nil
 			if added>0 then require(script.Parent.Ledger).transfer(player,itemId,added,"Withdraw") end
+			-- The chest is saved with its owner's base: save them soon so it can't roll back.
+			local owner = added > 0 and game:GetService("Players"):GetPlayerByUserId(m:GetAttribute("OwnerId") or 0)
+			if owner and owner ~= player then require(script.Parent.Save).soon(owner) end
 		end
 	end
 	viewers[m][player] = true
