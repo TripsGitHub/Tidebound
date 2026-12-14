@@ -351,7 +351,15 @@ function Moderation.start()
 	Players.PlayerAdded:Connect(setup)
 	for _,p in Players:GetPlayers() do setup(p) end
 	Players.PlayerRemoving:Connect(function(p) limits[p],locks[p],reports[p]=nil,nil,nil end)
-	Guard.start(record)
+	-- Blatant cheating (Guard strikes): open a case and kick or ban by the ladder.
+	Guard.start(record,function(p,kinds,n)
+		if not p.Parent or Sanctions.protected(p.UserId) then return end
+		local step=Sanctions.nextAuto(p.UserId)
+		local action=if step==0 then "kick" elseif step==-1 then "permanent ban" else Sanctions.describe(step).." ban"
+		local c=record(p,"Auto",n,0,kinds.." / "..action,"Anticheat")
+		local ok,message=Sanctions.auto(p,kinds,c.id,step)
+		if not ok then warn("[Anticheat]",p.Name,message) end
+	end)
 	bindReports()
 	appeal()
 end

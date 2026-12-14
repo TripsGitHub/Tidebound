@@ -4,7 +4,9 @@
 -- (Players:BanAsync, works in published servers with no setting) and by this record, which is
 -- checked on join, so a ban still holds if the Ban API is off or the call failed.
 -- A ban made while the player is in another server kicks them there too (MessagingService).
--- Studio keeps records in memory only and never kicks or bans anyone.
+-- Studio keeps records in memory only. Kicks and bans still work there (a banned test
+-- player is kicked and kept out until the Studio server stops); only the Roblox Ban
+-- API call is skipped, because it is not available in Studio.
 local Players = game:GetService("Players")
 local Run = game:GetService("RunService")
 local DataStores = game:GetService("DataStoreService")
@@ -212,9 +214,6 @@ function Sanctions.kick(actor: string, target: Player, reason: string?, case: st
 		rec.kicks = (rec.kicks or 0) + 1
 	end)
 	remember(entry, target.UserId, target.Name)
-	if studio then
-		return true, "Recorded kick (Studio never kicks)."
-	end
 	target:Kick(reason .. (if case then ". Case " .. case else ""))
 	return true, "Kicked " .. target.Name
 end
@@ -236,8 +235,8 @@ function Sanctions.warn(actor: string, uid: number, name: string?, reason: strin
 	local target = Players:GetPlayerByUserId(uid)
 	if target then
 		local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
-		Remotes.Notify:FireClient(target, "Staff warning: " .. reason, "warn")
-		Remotes.WorldEvent:FireClient(target, "[Staff] Warning to " .. target.Name .. ": " .. reason)
+		-- A 30-second notice they have to read (client/WarnPrompt.client.lua).
+		Remotes.StaffWarning:FireClient(target, reason, rec and rec.warns or 1)
 	end
 	return true, "Warned " .. (name or tostring(uid)) .. " (" .. tostring(rec and rec.warns or 1) .. " total)"
 end
@@ -263,8 +262,13 @@ function Sanctions.ban(actor: string, uid: number, name: string?, seconds: numbe
 		return false, "Could not save the ban. Nothing was applied."
 	end
 	remember(entry, uid, name)
+	local message = banMessage(ban)
+	local target = Players:GetPlayerByUserId(uid)
+	if target then
+		target:Kick(message)
+	end
 	if studio then
-		return true, "Recorded " .. entry.length .. " ban (Studio never bans)."
+		return true, "Banned " .. (name or tostring(uid)) .. " (" .. entry.length .. ", Studio: this server only)"
 	end
 	local applied, err = pcall(Players.BanAsync, Players, {
 		UserIds = { uid },
@@ -274,11 +278,6 @@ function Sanctions.ban(actor: string, uid: number, name: string?, seconds: numbe
 		DisplayReason = reason .. (if case then ". Case " .. case else ""),
 		PrivateReason = actor .. (if case then " / case " .. case else "") .. " / " .. reason,
 	})
-	local message = banMessage(ban)
-	local target = Players:GetPlayerByUserId(uid)
-	if target then
-		target:Kick(message)
-	end
 	broadcast(uid, message)
 	if not applied then
 		warn("[Sanctions] BanAsync failed, the join check still enforces it: " .. tostring(err))
@@ -306,6 +305,35 @@ function Sanctions.unban(actor: string, uid: number, name: string?, reason: stri
 		return true, "Lifted the record ban. Roblox Ban API failed: check the Creator Dashboard."
 	end
 	return true, "Unbanned " .. (name or tostring(uid))
+end
+
+-- Automatic enforcement from the anticheat (Guard.lua). Each automatic action on a
+-- player's record raises the next one: kick, 1 day, 7 days, then permanent. Only
+-- automatic actions in the last 30 days count, so one old mistake fades.
+Sanctions.AUTO_LADDER = { 0, 86400, 7 * 86400, -1 } -- 0 is a kick
+Sanctions.AUTO_ACTOR = "Anticheat"
+
+function Sanctions.nextAuto(uid: number): number
+	local rec = Sanctions.history(uid)
+	local recent = 0
+	for _, e in rec.log or {} do
+		if e.by == Sanctions.AUTO_ACTOR and (e.kind == "Kick" or e.kind == "Ban") and os.time() - (e.at or 0) < 30 * 86400 then
+			recent += 1
+		end
+	end
+	local ladder = Sanctions.AUTO_LADDER
+	return ladder[math.min(recent + 1, #ladder)]
+end
+
+function Sanctions.auto(target: Player, reason: string, case: string?, step: number?): (boolean, string)
+	if Sanctions.protected(target.UserId) then
+		return false, "Protected account (staff are never removed automatically)."
+	end
+	step = step or Sanctions.nextAuto(target.UserId)
+	if step == 0 then
+		return Sanctions.kick(Sanctions.AUTO_ACTOR, target, "Removed by the anticheat: " .. reason, case)
+	end
+	return Sanctions.ban(Sanctions.AUTO_ACTOR, target.UserId, target.Name, step :: number, "Anticheat: " .. reason, case)
 end
 
 -- A short line for staff: "2 warns, 1 kick, banned 3d (case ...)".
@@ -376,7 +404,7 @@ end
 
 function Sanctions.start()
 	local function check(player: Player)
-		if studio or Sanctions.protected(player.UserId) then
+		if Sanctions.protected(player.UserId) then
 			return
 		end
 		local ban = Sanctions.activeBan(read(key(player.UserId)))
