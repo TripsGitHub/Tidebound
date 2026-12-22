@@ -30,7 +30,7 @@ local Save = {}
 local STORE_NAME = "TideboundPlayers_v1"
 local VERSION = 1
 local AUTOSAVE_SECONDS = 120
-local LOCK_STALE_SECONDS = 300 -- a lock older than this belongs to a server that died
+local LOCK_STALE_SECONDS = 180 -- a lock older than this belongs to a server that died (autosave refreshes it every 120s)
 local RETRIES = 4
 
 local store: DataStore? = nil
@@ -127,9 +127,12 @@ function Save.load(player: Player): boolean
 	end
 	local jobId = if game.JobId ~= "" then game.JobId else "studio"
 	local data
-	-- Take the lock. If another live server holds it, give it a few seconds to finish
-	-- its save, then take over anyway: the newest server always wins.
-	for wait = 1, 4 do
+	-- Take the lock. If another live server holds it, wait for that server's leave
+	-- save to finish. Never take over a live lock: loading the older copy while the
+	-- last server is still saving is how drop-and-rejoin duping works. Only a lock
+	-- left by a dead server (no refresh for LOCK_STALE_SECONDS) is taken over.
+	local stillLocked = false
+	for wait = 1, 10 do
 		if not store then
 			Remotes.Notify:FireClient(player, "Saving is off on this server", "warn")
 			return false
@@ -140,8 +143,7 @@ function Save.load(player: Player): boolean
 				old = if type(old) == "table" then old else {}
 				local lock = old.lock
 				if
-					wait < 4
-					and type(lock) == "table"
+					type(lock) == "table"
 					and lock.job ~= jobId
 					and type(lock.time) == "number"
 					and os.time() - lock.time < LOCK_STALE_SECONDS
@@ -161,7 +163,16 @@ function Save.load(player: Player): boolean
 			data = result
 			break
 		end
-		task.wait(2 * wait)
+		stillLocked = wait == 10
+		if not stillLocked then
+			task.wait(3)
+		end
+	end
+	if stillLocked then
+		if player.Parent then
+			player:Kick("Your last server is still saving your progress. Please rejoin in a minute.")
+		end
+		return false
 	end
 	if not player.Parent then
 		return false
@@ -204,6 +215,8 @@ function Save.load(player: Player): boolean
 		end
 	end
 	loaded[player] = true
+	persisted[player.UserId] = true
+	savedThrough[player.UserId] = os.clock()
 	require(script.Parent.Restitution).load(player,if type(data)=="table" then data.reviewReceipts else nil)
 	player:SetAttribute("DataLoaded", true)
 	return true
@@ -211,17 +224,66 @@ end
 
 -- Writes the player's current state. `release` also gives up the session lock (when
 -- they leave). Yields; safe to call while another save for them is running.
+-- Anti-dupe gate. Anything a player hands to someone else (a drop, a death drop, a
+-- deposit in another player's chest) only becomes theirs once the giver's save
+-- written after the handover has succeeded. If the giver's saves are failing (or they
+-- left and the leave save failed), the copy in their save still has the item, so the
+-- handed-over copy must not be taken by anyone else.
+local savedThrough: { [number]: number } = {} -- UserId -> os.clock() of the newest saved snapshot
+local persisted: { [number]: boolean } = {} -- UserId -> their data loads and saves on this server
+local lastWrite: { [number]: number } = {}
+local soon: { [Player]: boolean } = {}
+
+-- Testing the anti-dupe gate: admins can make their own saves fail (/failsave).
+Save.forceFail = {} :: { [number]: boolean }
+
+function Save.cleared(userId: number, since: number): boolean
+	if Save.forceFail[userId] then
+		return false
+	end
+	if not store or not persisted[userId] then
+		return true -- nothing of theirs is saved, so nothing can come back
+	end
+	return (savedThrough[userId] or -math.huge) >= since
+end
+
+-- Save shortly (a DataStore key takes one write every 6 seconds).
+function Save.soon(player: Player)
+	if soon[player] or not loaded[player] then
+		return
+	end
+	soon[player] = true
+	local delay = math.max(0, (lastWrite[player.UserId] or -math.huge) + 6.2 - os.clock())
+	task.delay(delay, function()
+		soon[player] = nil
+		if player.Parent then
+			Save.save(player)
+		end
+	end)
+end
+
 function Save.save(player: Player, release: boolean?, state: { [string]: any }?): boolean
 	if RunService:IsStudio() and player:GetAttribute("StudioShopTest") then return true end
 	if not store or not loaded[player] then
 		return false
 	end
+	local stamp = os.clock()
 	local data = state or snapshot(player)
 	if not data then
 		return false
 	end
 	while saving[player] do
 		task.wait(0.2)
+	end
+	if state == nil then
+		-- Waited behind another save: take a fresh snapshot so it covers everything up to now.
+		stamp = os.clock()
+		data = snapshot(player) or data
+	end
+	lastWrite[player.UserId] = os.clock()
+	if Save.forceFail[player.UserId] then
+		warn("[Save] /failsave is on for " .. player.Name .. ": this save is treated as failed")
+		return false
 	end
 	saving[player] = true
 	local jobId = if game.JobId ~= "" then game.JobId else "studio"
@@ -238,6 +300,9 @@ function Save.save(player: Player, release: boolean?, state: { [string]: any }?)
 		end)
 	end)
 	saving[player] = nil
+	if ok and not lostLock then
+		savedThrough[player.UserId] = math.max(savedThrough[player.UserId] or -math.huge, stamp)
+	end
 	if lostLock then
 		loaded[player] = nil
 		warn("[Save] " .. player.Name .. " is active on another server; stopped saving here")
@@ -304,6 +369,7 @@ end
 function Save.start()
 	local release=require(Shared.UpdateNotes)
 	Remotes.ReadUpdate.OnServerEvent:Connect(function(player,number)
+		if not require(script.Parent.Guard).allow(player,"ReadUpdate") then return end
 		if number==release.number and player:GetAttribute("DataLoaded") and (player:GetAttribute("ReadUpdate") or 0)<number then
 			player:SetAttribute("ReadUpdate",number)
 		end

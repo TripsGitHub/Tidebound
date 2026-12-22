@@ -187,7 +187,7 @@ local function letIn(player: Player)
 	waitingToPlay[player] = nil
 	task.spawn(spawnWhenReady, player)
 end
-Remotes.Play.OnServerEvent:Connect(letIn)
+Remotes.Play.OnServerEvent:Connect(Guard.protect("Play", letIn))
 
 local function onPlayerAdded(player: Player)
 	Avatar.prepareIntro(player)
@@ -266,29 +266,31 @@ Remotes.Place.OnServerEvent:Connect(Guard.protect("Place", Building.onPlace))
 Remotes.BaseAction.OnServerEvent:Connect(Guard.protect("BaseAction", Building.onBaseAction))
 Remotes.Use.OnServerEvent:Connect(Guard.protect("Use", require(script.Parent.Use).onUse))
 Remotes.HotbarLayout.OnServerEvent:Connect(function(player, text)
+	if not Guard.allow(player, "HotbarLayout") then return end
 	if type(text) == "string" and #text < 800 then
 		player:SetAttribute("HotbarLayout", text)
 	end
 end)
 do
-	Remotes.StoreBuy.OnServerEvent:Connect(Store.onBuy)
-	Remotes.StoreWear.OnServerEvent:Connect(Store.onWear)
+	Remotes.StoreBuy.OnServerEvent:Connect(Guard.protect("StoreBuy", Store.onBuy))
+	Remotes.StoreWear.OnServerEvent:Connect(Guard.protect("StoreWear", Store.onWear))
 	Store.start()
 	Tribes.start()
 	require(script.Parent.MapMarks).start()
 end
 Remotes.SaveSettings.OnServerEvent:Connect(function(player, text)
+	if not Guard.allow(player, "SaveSettings") then return end
 	if type(text) == "string" and #text < 1500 then
 		player:SetAttribute("Settings", text)
 	end
 end)
-Remotes.CancelBuild.OnServerEvent:Connect(Crafting.cancelBuild)
+Remotes.CancelBuild.OnServerEvent:Connect(Guard.protect("CancelBuild", Crafting.cancelBuild))
 Remotes.ClaimQuest.OnServerEvent:Connect(Guard.protect("ClaimQuest", Quests.claim))
 Remotes.RewardRequest.OnServerEvent:Connect(Guard.protect("RewardRequest", Rewards.request))
 Remotes.Buy.OnServerEvent:Connect(Guard.protect("Buy", Shop.onBuy))
 Remotes.WandererTrade.OnServerEvent:Connect(Guard.protect("WandererTrade", require(Systems.Wanderers).onTrade))
 Remotes.PickUp.OnServerEvent:Connect(Guard.protect("PickUp", Drops.pickUp))
-Remotes.ToggleLock.OnServerEvent:Connect(Building.toggleLock)
+Remotes.ToggleLock.OnServerEvent:Connect(Guard.protect("ToggleLock", Building.toggleLock))
 Remotes.Drop.OnServerEvent:Connect(Guard.protect("Drop", Drops.dropFromBag))
 Remotes.EatDrop.OnServerEvent:Connect(function(player, drop)
 	if not Guard.allow(player,"EatDrop",drop) then return end

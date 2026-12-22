@@ -415,6 +415,9 @@ function Harvest.onHit(player: Player, target: unknown, aim: unknown)
 		return
 	end
 
+	if kind == "player" and not require(script.Parent.HitCheck).player(player, root, model, aim) then
+		return -- kill aura checks (HitCheck.lua)
+	end
 	-- The point only directs animation and particles. Reach is already validated.
 	local _, contact = Reach.nearest(model, root.Position + Vector3.yAxis)
 	if typeof(aim) == "Vector3" and (aim - root.Position).Magnitude <= Config.HitRange + 3 then

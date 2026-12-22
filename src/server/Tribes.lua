@@ -336,6 +336,7 @@ end
 
 function Tribes.start()
 	Remotes.TribeAction.OnServerEvent:Connect(function(player, action, a, b, c)
+		if not require(script.Parent.Guard).allow(player, "TribeAction", action, a, b) then return end
 		local f = type(action) == "string" and actions[action]
 		if f then
 			f(player, a, b, c)

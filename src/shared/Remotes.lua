@@ -23,6 +23,7 @@ local NAMES = {
 	"CrateOpened", -- (crateId, { {itemId, amount} }) plays the crate-opening screen
 	"KillFeed", -- (killer, killerLevel?, weaponId?, victim, victimLevel) a line in the kill feed
 	"TribeState", -- ({ {name, color, max, open, chief, members = { {id, name, level, chief} } } }) every tribe on the server
+	"StaffWarning", -- (reason, totalWarnings) a staff warning: a 30-second notice (client/WarnPrompt.client.lua)
 	"TribeInvite", -- (kind "invite" | "request", tribeName, color, fromName, fromId?) a popup to answer
 	-- client -> server
 	"Hit", -- (target)

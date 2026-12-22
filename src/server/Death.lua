@@ -42,7 +42,7 @@ function Death.dropGear(player: Player, character: Model?, fallbackAt: Vector3?)
 	local models={}
 	for _, itemId in lostGear do
 		local model=Drops.spawn(itemId,1,at)
-		if model then table.insert(models,model) end
+		if model then table.insert(models,model) Drops.markGiven(model,player) end
 		Drops.reserve(model, top)
 	end
 	return at, #lostGear, models

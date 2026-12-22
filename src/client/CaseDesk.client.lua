@@ -317,7 +317,7 @@ show=function(c)
 		end)
 		return
 	end
-	label(detail,"Player",16,9,595,c.name.."    #"..c.uid.."    /    "..c.age.." days old    /    "..c.seconds.."s in session").TextColor3=gold
+	label(detail,"Player",16,9,595,c.name.."    #"..c.uid.."    /    "..c.age.." days old    /    "..c.seconds.."s in session"..(if c.record then "    /    "..c.record else "")).TextColor3=gold
 	label(detail,"Signal",16,34,595,if id then string.format("%s   •   %s   •   %d observations   •   peak %s   •   %s",c.status,c.kind,c.n,c.peak,c.detail) else "Live snapshot   /   "..c.flags.." flags this session")
 	label(detail,"Origin",16,57,595,if id then when(c.at).."   /   "..c.server else "Select the player again to refresh their last 16 seconds.")
 	local jump=replay(c)
@@ -411,11 +411,15 @@ show=function(c)
 	act("Dismiss","Dismiss",263,410,102)
 	act("Confirm","Confirm",373,410,106,true)
 	act("Reopen","Reopen",487,410,121)
-	act("Kick","Kick",16,451,90,true)
+	act("Warn","Warn",16,451,70,true)
+	act("Kick","Kick",92,451,70,true)
 	if player:GetAttribute("ReviewRole")=="Admin" then
-		act("Ban24h","24h ban",114,451,118,true)
-		act("BanAlts24h","24h + suspected alts",240,451,222,true)
-		act("Unban","Unban",470,451,138,true)
+		act("Ban24h","24h",168,451,70,true)
+		act("Ban7d","7d",244,451,60,true)
+		act("Ban30d","30d",310,451,64,true)
+		act("BanPerm","Perm",380,451,70,true)
+		act("BanAlts24h","24h+alts",456,451,70,true)
+		act("Unban","Unban",532,451,78,true)
 	end
 end
 
