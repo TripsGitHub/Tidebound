@@ -199,7 +199,16 @@ local function onPlayerAdded(player: Player)
 	Rewards.init(player)
 	-- Load their save before the character is set up, so they spawn with their gear.
 	Store.init(player)
-	local canSave = Save.load(player)
+	-- An error in there must not stop them spawning: without PlayReady they'd sit on
+	-- the loading screen for good.
+	local loadedOk, canSave = xpcall(Save.load, function(err)
+		warn("[Save] load errored for " .. player.Name .. ": " .. debug.traceback(tostring(err)))
+	end, player)
+	if not loadedOk then
+		canSave = false
+		player:SetAttribute("DataLoaded", true)
+		Remotes.Notify:FireClient(player, "Something went wrong loading your progress. Please rejoin.", "warn")
+	end
 	task.spawn(Store.ready, player, canSave)
 	Rewards.start(player)
 	if not player.Parent then
@@ -240,7 +249,6 @@ Players.PlayerRemoving:Connect(function(player)
 	waitingToPlay[player] = nil
 	Save.leave(player) -- snapshots first, so this must come before removePlayer
 	Store.removePlayer(player)
-	respawnChoices[player], chosenSpawns[player] = nil, nil
 	Crafting.removePlayer(player)
 	Inventory.removePlayer(player)
 	Quests.removePlayer(player)

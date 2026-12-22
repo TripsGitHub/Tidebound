@@ -108,6 +108,11 @@ local function snapshot(player: Player): { [string]: any }?
 	}
 end
 
+-- The anti-dupe gate's records (Save.cleared below). Declared above Save.load, which
+-- fills them in: declared any lower, load errors and nobody can spawn.
+local savedThrough: { [number]: number } = {} -- UserId -> os.clock() of the newest saved snapshot
+local persisted: { [number]: boolean } = {} -- UserId -> their data loads and saves on this server
+
 -- Loads the player's save into Inventory and Progression (call after their init).
 -- Yields. Returns true if the player is now saving normally.
 function Save.load(player: Player): boolean
@@ -229,8 +234,6 @@ end
 -- written after the handover has succeeded. If the giver's saves are failing (or they
 -- left and the leave save failed), the copy in their save still has the item, so the
 -- handed-over copy must not be taken by anyone else.
-local savedThrough: { [number]: number } = {} -- UserId -> os.clock() of the newest saved snapshot
-local persisted: { [number]: boolean } = {} -- UserId -> their data loads and saves on this server
 local lastWrite: { [number]: number } = {}
 local soon: { [Player]: boolean } = {}
 
